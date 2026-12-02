@@ -96,6 +96,16 @@ export async function POST(request) {
 
     const authorization = request.headers.get("authorization");
 
+    if (
+      process.env.NODE_ENV !== "production" &&
+      process.env.DEBUG_CHECKINS_AUTH_HEADER === "true"
+    ) {
+      console.log(
+        "🔐 [CHECKINS] Authorization header (debug; sensitive):",
+        authorization ?? "(missing)"
+      );
+    }
+
     console.log(
       "🔐 [CHECKINS] Authorization header received:",
       !!authorization
@@ -115,7 +125,10 @@ export async function POST(request) {
 
     const token = authorization.substring(7).trim();
 
-    console.log("🔐 [CHECKINS] Token received:", !!token);
+    console.log(
+      "🔐 [CHECKINS] Token received (redacted):",
+      token ? `[redacted; ${token.length} characters]` : "(empty)"
+    );
 
     if (!token || !validateToken(token, hotelConfig.subdomain)) {
       console.log("❌ [CHECKINS] Invalid or expired token");
