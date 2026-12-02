@@ -164,7 +164,10 @@ export async function POST(request) {
     let body;
 
     try {
-      body = await request.json();
+      const rawBody = await request.text();
+      console.log("📥 [CHECKINS] Raw request body:", rawBody);
+
+      body = JSON.parse(rawBody);
 
       console.log("✅ [CHECKINS] JSON received successfully");
 
@@ -177,8 +180,6 @@ export async function POST(request) {
         "📥 [CHECKINS] Reservations received:",
         Array.isArray(body) ? body.length : "Not an array"
       );
-
-      console.log("📥 [CHECKINS] JSON received:", body);
 
     } catch (error) {
       console.error("❌ [CHECKINS] Invalid JSON:", error);
