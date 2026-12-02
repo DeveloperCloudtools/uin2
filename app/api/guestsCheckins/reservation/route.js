@@ -178,11 +178,7 @@ export async function POST(request) {
         Array.isArray(body) ? body.length : "Not an array"
       );
 
-      // Mostrar dados recebidos
-      console.log(
-        "📥 [CHECKINS] Complete received body:",
-        JSON.stringify(body, null, 2)
-      );
+      console.log("📥 [CHECKINS] JSON received:", body);
 
     } catch (error) {
       console.error("❌ [CHECKINS] Invalid JSON:", error);
