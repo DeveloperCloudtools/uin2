@@ -111,7 +111,9 @@ export async function POST(request) {
       !!authorization
     );
 
-    if (!authorization || !authorization.startsWith("Bearer ")) {
+    const bearerMatch = authorization?.match(/^Bearer(?:\s+(.*))?$/i);
+
+    if (!bearerMatch) {
       console.log("❌ [CHECKINS] Bearer token missing");
 
       return NextResponse.json(
@@ -123,14 +125,26 @@ export async function POST(request) {
       );
     }
 
-    const token = authorization.substring(7).trim();
+    const token = (bearerMatch[1] ?? "").trim();
 
     console.log(
       "🔐 [CHECKINS] Token received (redacted):",
       token ? `[redacted; ${token.length} characters]` : "(empty)"
     );
 
-    if (!token || !validateToken(token, hotelConfig.subdomain)) {
+    if (!token) {
+      console.log("❌ [CHECKINS] Token missing after Bearer");
+
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Unauthorized: Token missing after Bearer",
+        },
+        { status: 401 }
+      );
+    }
+
+    if (!validateToken(token, hotelConfig.subdomain)) {
       console.log("❌ [CHECKINS] Invalid or expired token");
 
       return NextResponse.json(
