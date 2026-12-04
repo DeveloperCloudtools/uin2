@@ -51,8 +51,11 @@ export async function PUT(req, context) {
       menu_name4: body.menu_name4 || null,
       menu_name5: body.menu_name5 || null,
       outlet_id: outletId,
-      menu_card_background: body.menu_card_background || null,
     };
+
+    if (body.menu_card_background !== undefined) {
+      data.menu_card_background = body.menu_card_background || null;
+    }
 
     if (typeof body.has_submenus === "boolean") {
       data.has_submenus = body.has_submenus;
