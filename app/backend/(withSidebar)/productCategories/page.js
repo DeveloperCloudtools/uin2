@@ -155,7 +155,7 @@ export default function ItemSubfamiliesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Subfamílias de Itens" />
+        <Topbar title="Categorias de Itens" />
       </div>
 
       {/* HEADER */}
@@ -163,7 +163,7 @@ export default function ItemSubfamiliesPage() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Pesquisar subfamília..."
+          placeholder="Pesquisar categorias..."
           className="h-11 w-72 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
         />
 
@@ -172,7 +172,7 @@ export default function ItemSubfamiliesPage() {
           disabled={showModal || isSaving}
           className={`h-11 px-5 rounded-lg ${showModal || isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
         >
-          + Criar Subfamília
+          + Criar Categoria
         </button>
       </div>
 
@@ -258,7 +258,7 @@ export default function ItemSubfamiliesPage() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[360px] max-w-[90vw]">
             <h2 className="text-lg font-semibold mb-4">
-              {editingId ? "Editar Subfamília" : "Criar Subfamília"}
+              {editingId ? "Editar Categoria" : "Criar Categoria"}
             </h2>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">

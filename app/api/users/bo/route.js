@@ -42,6 +42,9 @@ export async function GET() {
         select: {
           role_id: true,
           permission_id: true,
+          can_insert: true,
+          can_edit: true,
+          can_delete: true,
           Permissions: {
             select: {
               permission_key: true,
@@ -68,6 +71,9 @@ export async function GET() {
         permission_key: assignment.Permissions.permission_key,
         name: assignment.Permissions.name,
         module: assignment.Permissions.module,
+        can_insert: assignment.can_insert,
+        can_edit: assignment.can_edit,
+        can_delete: assignment.can_delete,
       });
 
       rolePermissionsById.set(

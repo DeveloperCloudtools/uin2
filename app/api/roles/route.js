@@ -4,7 +4,7 @@ function parseRoleInput(body) {
   const name = typeof body?.userName === "string" ? body.userName.trim() : "";
   const description =
     typeof body?.userDesc === "string" ? body.userDesc.trim() : "";
-  const permissionIds = body?.permissionIds;
+  const permissions = body?.permissions;
 
   if (!name || name.length > 100) {
     return { error: "O nome da role é obrigatório e deve ter até 100 caracteres." };
@@ -13,16 +13,23 @@ function parseRoleInput(body) {
     return { error: "A descrição deve ter até 255 caracteres." };
   }
   if (
-    !Array.isArray(permissionIds) ||
-    permissionIds.some(
-      (id) => !Number.isInteger(id) || id <= 0
+    !Array.isArray(permissions) ||
+    permissions.some(
+      (permission) =>
+        !permission ||
+        !Number.isInteger(permission.permission_id) ||
+        permission.permission_id <= 0 ||
+        typeof permission.can_insert !== "boolean" ||
+        typeof permission.can_edit !== "boolean" ||
+        typeof permission.can_delete !== "boolean"
     ) ||
-    new Set(permissionIds).size !== permissionIds.length
+    new Set(permissions.map((permission) => permission.permission_id)).size !==
+      permissions.length
   ) {
     return { error: "A lista de permissões da role é inválida." };
   }
 
-  return { data: { userName: name, userDesc: description || null, permissionIds } };
+  return { data: { userName: name, userDesc: description || null, permissions } };
 }
 
 async function getRoleSummaries(roles) {
@@ -36,7 +43,12 @@ async function getRoleSummaries(roles) {
       where: { role_id: { in: roleIds } },
       include: {
         Permissions: {
-          select: { Id: true, permission_key: true, name: true, module: true },
+          select: {
+            Id: true,
+            permission_key: true,
+            name: true,
+            module: true,
+          },
         },
       },
     }),
@@ -51,7 +63,12 @@ async function getRoleSummaries(roles) {
   const permissionsByRole = new Map();
   for (const assignment of assignments) {
     const permissions = permissionsByRole.get(assignment.role_id) || [];
-    permissions.push(assignment.Permissions);
+    permissions.push({
+      ...assignment.Permissions,
+      can_insert: assignment.can_insert,
+      can_edit: assignment.can_edit,
+      can_delete: assignment.can_delete,
+    });
     permissionsByRole.set(assignment.role_id, permissions);
   }
 
@@ -96,9 +113,15 @@ export async function POST(request) {
     }
 
     const permissionCount = await prisma.permissions.count({
-      where: { Id: { in: validation.data.permissionIds } },
+      where: {
+        Id: {
+          in: validation.data.permissions.map(
+            (permission) => permission.permission_id
+          ),
+        },
+      },
     });
-    if (permissionCount !== validation.data.permissionIds.length) {
+    if (permissionCount !== validation.data.permissions.length) {
       return Response.json(
         { error: "Uma ou mais permissões selecionadas não existem." },
         { status: 400 }
@@ -112,11 +135,14 @@ export async function POST(request) {
           userDesc: validation.data.userDesc,
         },
       });
-      if (validation.data.permissionIds.length) {
+      if (validation.data.permissions.length) {
         await transaction.rolePermissions.createMany({
-          data: validation.data.permissionIds.map((permissionId) => ({
+          data: validation.data.permissions.map((permission) => ({
             role_id: created.userBOTypeID,
-            permission_id: permissionId,
+            permission_id: permission.permission_id,
+            can_insert: permission.can_insert,
+            can_edit: permission.can_edit,
+            can_delete: permission.can_delete,
           })),
         });
       }

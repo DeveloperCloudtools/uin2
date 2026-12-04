@@ -371,7 +371,7 @@ export default function ItemModal({
             </div>
           )}
 
-          <div className={reservationAssignment ? "grid grid-cols-2 gap-3" : ""}>
+          <div className={reservationAssignment ? "grid grid-cols-2 gap-3 items-center" : ""}>
             <div className="flex flex-col gap-1">
               <label htmlFor="item-modal-price" className="text-sm font-medium text-gray-700">
                 Preço
@@ -390,7 +390,7 @@ export default function ItemModal({
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="item-modal-vat" className="text-sm font-medium text-gray-700 mt-3">
+              <label htmlFor="item-modal-vat" className="text-sm font-medium text-gray-700">
                 IVA (%)
               </label>
               <input

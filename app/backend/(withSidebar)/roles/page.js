@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
 import { FaPencilAlt, FaTrashAlt} from "react-icons/fa";
 
-const emptyForm = { userName: "", userDesc: "", permissionIds: [] };
+const emptyForm = { userName: "", userDesc: "", permissions: [] };
 
 async function getErrorMessage(response, fallback) {
   const result = await response.json().catch(() => null);
@@ -78,19 +78,75 @@ export default function RolesPage() {
     setForm({
       userName: role.userName || "",
       userDesc: role.userDesc || "",
-      permissionIds: role.permissions.map((permission) => permission.Id),
+      permissions: role.permissions.map((permission) => ({
+        permission_id: permission.Id,
+        can_insert: permission.can_insert,
+        can_edit: permission.can_edit,
+        can_delete: permission.can_delete,
+      })),
     });
     setError("");
     setShowModal(true);
   }
 
-  function togglePermission(permissionId) {
-    setForm((current) => ({
-      ...current,
-      permissionIds: current.permissionIds.includes(permissionId)
-        ? current.permissionIds.filter((id) => id !== permissionId)
-        : [...current.permissionIds, permissionId],
-    }));
+  function isPermissionEnabled(permissionId, action) {
+    const assignment = form.permissions.find(
+      (permission) => permission.permission_id === permissionId
+    );
+    if (action === "view") return Boolean(assignment);
+    return Boolean(assignment?.[`can_${action}`]);
+  }
+
+  function togglePermission(permissionId, action) {
+    setForm((current) => {
+      const assignment = current.permissions.find(
+        (permission) => permission.permission_id === permissionId
+      );
+
+      if (action === "view") {
+        return {
+          ...current,
+          permissions: assignment
+            ? current.permissions.filter(
+                (permission) => permission.permission_id !== permissionId
+              )
+            : [
+                ...current.permissions,
+                {
+                  permission_id: permissionId,
+                  can_insert: false,
+                  can_edit: false,
+                  can_delete: false,
+                },
+              ],
+        };
+      }
+
+      const field = `can_${action}`;
+      if (assignment) {
+        return {
+          ...current,
+          permissions: current.permissions.map((permission) =>
+            permission.permission_id === permissionId
+              ? { ...permission, [field]: !permission[field] }
+              : permission
+          ),
+        };
+      }
+
+      return {
+        ...current,
+        permissions: [
+          ...current.permissions,
+          {
+            permission_id: permissionId,
+            can_insert: action === "insert",
+            can_edit: action === "edit",
+            can_delete: action === "delete",
+          },
+        ],
+      };
+    });
   }
 
   async function submitRole(event) {
@@ -247,32 +303,30 @@ export default function RolesPage() {
                       <legend className="px-1 text-sm font-semibold">{module}</legend>
                       <div className="flex flex-col gap-2">
                         {group.map((permission) => (
-                        <label key={permission.Id} className="flex items-center justify-between gap-3 text-sm">
-  <span className="min-w-0">
-    <span className="block font-medium">{permission.name}</span>
-    <span className="text-xs text-gray-500">{permission.permission_key}</span>
-  </span>
-
-  <button
-    type="button"
-    role="switch"
-    aria-checked={form.permissionIds.includes(permission.Id)}
-    onClick={() => togglePermission(permission.Id)}
-    className={`relative inline-flex h-4 w-7 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ${
-      form.permissionIds.includes(permission.Id)
-        ? "bg-red-500"
-        : "bg-gray-300"
-    }`}
-  >
-    <span
-      className={`h-3 w-3 rounded-full bg-white shadow-sm transition-transform duration-200 ${
-        form.permissionIds.includes(permission.Id)
-          ? "translate-x-3.5"
-          : "translate-x-0.5"
-      }`}
-    />
-  </button>
-</label>
+                        <div key={permission.Id} className="rounded-lg border border-gray-100 p-3">
+                          <div>
+                            <span className="block font-medium">{permission.name}</span>
+                            <span className="text-xs text-gray-500">{permission.permission_key}</span>
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+                            {[
+                              ["view", "Ver"],
+                              ["insert", "Inserir"],
+                              ["edit", "Editar"],
+                              ["delete", "Apagar"],
+                            ].map(([action, label]) => (
+                              <label key={action} className="flex items-center gap-1.5 text-xs text-gray-700">
+                                <input
+                                  type="checkbox"
+                                  checked={isPermissionEnabled(permission.Id, action)}
+                                  onChange={() => togglePermission(permission.Id, action)}
+                                  className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-500"
+                                />
+                                {label}
+                              </label>
+                            ))}
+                          </div>
+                        </div>
                         ))}
                       </div>
                     </fieldset>

@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
+import { hasAnyPermission } from "@/lib/backendAccess.mjs";
 import {
   LuChefHat,
   LuChevronDown,
@@ -99,6 +100,7 @@ const sidebarSections = [
           { name: "Utilizadores BO", path: "/backend/users-bo" },
           { name: "Utilizadores FO", path: "/backend/users-fo" },
           { name: "Roles BO", path: "/backend/roles" },
+          { name: "Propriedade", path: "/backend/properties" },
           { name: "Personalização", path: "/backend/personalize" },
           { name: "Linguagens", path: "/backend/languages" },
           { name: "Permissões", path: "/backend/permissions" },
@@ -124,6 +126,7 @@ const pagePermissions = {
   "/backend/service-reservations": "services.view",
   "/backend/permissions": "permissions",
   "/backend/roles": "roles",
+  "/backend/properties": "properties",
   "/backend/users-bo": "usersbo",
   "/backend/users-fo": "usersfo.view",
   "/backend/advancedConfigurations": "settingspwd",
@@ -136,7 +139,9 @@ export default function Sidebar({ collapsed, setCollapsed }) {
   const { data: session, status } = useSession();
 
   const permissionKeys = session?.user?.permissionKeys || [];
+  const permissionGrants = session?.user?.permissionGrants || [];
   const isAdministrator = session?.user?.isAdministrator === true;
+  const accessToken = { isAdministrator, permissionKeys, permissionGrants };
 
   // Verifica se o utilizador pode aceder à página
   function hasPermission(path) {
@@ -145,10 +150,9 @@ export default function Sidebar({ collapsed, setCollapsed }) {
     // Páginas sem permissão específica continuam visíveis
     if (!requiredPermission) return true;
 
-    // Administrator tem acesso total
-    if (isAdministrator) return true;
-
-    return permissionKeys.includes(requiredPermission);
+    return hasAnyPermission(accessToken, [
+      { permissionKey: requiredPermission, action: "view" },
+    ]);
   }
 
   // Filtra páginas e grupos sem permissões

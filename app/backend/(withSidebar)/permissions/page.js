@@ -65,11 +65,12 @@ export default function PermissionsPage() {
   }
 
   function handleChange(event) {
-    const { name, value } = event.target;
+    const { name, value, checked, type } = event.target;
     setForm((current) => ({
       ...current,
-      [name]:
-        name === "permission_key"
+      [name]: type === "checkbox"
+        ? checked
+        : name === "permission_key"
           ? value.trim().toLowerCase()
           : value,
     }));

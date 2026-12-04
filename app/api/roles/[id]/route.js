@@ -8,7 +8,7 @@ function parseId(value) {
 function parseRoleInput(body) {
   const userName = typeof body?.userName === "string" ? body.userName.trim() : "";
   const userDesc = typeof body?.userDesc === "string" ? body.userDesc.trim() : "";
-  const permissionIds = body?.permissionIds;
+  const permissions = body?.permissions;
 
   if (!userName || userName.length > 100) {
     return { error: "O nome da role é obrigatório e deve ter até 100 caracteres." };
@@ -17,13 +17,22 @@ function parseRoleInput(body) {
     return { error: "A descrição deve ter até 255 caracteres." };
   }
   if (
-    !Array.isArray(permissionIds) ||
-    permissionIds.some((id) => !Number.isInteger(id) || id <= 0) ||
-    new Set(permissionIds).size !== permissionIds.length
+    !Array.isArray(permissions) ||
+    permissions.some(
+      (permission) =>
+        !permission ||
+        !Number.isInteger(permission.permission_id) ||
+        permission.permission_id <= 0 ||
+        typeof permission.can_insert !== "boolean" ||
+        typeof permission.can_edit !== "boolean" ||
+        typeof permission.can_delete !== "boolean"
+    ) ||
+    new Set(permissions.map((permission) => permission.permission_id)).size !==
+      permissions.length
   ) {
     return { error: "A lista de permissões da role é inválida." };
   }
-  return { data: { userName, userDesc: userDesc || null, permissionIds } };
+  return { data: { userName, userDesc: userDesc || null, permissions } };
 }
 
 export async function PUT(request, context) {
@@ -52,7 +61,13 @@ export async function PUT(request, context) {
         select: { userBOTypeID: true },
       }),
       prisma.permissions.count({
-        where: { Id: { in: validation.data.permissionIds } },
+        where: {
+          Id: {
+            in: validation.data.permissions.map(
+              (permission) => permission.permission_id
+            ),
+          },
+        },
       }),
     ]);
 
@@ -66,7 +81,7 @@ export async function PUT(request, context) {
       );
     }
     if (
-      permissionCount !== validation.data.permissionIds.length ||
+      permissionCount !== validation.data.permissions.length ||
       existing.userName?.trim().toLowerCase() === "administrator" &&
         validation.data.userName.toLowerCase() !== "administrator"
     ) {
@@ -85,11 +100,14 @@ export async function PUT(request, context) {
         },
       });
       await transaction.rolePermissions.deleteMany({ where: { role_id: id } });
-      if (validation.data.permissionIds.length) {
+      if (validation.data.permissions.length) {
         await transaction.rolePermissions.createMany({
-          data: validation.data.permissionIds.map((permissionId) => ({
+          data: validation.data.permissions.map((permission) => ({
             role_id: id,
-            permission_id: permissionId,
+            permission_id: permission.permission_id,
+            can_insert: permission.can_insert,
+            can_edit: permission.can_edit,
+            can_delete: permission.can_delete,
           })),
         });
       }
