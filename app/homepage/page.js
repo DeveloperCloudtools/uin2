@@ -1636,7 +1636,7 @@ export default function Homepage() {
                       fontFamily: theme.cardTextFont,
                     }}
                   >
-                    <div className="flex flex-col items-stretch justify-center gap-2 w-max h-full backdrop-blur-[1px]">
+                    <div className="flex flex-col items-stretch justify-center gap-2 w-max h-full">
   {/* Div do Nome */}
   <div
     className="flex flex-col items-center gap-1 px-3 text-center bg-white/50 rounded-lg py-3 backdrop-blur-[1px]"
