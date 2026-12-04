@@ -1,20 +1,17 @@
 "use client";
 
-import { signOut, useSession } from "next-auth/react";
 import { useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { useRouter } from "next/navigation";
 import Topbar from "@/components/layout/Topbar";
 
-import { LuEye, LuEyeOff } from "react-icons/lu";
+import { LuEye, LuEyeOff, LuSettings } from "react-icons/lu";
 
 export default function Dashboard() {
-  const { data: session } = useSession();
-  const username = session?.user?.name || "Utilizador";
-
   const router = useRouter();
   
   const [showQR, setShowQR] = useState(false);
+  const [showSystemSettings, setShowSystemSettings] = useState(false);
   
   const baseUrl =
   typeof window !== "undefined"
@@ -23,72 +20,79 @@ export default function Dashboard() {
       
   const cards = [
     {
-      title: "Linguagens",
-      route: "backend/languages",
-      color: "bg-blue-100 border-blue-400 hover:border-blue-500",
+      title: "Pedidos",
+      route: "/backend/orders",
+      color: "bg-purple-100 border-purple-400 hover:border-purple-500",
+    },
+    {
+      title: "Reservas de mesa",
+      route: "/backend/reservations",
+      color: "bg-purple-100 border-purple-400 hover:border-purple-500",
+    },
+    {
+      title: "Reservas de serviços",
+      route: "/backend/service-reservations",
+      color: "bg-purple-100 border-purple-400 hover:border-purple-500",
+    },
+    {
+      title: "Áreas",
+      route: "/backend/areas",
+      color: "bg-green-100 border-green-400 hover:border-green-500",
       showFrontend: true,
     },
     {
-      title: "Personalizar",
-      route: "backend/personalize",
-      color: "bg-blue-100 border-blue-400 hover:border-blue-500",
+      title: "Outlets",
+      route: "/backend/outlets",
+      color: "bg-green-100 border-green-400 hover:border-green-500 ",
       showFrontend: true,
     },
     {
-      title: "Configurações",
-      route: "backend/advancedConfigurations",
-      color: "bg-blue-100 border-blue-400 hover:border-blue-500",
+      title: "Menus",
+      route: "/backend/menus",
+      color: "bg-green-100 border-green-400 hover:border-green-500 ",
+      showFrontend: true,
+    },
+    {
+      title: "Submenus",
+      route: "/backend/submenus",
+      color: "bg-green-100 border-green-400 hover:border-green-500 ",
+      showFrontend: true,
+    },
+    {
+      title: "Grupos de itens",
+      route: "/backend/productGroups",
+      color: "bg-orange-100 border-orange-400 hover:border-orange-500",
       showFrontend: false,
     },
     {
-    title: "Areas",
-    route: "backend/areas",
-    color: "bg-green-100 border-green-400 hover:border-green-500",
-    showFrontend: true,
-  },
-  {
-    title: "Outlets",
-    route: "backend/outlets",
-    color: "bg-green-100 border-green-400 hover:border-green-500 ",
-    showFrontend: true,
-  },
-  {
-    title: "Menus",
-    route: "backend/menus",
-    color: "bg-green-100 border-green-400 hover:border-green-500 ",
-    showFrontend: true,
-  },
-  {
-    title: "Sub-Menus",
-    route: "backend/submenus",
-    color: "bg-green-100 border-green-400 hover:border-green-500 ",
-    showFrontend: true,
-  },
-  {
-    title: "Grupos de itens",
-    route: "backend/productGroups",
-    color: "bg-orange-100 border-orange-400 hover:border-orange-500",
-    showFrontend: false,
-  },
-  {
-    title: "Famílias de itens",
-    route: "backend/productFamilies",
-    color: "bg-orange-100 border-orange-400 hover:border-orange-500",
-    showFrontend: false,
-  },
-  {
-    title: "Categorias de itens",
-    route: "backend/productCategories",
-    color: "bg-orange-100 border-orange-400 hover:border-orange-500",
-    showFrontend: false,
-  },
-  {
-    title: "Itens",
-    route: "backend/products",
-    color: "bg-orange-100 border-orange-400 hover:border-orange-500",
-    showFrontend: true,
-  }
-];
+      title: "Famílias de itens",
+      route: "/backend/productFamilies",
+      color: "bg-orange-100 border-orange-400 hover:border-orange-500",
+      showFrontend: false,
+    },
+    {
+      title: "Categorias de itens",
+      route: "/backend/productCategories",
+      color: "bg-orange-100 border-orange-400 hover:border-orange-500",
+      showFrontend: false,
+    },
+    {
+      title: "Itens",
+      route: "/backend/products",
+      color: "bg-orange-100 border-orange-400 hover:border-orange-500",
+      showFrontend: true,
+    },
+  ];
+
+  const systemSettingsCards = [
+    { title: "Utilizadores BO", route: "/backend/users-bo" },
+    { title: "Utilizadores FO", route: "/backend/users-fo" },
+    { title: "Roles BO", route: "/backend/roles" },
+    { title: "Personalização", route: "/backend/personalize" },
+    { title: "Linguagens", route: "/backend/languages" },
+    { title: "Permissões", route: "/backend/permissions" },
+    { title: "Configurações", route: "/backend/advancedConfigurations" },
+  ];
 
   function downloadQR() {
     const canvas = document.getElementById("qr-gen");
@@ -106,82 +110,128 @@ export default function Dashboard() {
     <div className="min-h-screen bg-gray-50 relative">
 
       {/* TOP BAR */}
-      <Topbar title="Dashboard" />
+      <Topbar
+        title={showSystemSettings ? "Configurações do sistema" : "Dashboard"}
+      />
 
       {/* MAIN */}
-      <div className="relative z-10 flex items-center justify-center px-6 py-14">
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 w-full max-w-6xl">
-
-          {/* QR CARD */}
-          <div
-            onClick={() => setShowQR(true)}
-            className="
-              cursor-pointer
-              bg-white
-              border border-gray-200
-              rounded-2xl
-              shadow-lg
-              h-48
-              flex items-center justify-center
-              text-center
-              hover:shadow-2xl
-              hover:border-red-300
-              hover:-translate-y-1
-              transition-all duration-200
-            "
-          >
-            <div>
-              <div className="text-gray-900 font-semibold text-lg">
-                QRCode Universal
-              </div>
-
-              <div className="text-sm text-gray-500 mt-2">
-                Gerar QR da homepage
-              </div>
-            </div>
+      <div className="relative z-10 flex justify-center px-6 py-10">
+        <div className="w-full max-w-6xl">
+          <div className="mb-4 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setShowSystemSettings((isVisible) => !isVisible)}
+              aria-expanded={showSystemSettings}
+              aria-controls="dashboard-content"
+              className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
+            >
+              <LuSettings aria-hidden="true" size={16} />
+              {showSystemSettings ? "Voltar ao dashboard" : "Definições"}
+            </button>
           </div>
 
-          {/* OTHER CARDS */}
-          {cards.map((card) => (
-          <div
-            key={card.title}
-            onClick={() => router.push(`/${card.route}`)}
-            className={`
-              relative
-              cursor-pointer
-              rounded-2xl
-              shadow-lg
-              h-48
-              flex items-center justify-center
-              text-center
-              hover:shadow-2xl
-              hover:-translate-y-1
-              transition-all duration-200
-              ${card.color}
-            `}
-          >
-            {/* Ícone canto superior direito */}
-            <div className="absolute top-3 right-3 text-gray-400">
-              {card.showFrontend ? (
-                <LuEye size={25} />
-              ) : (
-                <LuEyeOff size={25} />
-              )}
-            </div>
+          <div id="dashboard-content">
+            {showSystemSettings ? (
+              <section
+                aria-label="Configurações do sistema"
+                className="w-full"
+              >
+                <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
+                  {systemSettingsCards.map((card) => (
+                    <button
+                      key={card.route}
+                      type="button"
+                      onClick={() => router.push(card.route)}
+                      className="relative cursor-pointer rounded-2xl shadow-lg h-48 w-full flex items-center justify-center text-center hover:shadow-2xl hover:-translate-y-1 transition-all duration-200 bg-blue-100 border-blue-400 hover:border-blue-500"
+                    >
+                      <div>
+                        <div className="text-gray-900 font-semibold text-lg">
+                          {card.title}
+                        </div>
+                        <div className="text-sm text-gray-500 mt-2">
+                          Abrir módulo
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : (
+              <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
+                {/* QR CARD */}
+                <div
+                  onClick={() => setShowQR(true)}
+                  className="
+                    cursor-pointer
+                    bg-white
+                    border border-gray-200
+                    rounded-2xl
+                    shadow-lg
+                    h-48
+                    flex items-center justify-center
+                    text-center
+                    hover:shadow-2xl
+                    hover:border-red-300
+                    hover:-translate-y-1
+                    transition-all duration-200
+                  "
+                >
+                  <div>
+                    <div className="text-gray-900 font-semibold text-lg">
+                      QRCode Universal
+                    </div>
 
-            <div>
-              <div className="text-gray-900 font-semibold text-lg">
-                {card.title}
-              </div>
+                    <div className="text-sm text-gray-500 mt-2">
+                      Gerar QR da homepage
+                    </div>
+                  </div>
+                </div>
 
-              <div className="text-sm text-gray-500 mt-2">
-                Abrir módulo
+                {/* OTHER CARDS */}
+                {cards.map((card) => (
+                  <button
+                    key={card.title}
+                    type="button"
+                    onClick={() => router.push(card.route)}
+                    className={`
+                      relative
+                      cursor-pointer
+                      rounded-2xl
+                      shadow-lg
+                      h-48
+                      w-full
+                      flex items-center justify-center
+                      text-center
+                      hover:shadow-2xl
+                      hover:-translate-y-1
+                      transition-all duration-200
+                      ${card.color}
+                    `}
+                  >
+                    {typeof card.showFrontend === "boolean" && (
+                      <div className="absolute top-3 right-3 text-gray-400">
+                        {card.showFrontend ? (
+                          <LuEye aria-hidden="true" size={25} />
+                        ) : (
+                          <LuEyeOff aria-hidden="true" size={25} />
+                        )}
+                      </div>
+                    )}
+
+                    <div>
+                      <div className="text-gray-900 font-semibold text-lg">
+                        {card.title}
+                      </div>
+
+                      <div className="text-sm text-gray-500 mt-2">
+                        Abrir módulo
+                      </div>
+                    </div>
+                  </button>
+                ))}
               </div>
-            </div>
+            )}
           </div>
-        ))}
-
         </div>
       </div>
 
