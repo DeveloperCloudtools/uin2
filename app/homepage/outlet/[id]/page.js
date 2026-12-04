@@ -316,6 +316,22 @@ export default function OutletPage() {
   const outletMenus = menus.filter(
     (menu) => Number(menu.outlet_id) === Number(contentOutletId)
   );
+  function getHomepageReturnPath() {
+    const outlet = outlets.find(
+      (item) => Number(item.outlet_id) === Number(contentOutletId)
+    );
+    if (!outlet || outlet.area_id == null) return "/homepage";
+
+    const searchParams = new URLSearchParams({
+      area_id: String(outlet.area_id),
+      outlet_id: String(contentOutletId),
+    });
+    if (contentType === "submenu" && contentItem?.menu_id != null) {
+      searchParams.set("menu_id", String(contentItem.menu_id));
+    }
+
+    return `/homepage?${searchParams}`;
+  }
   const activeMenuId =
     contentType === "submenu"
       ? contentItem?.menu_id
@@ -525,7 +541,7 @@ export default function OutletPage() {
           <button
             type="button"
             className="outlet-back-button"
-            onClick={() => router.push("/homepage")}
+            onClick={() => router.push(getHomepageReturnPath())}
             aria-label="Voltar à homepage"
           >
             <FiArrowLeft aria-hidden="true" size={24} />
