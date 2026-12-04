@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Topbar from "@/components/layout/Topbar";
+import CharacterCounter from "@/components/items/CharacterCounter";
 import { LuImage, LuRefreshCw, LuUpload, LuX } from "react-icons/lu";
 
 export default function ItemsPage() {
@@ -473,26 +474,42 @@ export default function ItemsPage() {
                         languages.map((language) => {
                           const field = `item_description${language.lang_order}`;
                           return (
-                            <textarea
+                            <div
                               key={language.lang_id}
-                              name={field}
-                              value={form[field] || ""}
-                              onChange={handleChange}
-                              placeholder={`Descrição (${language.lang_name})`}
-                              className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:border-red-500 outline-none mb-2 resize-none"
-                              rows="2"
-                            />
+                              className="mb-2 flex flex-col"
+                            >
+                              <textarea
+                                name={field}
+                                value={form[field] || ""}
+                                onChange={handleChange}
+                                placeholder={`Descrição (${language.lang_name})`}
+                                maxLength={150}
+                                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:border-red-500 outline-none resize-none"
+                                rows="2"
+                              />
+                              <CharacterCounter
+                                value={form[field] || ""}
+                                maxLength={150}
+                              />
+                            </div>
                           );
                         })
                       ) : (
-                        <textarea
-                          name="item_description1"
-                          value={form.item_description1 || ""}
-                          onChange={handleChange}
-                          placeholder="Descrição do item"
-                          className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:border-red-500 outline-none resize-none"
-                          rows="2"
-                        />
+                        <div className="flex flex-col">
+                          <textarea
+                            name="item_description1"
+                            value={form.item_description1 || ""}
+                            onChange={handleChange}
+                            placeholder="Descrição do item"
+                            maxLength={150}
+                            className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:border-red-500 outline-none resize-none"
+                            rows="2"
+                          />
+                          <CharacterCounter
+                            value={form.item_description1 || ""}
+                            maxLength={150}
+                          />
+                        </div>
                       )}
                     </div>
                   </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import CharacterCounter from "@/components/items/CharacterCounter";
 
 function isEnabled(value) {
   return value === true || value === 1 || value === "1";
@@ -366,6 +367,7 @@ export default function ItemModal({
                 disabled={isSaving}
                 className="rounded-lg border px-3 py-2"
               />
+              <CharacterCounter value={form.item_description1} maxLength={150} />
             </div>
           )}
 
