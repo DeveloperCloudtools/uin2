@@ -159,8 +159,21 @@ export default function SchedulesPage() {
 
   function copyPreviousDay(dayIndex) {
     const day = DAYS[dayIndex];
-    const previousDay = DAYS[dayIndex - 1];
-    if (!day || !previousDay) return;
+    if (!day) return;
+
+    let previousDay;
+    for (let index = dayIndex - 1; index >= 0; index -= 1) {
+      const candidate = DAYS[index];
+      const hasFilledTimes = schedule.days[candidate.key].some(
+        ({ start, end }) => start && end
+      );
+      if (hasFilledTimes) {
+        previousDay = candidate;
+        break;
+      }
+    }
+
+    if (!previousDay) return;
 
     updateDay(day.key, () =>
       schedule.days[previousDay.key].map((time) => ({ ...time }))
