@@ -8,8 +8,8 @@ import Topbar from "@/components/layout/Topbar";
 import { getReservationShifts } from "@/lib/reservationShifts";
 import { QRCodeCanvas } from "qrcode.react";
 import { IoQrCode } from "react-icons/io5";
-import { FaPencilAlt } from "react-icons/fa";
 import { LuImage, LuRefreshCw, LuUpload, LuX } from "react-icons/lu";
+import { FaPencilAlt, FaTrashAlt } from "react-icons/fa";
 
 const SCHEDULE_DAYS = [
   { key: "segunda", label: "Segunda-feira" },
@@ -57,6 +57,14 @@ function getScheduleInfoLines(schedule) {
   });
 
   return lines;
+}
+
+function hasValidPositiveIntegerDuration(duration) {
+  return (
+    Boolean(duration) &&
+    Number.isSafeInteger(Number(duration)) &&
+    Number(duration) > 0
+  );
 }
 
 function ScheduleInfo({ schedule }) {
@@ -591,6 +599,29 @@ export default function OutletsPage() {
     setAccessPointId("");
   }
 
+  function removeSpatialArea() {
+    const room = accessRooms[selectedRoomIndex];
+    if (!room || accessRooms.length <= 1) return;
+
+    const roomName = room.name || `Sala ${selectedRoomIndex + 1}`;
+    const pointsWarning = room.points.length
+      ? ` Contém ${room.points.length} ponto(s) de acesso, que serão desassociados deste outlet ao guardar.`
+      : "";
+    const confirmationMessage = `Eliminar a área espacial "${roomName}"? A alteração será aplicada ao guardar o outlet.${pointsWarning}`;
+    if (!window.confirm(confirmationMessage)) {
+      return;
+    }
+
+    setAccessRooms((currentRooms) =>
+      currentRooms.filter((_, index) => index !== selectedRoomIndex)
+    );
+    setSelectedRoomIndex((currentIndex) =>
+      Math.min(currentIndex, accessRooms.length - 2)
+    );
+    setIsEditingRoomName(false);
+    setAccessPointId("");
+  }
+
   function updateSelectedRoom(updater) {
     setAccessRooms((currentRooms) =>
       currentRooms.map((room, index) =>
@@ -719,16 +750,16 @@ export default function OutletsPage() {
       return;
     }
 
-    if (form.reservation && reservationItems.some((assignment) => {
-      return (
-        !assignment.item_duration ||
-        !Number.isSafeInteger(Number(assignment.item_duration)) ||
-        Number(assignment.item_duration) <= 0 ||
-        !reservationShifts.some(
-          (shift) => shift.shift_index === assignment.shift_index
-        )
-      );
-    })) {
+    if (
+      form.reservation &&
+      reservationItems.some(
+        (assignment) =>
+          !hasValidPositiveIntegerDuration(assignment.item_duration) ||
+          !reservationShifts.some(
+            (shift) => shift.shift_index === assignment.shift_index
+          )
+      )
+    ) {
       alert("Edite cada item para definir a duração e um turno válido.");
       setActiveTab("tableReservation");
       return;
@@ -1439,6 +1470,9 @@ export default function OutletsPage() {
                     <div className="mt-1 flex flex-col gap-2">
                       {reservationItems.map((assignment, assignmentIndex) => {
                         const item = assignment;
+                        const needsDuration = !hasValidPositiveIntegerDuration(
+                          item?.item_duration
+                        );
                         const shift = reservationShifts.find(
                           (candidate) =>
                             candidate.shift_index === assignment.shift_index
@@ -1459,7 +1493,7 @@ export default function OutletsPage() {
                               </p>
                               <p className="text-xs text-gray-500">
                                 {shift?.label || "Turno por definir"}
-                                {item?.item_duration
+                                {!needsDuration
                                   ? ` · ${item.item_duration} min`
                                   : " · duração por definir"}
                               </p>
@@ -1478,7 +1512,11 @@ export default function OutletsPage() {
                                 }
                                 disabled={!form.reservation}
                                 aria-label={`Editar ${item?.item_name1 || "item"}`}
-                                className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                className={`rounded-lg border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+                                  needsDuration
+                                    ? "border-red-500 bg-red-500 text-white hover:bg-red-600"
+                                    : "border-gray-300 bg-white text-gray-700 hover:bg-gray-100"
+                                }`}
                               >
                                 <span aria-hidden="true"><FaPencilAlt size={12} /></span>
                               </button>
@@ -1616,15 +1654,33 @@ export default function OutletsPage() {
                         {selectedAccessRoom.name || `Sala ${selectedRoomIndex + 1}`}
                       </h4>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setIsEditingRoomName((editing) => !editing)}
-                      aria-label="Editar nome da sala"
-                      title="Editar nome da sala"
-                      className="rounded-lg p-2 text-gray-600 hover:bg-white hover:text-red-600"
-                    >
-                      ✎
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingRoomName((editing) => !editing)}
+                        aria-label="Editar nome da sala"
+                        title="Editar nome da sala"
+                        className="rounded-lg p-2 text-gray-600 hover:bg-white hover:text-red-600"
+                      >
+                        <FaPencilAlt size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={removeSpatialArea}
+                        disabled={accessRooms.length <= 1}
+                        aria-label={`Eliminar área espacial ${
+                          selectedAccessRoom.name || `Sala ${selectedRoomIndex + 1}`
+                        }`}
+                        title={
+                          accessRooms.length <= 1
+                            ? "O outlet tem de manter pelo menos uma área espacial."
+                            : "Eliminar área espacial"
+                        }
+                        className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <FaTrashAlt size={15} />
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex gap-2">
