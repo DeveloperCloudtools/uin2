@@ -243,7 +243,11 @@ export default function Sidebar({ collapsed, setCollapsed }) {
 
       <nav
         aria-label="Navegação principal"
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3"
+        className={`min-h-0 flex-1 overflow-x-hidden p-3 ${
+          pathname === "/backend/personalize"
+            ? "overflow-y-hidden"
+            : "overflow-y-auto"
+        }`}
       >
         <div className="flex flex-col gap-1">
           {/* Dashboard */}

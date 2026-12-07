@@ -2,7 +2,7 @@ import Providers from "../providers";
 
 export default function BackendLayout({ children }) {
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="fixed inset-0 overflow-hidden bg-gray-50">
       <Providers>{children}</Providers>
     </div>
   );
