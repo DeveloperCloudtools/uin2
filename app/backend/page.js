@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { useRouter } from "next/navigation";
 import Topbar from "@/components/layout/Topbar";
+import Sidebar from "@/components/layout/Sidebar";
 
 import { LuEye, LuEyeOff, LuSettings } from "react-icons/lu";
 
@@ -11,27 +12,45 @@ export default function Dashboard() {
   const router = useRouter();
   
   const [showQR, setShowQR] = useState(false);
-  const [showSystemSettings, setShowSystemSettings] = useState(false);
+  const [showQuickSettings, setShowQuickSettings] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [dashboardCounts, setDashboardCounts] = useState(null);
+  const [dashboardCountsError, setDashboardCountsError] = useState("");
   
   const baseUrl =
   typeof window !== "undefined"
       ? window.location.origin + "/homepage"
       : "/homepage";
       
-  const cards = [
+  const operationalCards = [
+    {
+      title: "QRCode Universal",
+      onClick: () => setShowQR(true),
+      description: "Gerar QR da homepage",
+      color: "bg-white border-gray-200 hover:border-red-300",
+    },
     {
       title: "Pedidos",
       route: "/backend/orders",
-      color: "bg-purple-100 border-purple-400 hover:border-purple-500",
+      countsKey: "orders",
     },
     {
       title: "Reservas de mesa",
       route: "/backend/reservations",
-      color: "bg-purple-100 border-purple-400 hover:border-purple-500",
+      countsKey: "tableReservations",
     },
     {
       title: "Reservas de serviços",
       route: "/backend/service-reservations",
+      countsKey: "serviceReservations",
+    },
+  ];
+
+  const quickSettingsCards = [
+    {
+      title: "Dashboard",
+      onClick: () => setShowQuickSettings(false),
+      description: "Voltar a pedidos e reservas",
       color: "bg-purple-100 border-purple-400 hover:border-purple-500",
     },
     {
@@ -82,17 +101,73 @@ export default function Dashboard() {
       color: "bg-orange-100 border-orange-400 hover:border-orange-500",
       showFrontend: true,
     },
+    {
+      title: "Utilizadores BO",
+      route: "/backend/users-bo",
+      color: "bg-blue-100 border-blue-400 hover:border-blue-500",
+    },
+    {
+      title: "Utilizadores FO",
+      route: "/backend/users-fo",
+      color: "bg-blue-100 border-blue-400 hover:border-blue-500",
+    },
+    {
+      title: "Roles BO",
+      route: "/backend/roles",
+      color: "bg-blue-100 border-blue-400 hover:border-blue-500",
+    },
+    {
+      title: "Personalização",
+      route: "/backend/personalize",
+      color: "bg-blue-100 border-blue-400 hover:border-blue-500",
+    },
+    {
+      title: "Linguagens",
+      route: "/backend/languages",
+      color: "bg-blue-100 border-blue-400 hover:border-blue-500",
+    },
+    {
+      title: "Permissões",
+      route: "/backend/permissions",
+      color: "bg-blue-100 border-blue-400 hover:border-blue-500",
+    },
+    {
+      title: "Configurações",
+      route: "/backend/advancedConfigurations",
+      color: "bg-blue-100 border-blue-400 hover:border-blue-500",
+    },
   ];
 
-  const systemSettingsCards = [
-    { title: "Utilizadores BO", route: "/backend/users-bo" },
-    { title: "Utilizadores FO", route: "/backend/users-fo" },
-    { title: "Roles BO", route: "/backend/roles" },
-    { title: "Personalização", route: "/backend/personalize" },
-    { title: "Linguagens", route: "/backend/languages" },
-    { title: "Permissões", route: "/backend/permissions" },
-    { title: "Configurações", route: "/backend/advancedConfigurations" },
-  ];
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchDashboardCounts() {
+      try {
+        const response = await fetch("/api/dashboard/summary", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            result.error || "Não foi possível carregar os contadores."
+          );
+        }
+
+        setDashboardCounts(result);
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        console.error(error);
+        setDashboardCountsError(
+          error.message || "Não foi possível carregar os contadores."
+        );
+      }
+    }
+
+    fetchDashboardCounts();
+    return () => controller.abort();
+  }, []);
 
   function downloadQR() {
     const canvas = document.getElementById("qr-gen");
@@ -107,133 +182,140 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 relative">
-
-      {/* TOP BAR */}
-      <Topbar
-        title={showSystemSettings ? "Configurações do sistema" : "Dashboard"}
+    <div
+      className="flex h-screen overflow-hidden bg-gray-50"
+      style={{ "--sidebar-width": sidebarCollapsed ? "5rem" : "16rem" }}
+    >
+      <Sidebar
+        collapsed={sidebarCollapsed}
+        setCollapsed={setSidebarCollapsed}
       />
 
-      {/* MAIN */}
-      <div className="relative z-10 flex justify-center px-6 py-10">
-        <div className="w-full max-w-6xl">
-          <div className="mb-4 flex justify-end">
-            <button
-              type="button"
-              onClick={() => setShowSystemSettings((isVisible) => !isVisible)}
-              aria-expanded={showSystemSettings}
-              aria-controls="dashboard-content"
-              className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
-            >
-              <LuSettings aria-hidden="true" size={16} />
-              {showSystemSettings ? "Voltar ao dashboard" : "Definições"}
-            </button>
-          </div>
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+        <Topbar title={showQuickSettings ? "Definições rápidas" : "Dashboard"} />
 
-          <div id="dashboard-content">
-            {showSystemSettings ? (
-              <section
-                aria-label="Configurações do sistema"
-                className="w-full"
+        <div className="relative z-10 flex flex-1 flex-col px-6 py-6">
+          <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col">
+            <div className="mb-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowQuickSettings((isVisible) => !isVisible)}
+                aria-expanded={showQuickSettings}
+                aria-controls="dashboard-content"
+                className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
               >
-                <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
-                  {systemSettingsCards.map((card) => (
-                    <button
-                      key={card.route}
-                      type="button"
-                      onClick={() => router.push(card.route)}
-                      className="relative cursor-pointer rounded-2xl shadow-lg h-48 w-full flex items-center justify-center text-center hover:shadow-2xl hover:-translate-y-1 transition-all duration-200 bg-blue-100 border-blue-400 hover:border-blue-500"
-                    >
-                      <div>
-                        <div className="text-gray-900 font-semibold text-lg">
-                          {card.title}
-                        </div>
-                        <div className="text-sm text-gray-500 mt-2">
-                          Abrir módulo
-                        </div>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ) : (
-              <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-4">
-                {/* QR CARD */}
-                <div
-                  onClick={() => setShowQR(true)}
-                  className="
-                    cursor-pointer
-                    bg-white
-                    border border-gray-200
-                    rounded-2xl
-                    shadow-lg
-                    h-48
-                    flex items-center justify-center
-                    text-center
-                    hover:shadow-2xl
-                    hover:border-red-300
-                    hover:-translate-y-1
-                    transition-all duration-200
-                  "
+                <LuSettings aria-hidden="true" size={16} />
+                {showQuickSettings ? "Voltar ao dashboard" : "Definições rápidas"}
+              </button>
+            </div>
+
+            <div
+              id="dashboard-content"
+              className="flex flex-1 flex-col items-center justify-center"
+            >
+              {showQuickSettings ? (
+                <section
+                  aria-label="Definições rápidas"
+                  className="w-full"
                 >
-                  <div>
-                    <div className="text-gray-900 font-semibold text-lg">
-                      QRCode Universal
-                    </div>
-
-                    <div className="text-sm text-gray-500 mt-2">
-                      Gerar QR da homepage
-                    </div>
-                  </div>
-                </div>
-
-                {/* OTHER CARDS */}
-                {cards.map((card) => (
-                  <button
-                    key={card.title}
-                    type="button"
-                    onClick={() => router.push(card.route)}
-                    className={`
-                      relative
-                      cursor-pointer
-                      rounded-2xl
-                      shadow-lg
-                      h-48
-                      w-full
-                      flex items-center justify-center
-                      text-center
-                      hover:shadow-2xl
-                      hover:-translate-y-1
-                      transition-all duration-200
-                      ${card.color}
-                    `}
-                  >
-                    {typeof card.showFrontend === "boolean" && (
-                      <div className="absolute top-3 right-3 text-gray-400">
-                        {card.showFrontend ? (
-                          <LuEye aria-hidden="true" size={25} />
-                        ) : (
-                          <LuEyeOff aria-hidden="true" size={25} />
+                  <div className="grid w-full grid-cols-1 justify-items-center gap-8 sm:grid-cols-2 xl:grid-cols-4">
+                    {quickSettingsCards.map((card) => (
+                      <button
+                        key={card.title}
+                        type="button"
+                        onClick={card.onClick || (() => router.push(card.route))}
+                        className={`relative flex h-48 w-full max-w-sm cursor-pointer items-center justify-center rounded-2xl border text-center shadow-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl ${card.color}`}
+                      >
+                        {typeof card.showFrontend === "boolean" && (
+                          <div className="absolute top-3 right-3 text-gray-400">
+                            {card.showFrontend ? (
+                              <LuEye aria-hidden="true" size={25} />
+                            ) : (
+                              <LuEyeOff aria-hidden="true" size={25} />
+                            )}
+                          </div>
                         )}
-                      </div>
-                    )}
 
-                    <div>
-                      <div className="text-gray-900 font-semibold text-lg">
-                        {card.title}
-                      </div>
+                        <div>
+                          <div className="text-gray-900 font-semibold text-lg">
+                            {card.title}
+                          </div>
+                          <div className="text-sm text-gray-500 mt-2">
+                            {card.description || "Abrir módulo"}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ) : (
+                <>
+                  {dashboardCountsError && (
+                    <p
+                      role="alert"
+                      className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                    >
+                      {dashboardCountsError}
+                    </p>
+                  )}
+                  <section
+                    aria-label="Pedidos e reservas"
+                    className="grid w-full grid-cols-1 justify-items-center gap-8 sm:grid-cols-2 xl:grid-cols-4"
+                  >
+                    {operationalCards.map((card) => {
+                      const counts = dashboardCounts?.[card.countsKey];
 
-                      <div className="text-sm text-gray-500 mt-2">
-                        Abrir módulo
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
+                      return (
+                        <button
+                          key={card.title}
+                          type="button"
+                          onClick={
+                            card.onClick || (() => router.push(card.route))
+                          }
+                          className={`relative flex h-56 w-full max-w-sm cursor-pointer items-center justify-center rounded-2xl border text-center shadow-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl ${card.color || "bg-purple-100 border-purple-400 hover:border-purple-500"}`}
+                        >
+                          <div className="w-full px-4">
+                            <div className="flex min-h-14 items-center justify-center text-lg font-semibold text-gray-900">
+                              {card.title}
+                            </div>
+
+                            {card.countsKey ? (
+                              <div className="mt-3 grid grid-cols-2 items-stretch gap-3">
+                                <div className="flex min-h-24 flex-col items-center justify-center rounded-xl border border-blue-200 bg-white/90 px-2 py-2">
+                                  <div className="flex h-8 items-center justify-center text-center text-xs font-bold uppercase tracking-wide text-blue-700">
+                                    Novo
+                                  </div>
+                                  <div className="flex min-h-10 items-center text-3xl font-extrabold leading-none text-blue-900">
+                                    {counts?.new ??
+                                      (dashboardCountsError ? "—" : "…")}
+                                  </div>
+                                </div>
+                                <div className="flex min-h-24 flex-col items-center justify-center rounded-xl border border-amber-200 bg-white/90 px-2 py-2">
+                                  <div className="flex h-8 items-center justify-center text-center text-xs font-bold uppercase tracking-wide text-amber-700">
+                                    Em progresso
+                                  </div>
+                                  <div className="flex min-h-10 items-center text-3xl font-extrabold leading-none text-amber-900">
+                                    {counts?.inProgress ??
+                                      (dashboardCountsError ? "—" : "…")}
+                                  </div>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="text-sm text-gray-500 mt-2">
+                                {card.description || "Abrir módulo"}
+                              </div>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </section>
+                </>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </main>
 
       {/* MODAL */}
       {showQR && (
