@@ -112,7 +112,7 @@ export default function Dashboard() {
       color: "bg-blue-100 border-blue-400 hover:border-blue-500",
     },
     {
-      title: "Roles BO",
+      title: "Grupo de Utilizadores",
       route: "/backend/roles",
       color: "bg-blue-100 border-blue-400 hover:border-blue-500",
     },
