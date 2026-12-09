@@ -1,4 +1,35 @@
+import { useState } from "react";
 import { useTranslations } from "@/app/hooks/useTranslations";
+import { FiEye, FiEyeOff } from "react-icons/fi";
+
+function PasswordInput({
+  visible,
+  onToggle,
+  wrapperClassName,
+  inputClassName,
+  style,
+  ...inputProps
+}) {
+  return (
+    <div className={`relative ${wrapperClassName || ""}`}>
+      <input
+        {...inputProps}
+        type={visible ? "text" : "password"}
+        className={`${inputClassName} pr-12`}
+        style={style}
+      />
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={visible ? "Ocultar palavra-passe" : "Mostrar palavra-passe"}
+        aria-pressed={visible}
+        className="absolute inset-y-0 right-0 flex items-center px-4 opacity-70 hover:opacity-100"
+      >
+        {visible ? <FiEyeOff aria-hidden="true" /> : <FiEye aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}
 
 function SignInModal({
   showSignInModal,
@@ -23,6 +54,14 @@ function SignInModal({
   signInError,
 }) {
   const t = useTranslations();
+  const [visiblePasswords, setVisiblePasswords] = useState({});
+
+  function togglePasswordVisibility(field) {
+    setVisiblePasswords((current) => ({
+      ...current,
+      [field]: !current[field],
+    }));
+  }
 
   if (!showSignInModal) return null;
 
@@ -38,6 +77,7 @@ function SignInModal({
 
     setLoginEmail("");
     setLoginPassword("");
+    setVisiblePasswords({});
   }
 
   return (
@@ -140,13 +180,15 @@ function SignInModal({
               }}
             />
 
-            <input
-              type="password"
+            <PasswordInput
               value={loginPassword}
               onChange={(e) => setLoginPassword(e.target.value)}
               placeholder={t.geral.signValues.password}
               disabled={signingIn}
-              className="w-full px-4 py-3 rounded-xl border outline-none mb-4 disabled:opacity-50"
+              visible={Boolean(visiblePasswords.login)}
+              onToggle={() => togglePasswordVisibility("login")}
+              wrapperClassName="mb-4"
+              inputClassName="w-full px-4 py-3 rounded-xl border outline-none disabled:opacity-50"
               style={{
                 background: "rgba(255,255,255,0.1)",
                 color: theme.text,
@@ -309,13 +351,15 @@ function SignInModal({
               }}
             />
 
-            <input
-              type="password"
+            <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t.geral.signValues.password}
               disabled={signingIn}
-              className="w-full px-4 py-3 rounded-xl border outline-none mb-3"
+              visible={Boolean(visiblePasswords.setup)}
+              onToggle={() => togglePasswordVisibility("setup")}
+              wrapperClassName="mb-3"
+              inputClassName="w-full px-4 py-3 rounded-xl border outline-none"
               style={{
                 background: "rgba(255,255,255,0.1)",
                 color: theme.text,
@@ -323,13 +367,15 @@ function SignInModal({
               }}
             />
 
-            <input
-              type="password"
+            <PasswordInput
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder={t.geral.signValues.confirmPassword}
               disabled={signingIn}
-              className="w-full px-4 py-3 rounded-xl border outline-none mb-4"
+              visible={Boolean(visiblePasswords.confirmSetup)}
+              onToggle={() => togglePasswordVisibility("confirmSetup")}
+              wrapperClassName="mb-4"
+              inputClassName="w-full px-4 py-3 rounded-xl border outline-none"
               style={{
                 background: "rgba(255,255,255,0.1)",
                 color: theme.text,
@@ -390,14 +436,16 @@ function SignInModal({
               {t.signIn.setPasswordInfo}
             </p>
 
-            <input
-              type="password"
+            <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t.geral.signValues.password}
               disabled={signingIn}
               autoFocus
-              className="w-full px-4 py-3 rounded-xl border outline-none mb-3"
+              visible={Boolean(visiblePasswords.password)}
+              onToggle={() => togglePasswordVisibility("password")}
+              wrapperClassName="mb-3"
+              inputClassName="w-full px-4 py-3 rounded-xl border outline-none"
               style={{
                 background: "rgba(255,255,255,0.1)",
                 color: theme.text,
@@ -405,13 +453,15 @@ function SignInModal({
               }}
             />
 
-            <input
-              type="password"
+            <PasswordInput
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder={t.geral.signValues.confirmPassword}
               disabled={signingIn}
-              className="w-full px-4 py-3 rounded-xl border outline-none mb-4"
+              visible={Boolean(visiblePasswords.confirmPassword)}
+              onToggle={() => togglePasswordVisibility("confirmPassword")}
+              wrapperClassName="mb-4"
+              inputClassName="w-full px-4 py-3 rounded-xl border outline-none"
               style={{
                 background: "rgba(255,255,255,0.1)",
                 color: theme.text,

@@ -99,7 +99,7 @@ const sidebarSections = [
         children: [
           { name: "Utilizadores BO", path: "/backend/users-bo" },
           { name: "Utilizadores FO", path: "/backend/users-fo" },
-          { name: "Roles BO", path: "/backend/roles" },
+          { name: "Grupo de Utilizadores", path: "/backend/roles" },
           { name: "Propriedade", path: "/backend/properties" },
           { name: "Personalização", path: "/backend/personalize" },
           { name: "Linguagens", path: "/backend/languages" },
