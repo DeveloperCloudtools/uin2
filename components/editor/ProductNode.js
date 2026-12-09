@@ -34,7 +34,8 @@ const ProductNode = Node.create({
           event.stopPropagation();
           options.onProductClick(
             node.attrs.productId,
-            node.attrs.sourceItemId
+            node.attrs.sourceItemId,
+            node.attrs
           );
         });
       }

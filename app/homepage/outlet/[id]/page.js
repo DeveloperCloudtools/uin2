@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import Image from "next/image";
 
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -27,8 +28,9 @@ function isActive(value) {
 }
 
 function getProductPrice(product) {
-  if (product?.item_price == null || product.item_price === "") return null;
-  const price = Number(product.item_price);
+  const value = product?.item_price ?? product?.price;
+  if (value == null || value === "") return null;
+  const price = Number(value);
   return Number.isFinite(price) && price >= 0 ? price : null;
 }
 
@@ -124,6 +126,7 @@ export default function OutletPage() {
   const [selectedLang, setSelectedLang] = useState(1);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [expandedMenuId, setExpandedMenuId] = useState(null);
+  const [itemDetailsProduct, setItemDetailsProduct] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [orderQuantity, setOrderQuantity] = useState(1);
   const [isOrdering, setIsOrdering] = useState(false);
@@ -360,6 +363,9 @@ export default function OutletPage() {
       TextAlign,
       Underline,
       ProductNode.configure({
+        onProductClick: (productId, sourceItemId, product) => {
+          setItemDetailsProduct({ ...product, productId, sourceItemId });
+        },
         onProductOrder: openOrderConfirmation,
         onServiceReservation: openServiceReservation,
         canReserveService: () => serviceReservationStateRef.current.enabled,
@@ -503,6 +509,8 @@ export default function OutletPage() {
 
     editor.commands.setContent(editorContent);
   }, [editor, content]);
+
+  const itemDetailsPrice = getProductPrice(itemDetailsProduct);
 
   // ---------------- LOADING ----------------
 
@@ -684,6 +692,73 @@ export default function OutletPage() {
           </main>
         </div>
       </div>
+
+      {itemDetailsProduct && (
+        <div
+          className="product-details-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setItemDetailsProduct(null);
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="product-details-title"
+            className="product-details-dialog"
+          >
+            <button
+              type="button"
+              className="product-details-close"
+              onClick={() => setItemDetailsProduct(null)}
+              aria-label="Fechar detalhes do artigo"
+            >
+              ×
+            </button>
+            {itemDetailsProduct.imageUrl && (
+              <Image
+                className="product-details-image"
+                src={itemDetailsProduct.imageUrl}
+                alt={itemDetailsProduct.name || "Imagem do artigo"}
+                width={640}
+                height={360}
+                unoptimized
+              />
+            )}
+            <h2 id="product-details-title">
+              {itemDetailsProduct.name || "Artigo sem nome"}
+            </h2>
+            {itemDetailsProduct.description && (
+              <p className="product-details-description">
+                {itemDetailsProduct.description}
+              </p>
+            )}
+            {itemDetailsProduct.productType === "Produto" &&
+              itemDetailsPrice !== null && (
+                <p className="product-details-price">
+                  {new Intl.NumberFormat("pt-PT", {
+                    style: "currency",
+                    currency: "EUR",
+                  }).format(itemDetailsPrice)}
+                </p>
+              )}
+            {[true, 1, "1"].includes(itemDetailsProduct.order) && (
+              <button
+                type="button"
+                className="product-details-order"
+                onClick={() => {
+                  const { productId, sourceItemId } = itemDetailsProduct;
+                  setItemDetailsProduct(null);
+                  openOrderConfirmation(productId, sourceItemId);
+                }}
+              >
+                Pedir este artigo
+              </button>
+            )}
+          </section>
+        </div>
+      )}
 
       {selectedProduct && (
         <div
