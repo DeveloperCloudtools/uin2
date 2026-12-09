@@ -33,6 +33,7 @@ export default function Dashboard() {
       title: "Pedidos",
       route: "/backend/orders",
       countsKey: "orders",
+      showInProgress: true,
     },
     {
       title: "Reservas de mesa",
@@ -274,38 +275,38 @@ export default function Dashboard() {
                           }
                           className={`relative flex h-56 w-full max-w-sm cursor-pointer items-center justify-center rounded-2xl border text-center shadow-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-2xl ${card.color || "bg-purple-100 border-purple-400 hover:border-purple-500"}`}
                         >
-                          <div className="w-full px-4">
-                            <div className="flex min-h-14 items-center justify-center text-lg font-semibold text-gray-900">
-                              {card.title}
-                            </div>
-
-                            {card.countsKey ? (
-                              <div className="mt-3 grid grid-cols-2 items-stretch gap-3">
-                                <div className="flex min-h-24 flex-col items-center justify-center rounded-xl border border-blue-200 bg-white/90 px-2 py-2">
-                                  <div className="flex h-8 items-center justify-center text-center text-xs font-bold uppercase tracking-wide text-blue-700">
-                                    Novo
-                                  </div>
-                                  <div className="flex min-h-10 items-center text-3xl font-extrabold leading-none text-blue-900">
-                                    {counts?.new ??
-                                      (dashboardCountsError ? "—" : "…")}
-                                  </div>
-                                </div>
-                                <div className="flex min-h-24 flex-col items-center justify-center rounded-xl border border-amber-200 bg-white/90 px-2 py-2">
-                                  <div className="flex h-8 items-center justify-center text-center text-xs font-bold uppercase tracking-wide text-amber-700">
-                                    Em progresso
-                                  </div>
-                                  <div className="flex min-h-10 items-center text-3xl font-extrabold leading-none text-amber-900">
-                                    {counts?.inProgress ??
-                                      (dashboardCountsError ? "—" : "…")}
-                                  </div>
-                                </div>
+                          {card.countsKey ? (
+                            <>
+                              <div className="absolute inset-x-4 top-5 text-lg font-semibold text-gray-900">
+                                {card.title}
                               </div>
-                            ) : (
+                              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                                <span className="text-xs font-bold uppercase tracking-wide text-blue-700">
+                                  Novos
+                                </span>
+                                <span className="mt-1 text-5xl font-extrabold leading-none text-blue-900">
+                                  {counts?.new ??
+                                    (dashboardCountsError ? "—" : "…")}
+                                </span>
+                              </div>
+                              {card.showInProgress && (
+                                <div className="absolute bottom-4 left-4 text-sm font-medium text-amber-800">
+                                  Em progresso:{" "}
+                                  {counts?.inProgress ??
+                                    (dashboardCountsError ? "—" : "…")}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div className="w-full px-4">
+                              <div className="flex min-h-14 items-center justify-center text-lg font-semibold text-gray-900">
+                                {card.title}
+                              </div>
                               <div className="text-sm text-gray-500 mt-2">
                                 {card.description || "Abrir módulo"}
                               </div>
-                            )}
-                          </div>
+                            </div>
+                          )}
                         </button>
                       );
                     })}
