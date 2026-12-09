@@ -17,6 +17,7 @@ export default function PersonalizePage() {
     logo: "",
     bar_text: "", 
     bar_text_details: "",
+    privacy_policy_link: "",
     icon_color: "#000000",
     card_text_font: "Arial",
     card_text_color: "#000000",
@@ -56,6 +57,7 @@ export default function PersonalizePage() {
         logo: data.logo || "",
         bar_text: data.bar_text || "",
         bar_text_details: data.bar_text_details || "",
+        privacy_policy_link: data.privacy_policy_link || "",
         icon_color: data.icon_color || "#000000",
         card_text_font: data.card_text_font || "Arial",
         card_text_color: data.card_text_color || "#000000",
@@ -275,6 +277,24 @@ export default function PersonalizePage() {
 
 <Section title="Detalhes da Barra">
 </Section>
+
+          <Section title="Política de Privacidade">
+            <div>
+              <label className="label" htmlFor="privacy_policy_link">
+                Link da política de privacidade
+              </label>
+              <input
+                id="privacy_policy_link"
+                type="url"
+                name="privacy_policy_link"
+                value={form.privacy_policy_link}
+                onChange={handleChange}
+                maxLength={255}
+                placeholder="https://exemplo.com/politica-de-privacidade"
+                className="input"
+              />
+            </div>
+          </Section>
 
           {/* GALLERY TEXT SETTINGS */}
           {form.page_model === 2 && (

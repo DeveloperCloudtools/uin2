@@ -11,6 +11,7 @@ function SignUpModal({
   signupError,
   acceptedPrivacy,
   setAcceptedPrivacy,
+  privacyPolicyLink,
 }) {
   const t = useTranslations();
 
@@ -75,7 +76,10 @@ function SignUpModal({
           <span className="text-sm leading-5 opacity-80">
             {t.geral.signValues.acceptTerms} {" "}
             <a
-              href="https://www.boticashotel.com/en/privacy-policy"
+              href={
+                privacyPolicyLink ||
+                "https://example.com/"
+              }
               target="_blank"
               rel="noopener noreferrer"
               className="underline font-medium"

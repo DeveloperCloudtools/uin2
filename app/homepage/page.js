@@ -1695,6 +1695,7 @@ export default function Homepage() {
           signupError={signupError}
           acceptedPrivacy={acceptedPrivacy}
           setAcceptedPrivacy={setAcceptedPrivacy}
+          privacyPolicyLink={personalize?.privacy_policy_link}
         />
 
         <SignUpConfirmationModal
@@ -1902,6 +1903,7 @@ export default function Homepage() {
           signupError={signupError}
           acceptedPrivacy={acceptedPrivacy}
           setAcceptedPrivacy={setAcceptedPrivacy}
+          privacyPolicyLink={personalize?.privacy_policy_link}
         />
 
         <SignUpConfirmationModal
