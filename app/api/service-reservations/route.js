@@ -6,6 +6,7 @@ import {
   isReservationDate,
   isReservationTimeInPast,
   isValidReservationTimeZone,
+  parseReservationEndTime,
   parseReservationTime,
   parseScheduleData,
 } from "@/lib/tableReservation";
@@ -42,7 +43,7 @@ function getScheduledTimes(schedule, date, duration, timeZone) {
     const startMinutes = parseReservationTime(time);
     const range = ranges.find((timeRange) => {
       const rangeStart = parseReservationTime(timeRange?.start);
-      const rangeEnd = parseReservationTime(timeRange?.end);
+      const rangeEnd = parseReservationEndTime(timeRange?.end);
       return (
         rangeStart !== null &&
         rangeEnd !== null &&
@@ -50,7 +51,7 @@ function getScheduledTimes(schedule, date, duration, timeZone) {
         startMinutes < rangeEnd
       );
     });
-    const rangeEnd = parseReservationTime(range?.end);
+    const rangeEnd = parseReservationEndTime(range?.end);
     return (
       rangeEnd !== null &&
       startMinutes + duration <= rangeEnd &&

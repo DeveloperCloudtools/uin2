@@ -9,6 +9,7 @@ import {
   getReservationShift,
   getReservationTimeOptions,
   isReservationDate,
+  parseReservationEndTime,
   parseScheduleData,
   parseReservationTime,
 } from "@/lib/tableReservation";
@@ -324,7 +325,7 @@ export async function GET(request) {
     const shifts = dayRanges
       .map((range, shiftIndex) => {
         const start = parseReservationTime(range?.start);
-        const end = parseReservationTime(range?.end);
+        const end = parseReservationEndTime(range?.end);
         if (start === null || end === null || end <= start) return null;
 
         const shiftStarts = timeOptions.filter(

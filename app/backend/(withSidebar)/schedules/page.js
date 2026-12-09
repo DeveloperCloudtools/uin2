@@ -24,7 +24,11 @@ function isValidSlotDuration(value) {
   );
 }
 
-function getTimeOptions(currentValue, slotDuration = DEFAULT_SLOT_DURATION) {
+function getTimeOptions(
+  currentValue,
+  slotDuration = DEFAULT_SLOT_DURATION,
+  includeMidnight = false
+) {
   const options = Array.from(
     { length: Math.ceil((24 * 60) / slotDuration) },
     (_, index) => {
@@ -34,6 +38,8 @@ function getTimeOptions(currentValue, slotDuration = DEFAULT_SLOT_DURATION) {
       return `${hours}:${minutes}`;
     }
   );
+
+  if (includeMidnight) options.push("24:00");
 
   if (currentValue && !options.includes(currentValue)) {
     options.push(currentValue);
@@ -45,6 +51,7 @@ function getTimeOptions(currentValue, slotDuration = DEFAULT_SLOT_DURATION) {
 
 function getMinutes(time) {
   if (typeof time !== "string" || !/^\d{2}:\d{2}$/.test(time)) return null;
+  if (time === "24:00") return 24 * 60;
   const [hours, minutes] = time.split(":").map(Number);
   if (hours > 23 || minutes > 59) return null;
   return hours * 60 + minutes;
@@ -555,7 +562,8 @@ export default function SchedulesPage() {
               });
               const endOptions = getTimeOptions(
                 time.end,
-                schedule.slotDuration
+                schedule.slotDuration,
+                true
               ).filter((option) => {
                 const optionMinutes = getMinutes(option);
                 return (
