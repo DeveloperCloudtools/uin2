@@ -22,6 +22,48 @@ const SCHEDULE_DAYS = [
   { key: "domingo", label: "Domingo" },
 ];
 
+const DEFAULT_SCHEDULE_SLOT_DURATION = 30;
+
+function createEmptyScheduleDraft() {
+  return {
+    name: "",
+    slotDuration: DEFAULT_SCHEDULE_SLOT_DURATION,
+    days: Object.fromEntries(SCHEDULE_DAYS.map(({ key }) => [key, []])),
+  };
+}
+
+function getScheduleTimeOptions(
+  slotDuration,
+  includeMidnight = false,
+  currentValue = ""
+) {
+  const options = Array.from(
+    { length: Math.ceil((24 * 60) / slotDuration) },
+    (_, index) => {
+      const totalMinutes = index * slotDuration;
+      return `${String(Math.floor(totalMinutes / 60)).padStart(2, "0")}:${String(
+        totalMinutes % 60
+      ).padStart(2, "0")}`;
+    }
+  );
+
+  if (includeMidnight) options.push("24:00");
+  if (currentValue && !options.includes(currentValue)) {
+    options.push(currentValue);
+    options.sort();
+  }
+  return options;
+}
+
+function getScheduleMinutes(time) {
+  if (time === "24:00") return 24 * 60;
+  if (typeof time !== "string" || !/^\d{2}:\d{2}$/.test(time)) return null;
+
+  const [hours, minutes] = time.split(":").map(Number);
+  if (hours > 23 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}
+
 function getScheduleName(schedule) {
   let data = schedule.schedule_json;
 
@@ -168,6 +210,9 @@ export default function OutletsPage() {
   const [search, setSearch] = useState("");
 
   const [showModal, setShowModal] = useState(false);
+  const [showCreateScheduleModal, setShowCreateScheduleModal] = useState(false);
+  const [scheduleDraft, setScheduleDraft] = useState(createEmptyScheduleDraft);
+  const [isCreatingSchedule, setIsCreatingSchedule] = useState(false);
   const [showAccessPointCreateModal, setShowAccessPointCreateModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [activeTab, setActiveTab] = useState("general");
@@ -247,6 +292,96 @@ export default function OutletsPage() {
   function closeOutletModal() {
     resetImageSelection();
     setShowModal(false);
+  }
+
+  function updateScheduleDraftDay(dayKey, update) {
+    setScheduleDraft((current) => ({
+      ...current,
+      days: {
+        ...current.days,
+        [dayKey]: update(current.days[dayKey]),
+      },
+    }));
+  }
+
+  function addScheduleDraftTime(dayKey) {
+    updateScheduleDraftDay(dayKey, (times) => [
+      ...times,
+      { name: "", start: "", end: "" },
+    ]);
+  }
+
+  function updateScheduleDraftTime(dayKey, timeIndex, field, value) {
+    updateScheduleDraftDay(dayKey, (times) =>
+      times.map((time, index) =>
+        index === timeIndex ? { ...time, [field]: value } : time
+      )
+    );
+  }
+
+  async function handleCreateSchedule(event) {
+    event.preventDefault();
+    if (!scheduleDraft.name.trim()) return;
+
+    const hasInvalidTimes = SCHEDULE_DAYS.some(({ key }) =>
+      scheduleDraft.days[key].some((time, index, times) => {
+        const start = getScheduleMinutes(time.start);
+        const end = getScheduleMinutes(time.end);
+        const previousEnds = times
+          .slice(0, index)
+          .map(({ end: previousEnd }) => getScheduleMinutes(previousEnd))
+          .filter((previousEnd) => previousEnd !== null);
+
+        return (
+          start === null ||
+          end === null ||
+          start >= end ||
+          previousEnds.some((previousEnd) => start < previousEnd)
+        );
+      })
+    );
+
+    if (hasInvalidTimes) {
+      alert(
+        "O início de cada turno deve ser igual ou posterior ao fim do turno anterior."
+      );
+      return;
+    }
+
+    setIsCreatingSchedule(true);
+    try {
+      const response = await fetch("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          schedule_json: {
+            name: scheduleDraft.name.trim(),
+            days: scheduleDraft.days,
+          },
+          slotDuration: scheduleDraft.slotDuration,
+          exceptions: [],
+        }),
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.schedule_id) {
+        throw new Error(result.error || "Não foi possível criar o horário.");
+      }
+
+      setSchedules((current) => [...current, result]);
+      setForm((current) => ({
+        ...current,
+        schedule_id: String(result.schedule_id),
+        associate_schedule: true,
+      }));
+      setScheduleDraft(createEmptyScheduleDraft());
+      setShowCreateScheduleModal(false);
+    } catch (error) {
+      console.error(error);
+      alert(error.message);
+    } finally {
+      setIsCreatingSchedule(false);
+    }
   }
 
   // ---------------- FETCH ----------------
@@ -1485,11 +1620,23 @@ export default function OutletsPage() {
                 {form.associate_schedule && (
                   <>
                     <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-1">
-                        <label htmlFor="general_schedule_id" className="text-xs text-gray-500 font-bold">
-                          Horário associado
-                        </label>
-                        <ScheduleInfo schedule={selectedSchedule} />
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1">
+                          <label htmlFor="general_schedule_id" className="text-xs text-gray-500 font-bold">
+                            Horário associado
+                          </label>
+                          <ScheduleInfo schedule={selectedSchedule} />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setScheduleDraft(createEmptyScheduleDraft());
+                            setShowCreateScheduleModal(true);
+                          }}
+                          className="shrink-0 rounded-lg bg-red-50 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
+                        >
+                          + Criar horário
+                        </button>
                       </div>
                       <select
                         id="general_schedule_id"
@@ -2287,6 +2434,252 @@ export default function OutletsPage() {
           onClose={() => setShowAccessPointCreateModal(false)}
           onCreate={addDraftAccessPoint}
         />
+      )}
+      {showCreateScheduleModal && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
+          <div className="flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b p-5">
+              <h2 className="text-lg font-semibold">Criar horário</h2>
+              <button
+                type="button"
+                onClick={() => setShowCreateScheduleModal(false)}
+                disabled={isCreatingSchedule}
+                className="text-gray-400 hover:text-gray-600"
+                aria-label="Fechar"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleCreateSchedule}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="flex-1 space-y-5 overflow-y-auto p-5">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="outlet-new-schedule-name"
+                      className="text-sm font-semibold text-gray-600"
+                    >
+                      Nome do horário
+                    </label>
+                    <input
+                      id="outlet-new-schedule-name"
+                      value={scheduleDraft.name}
+                      onChange={(event) =>
+                        setScheduleDraft((current) => ({
+                          ...current,
+                          name: event.target.value,
+                        }))
+                      }
+                      required
+                      maxLength={100}
+                      placeholder="Ex.: Restaurante"
+                      className="h-11 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="outlet-new-schedule-duration"
+                      className="text-sm font-semibold text-gray-600"
+                    >
+                      Duração do slot
+                    </label>
+                    <select
+                      id="outlet-new-schedule-duration"
+                      value={scheduleDraft.slotDuration}
+                      onChange={(event) =>
+                        setScheduleDraft((current) => ({
+                          ...current,
+                          slotDuration: Number(event.target.value),
+                        }))
+                      }
+                      className="h-11 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
+                    >
+                      {Array.from({ length: 8 }, (_, index) =>
+                        15 * (index + 1)
+                      ).map((duration) => (
+                        <option key={duration} value={duration}>
+                          {duration} min
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {SCHEDULE_DAYS.map(({ key, label }) => (
+                  <section
+                    key={key}
+                    className="border-t border-gray-200 pt-4 first:border-t-0 first:pt-0"
+                  >
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <h3 className="font-semibold text-gray-800">{label}</h3>
+                      <button
+                        type="button"
+                        onClick={() => addScheduleDraftTime(key)}
+                        className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-100"
+                      >
+                        + Adicionar horário
+                      </button>
+                    </div>
+
+                    {scheduleDraft.days[key].length === 0 ? (
+                      <p className="text-sm text-gray-500">
+                        Sem horários definidos.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {scheduleDraft.days[key].map((time, timeIndex, times) => {
+                          const previousEnds = times
+                            .slice(0, timeIndex)
+                            .map(({ end }) => getScheduleMinutes(end))
+                            .filter((end) => end !== null);
+                          const nextStarts = times
+                            .slice(timeIndex + 1)
+                            .map(({ start }) => getScheduleMinutes(start))
+                            .filter((start) => start !== null);
+                          const earliestNextStart =
+                            nextStarts.length > 0 ? Math.min(...nextStarts) : null;
+                          const latestPreviousEnd =
+                            previousEnds.length > 0 ? Math.max(...previousEnds) : null;
+                          const startOptions = getScheduleTimeOptions(
+                            scheduleDraft.slotDuration,
+                            false,
+                            time.start
+                          ).filter((option) => {
+                            const minutes = getScheduleMinutes(option);
+                            return (
+                              previousEnds.every((end) => minutes >= end) &&
+                              (earliestNextStart === null ||
+                                minutes < earliestNextStart) &&
+                              (getScheduleMinutes(time.end) === null ||
+                                minutes < getScheduleMinutes(time.end))
+                            );
+                          });
+                          const endOptions = getScheduleTimeOptions(
+                            scheduleDraft.slotDuration,
+                            true,
+                            time.end
+                          ).filter((option) => {
+                            const minutes = getScheduleMinutes(option);
+                            return (
+                              (latestPreviousEnd === null ||
+                                minutes >= latestPreviousEnd) &&
+                              (getScheduleMinutes(time.start) === null ||
+                                minutes > getScheduleMinutes(time.start)) &&
+                              (earliestNextStart === null ||
+                                minutes <= earliestNextStart)
+                            );
+                          });
+
+                          return (
+                            <div
+                              key={`${key}-${timeIndex}`}
+                              className="grid grid-cols-1 items-center gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,1fr)_auto]"
+                            >
+                              <input
+                                aria-label={`Nome do turno, ${label}`}
+                                value={time.name}
+                                onChange={(event) =>
+                                  updateScheduleDraftTime(
+                                    key,
+                                    timeIndex,
+                                    "name",
+                                    event.target.value
+                                  )
+                                }
+                                maxLength={100}
+                                placeholder="Nome do turno"
+                                className="h-10 min-w-0 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
+                              />
+                              <select
+                                aria-label={`Hora de início, ${label}`}
+                                value={time.start}
+                                onChange={(event) =>
+                                  updateScheduleDraftTime(
+                                    key,
+                                    timeIndex,
+                                    "start",
+                                    event.target.value
+                                  )
+                                }
+                                required
+                                className="h-10 min-w-0 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
+                              >
+                                <option value="">Início</option>
+                                {startOptions.map((option) => (
+                                  <option key={option} value={option}>
+                                    {option}
+                                  </option>
+                                ))}
+                              </select>
+                              <span className="text-sm text-gray-500">até</span>
+                              <select
+                                aria-label={`Hora de fim, ${label}`}
+                                value={time.end}
+                                onChange={(event) =>
+                                  updateScheduleDraftTime(
+                                    key,
+                                    timeIndex,
+                                    "end",
+                                    event.target.value
+                                  )
+                                }
+                                required
+                                className="h-10 min-w-0 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
+                              >
+                                <option value="">Fim</option>
+                                {endOptions.map((option) => (
+                                  <option key={option} value={option}>
+                                    {option}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateScheduleDraftDay(key, (current) =>
+                                    current.filter(
+                                      (_, index) => index !== timeIndex
+                                    )
+                                  )
+                                }
+                                className="h-10 rounded-lg px-3 text-red-600 hover:bg-red-50"
+                                aria-label={`Remover horário ${timeIndex + 1} de ${label}`}
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                ))}
+              </div>
+
+              <div className="flex justify-end gap-2 border-t p-5">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateScheduleModal(false)}
+                  disabled={isCreatingSchedule}
+                  className="rounded-lg bg-gray-200 px-4 py-2 hover:bg-gray-300 disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreatingSchedule}
+                  className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-300"
+                >
+                  {isCreatingSchedule ? "A criar..." : "Criar e associar"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
     </div>
