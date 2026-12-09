@@ -43,6 +43,7 @@ export default function ItemModal({
   shiftOptions = [],
   initialShiftIndex = 0,
   reservationAssignment = false,
+  isNew = false,
   onClose,
   onSaved,
 }) {
@@ -329,7 +330,7 @@ export default function ItemModal({
         aria-labelledby="item-modal-title"
       >
         <h2 id="item-modal-title" className="mb-5 text-xl font-semibold">
-          Editar item
+          {isNew ? "Criar item" : "Editar item"}
         </h2>
 
         <div className="min-h-0 flex-1 overflow-y-auto flex flex-col gap-4">

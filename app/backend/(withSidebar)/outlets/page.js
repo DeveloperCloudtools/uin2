@@ -178,6 +178,7 @@ export default function OutletsPage() {
 
   const [showContentModal, setShowContentModal] = useState(false);
   const [editingReservationItem, setEditingReservationItem] = useState(null);
+  const [creatingReservationItem, setCreatingReservationItem] = useState(false);
   const [selectedOutlet, setSelectedOutlet] = useState(null);
   const [editorContent, setEditorContent] = useState(null);
   const [qrOutlet, setQrOutlet] = useState(null);
@@ -310,6 +311,7 @@ export default function OutletsPage() {
 
   function openCreate() {
     setEditingId(null);
+    setCreatingReservationItem(false);
     resetImageSelection();
 
     setForm({
@@ -346,6 +348,7 @@ export default function OutletsPage() {
 
   async function openEdit(outlet) {
     setEditingId(outlet.outlet_id);
+    setCreatingReservationItem(false);
     resetImageSelection();
 
     setForm({
@@ -450,6 +453,37 @@ export default function OutletsPage() {
       },
     ]);
     setReservationItemToAddId("");
+  }
+
+  async function handleReservationItemCreated(item, shiftIndex) {
+    const response = await fetch("/api/products", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...item,
+        item_type: "Reserva de mesa",
+      }),
+    });
+    const createdItem = await response.json().catch(() => null);
+    if (!response.ok || !createdItem?.item_id) {
+      throw new Error(
+        createdItem?.error || "Não foi possível criar o item de reserva."
+      );
+    }
+
+    const assignment = {
+      ...createdItem,
+      item_id: Number(createdItem.item_id),
+      shift_index: Number(shiftIndex),
+      client_id: crypto.randomUUID(),
+    };
+    setTableReservationItems((currentItems) => [
+      ...currentItems,
+      createdItem,
+    ]);
+    setReservationItems((currentItems) => [...currentItems, assignment]);
+    setReservationItemToAddId("");
+    setCreatingReservationItem(false);
   }
 
   async function handleReservationItemSaved(updatedItem, shiftIndex, assignmentIndex) {
@@ -1455,10 +1489,18 @@ export default function OutletsPage() {
                     >
                       Adicionar
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setCreatingReservationItem(true)}
+                      disabled={!form.reservation || reservationShifts.length === 0}
+                      className="h-10 shrink-0 whitespace-nowrap rounded-lg border border-red-300 px-3 text-sm font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      + Criar
+                    </button>
                   </div>
                   {tableReservationItems.length === 0 && (
                     <p className="text-xs text-amber-700">
-                      Não existem itens do tipo “Reserva de mesa”.
+                      Ainda não existem itens do tipo “Reserva de mesa”. Crie um para o associar a este outlet.
                     </p>
                   )}
                   {reservationShifts.length === 0 && (
@@ -2012,6 +2054,25 @@ export default function OutletsPage() {
               editingReservationItem.assignmentIndex
             )
           }
+        />
+      )}
+      {creatingReservationItem && (
+        <ItemModal
+          key="new-table-reservation-item"
+          item={{
+            item_type: "Reserva de mesa",
+            item_name1: "",
+            item_price: "",
+            item_vat: "",
+            item_duration: "",
+            reservation: true,
+          }}
+          reservationAssignment
+          isNew
+          shiftOptions={reservationShifts}
+          initialShiftIndex={reservationShifts[0]?.shift_index ?? 0}
+          onClose={() => setCreatingReservationItem(false)}
+          onSaved={handleReservationItemCreated}
         />
       )}
 
