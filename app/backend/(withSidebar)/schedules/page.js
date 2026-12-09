@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
+import BulkReplicateModal from "@/components/schedules/BulkReplicateModal";
 
 const DAYS = [
   { key: "segunda", label: "Segunda-feira" },
@@ -109,6 +110,7 @@ export default function SchedulesPage() {
   const [schedules, setSchedules] = useState([]);
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
+  const [showBulkReplicateModal, setShowBulkReplicateModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [schedule, setSchedule] = useState(createEmptySchedule);
   const [isSaving, setIsSaving] = useState(false);
@@ -185,6 +187,25 @@ export default function SchedulesPage() {
     updateDay(day.key, () =>
       schedule.days[previousDay.key].map((time) => ({ ...time }))
     );
+  }
+
+  function replicateFirstDayToDays(dayKeys) {
+    setSchedule((current) => {
+      const sourceTimes = current.days[DAYS[0].key];
+      return {
+        ...current,
+        days: {
+          ...current.days,
+          ...Object.fromEntries(
+            dayKeys.map((dayKey) => [
+              dayKey,
+              sourceTimes.map((time) => ({ ...time })),
+            ])
+          ),
+        },
+      };
+    });
+    setShowBulkReplicateModal(false);
   }
 
   function addException() {
@@ -506,6 +527,15 @@ export default function SchedulesPage() {
           <h3 className="font-semibold text-gray-800">{label}</h3>
 
           <div className="flex gap-2">
+            {dayIndex === 0 && (
+              <button
+                type="button"
+                onClick={() => setShowBulkReplicateModal(true)}
+                className="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200"
+              >
+                Replicar em massa
+              </button>
+            )}
             {dayIndex > 0 && (
               <button
                 type="button"
@@ -832,6 +862,13 @@ export default function SchedulesPage() {
 </form>
           </div>
         </div>
+      )}
+      {showModal && showBulkReplicateModal && (
+        <BulkReplicateModal
+          days={DAYS}
+          onClose={() => setShowBulkReplicateModal(false)}
+          onConfirm={replicateFirstDayToDays}
+        />
       )}
     </div>
   );

@@ -6,6 +6,7 @@ import Editor from "@/components/editor/page.js";
 import CreateOutletAccessPointModal from "@/components/accessPoints/CreateOutletAccessPointModal";
 import ItemModal from "@/components/items/ItemModal";
 import Topbar from "@/components/layout/Topbar";
+import BulkReplicateModal from "@/components/schedules/BulkReplicateModal";
 import { getReservationShifts } from "@/lib/reservationShifts";
 import { QRCodeCanvas } from "qrcode.react";
 import { IoQrCode } from "react-icons/io5";
@@ -211,6 +212,7 @@ export default function OutletsPage() {
 
   const [showModal, setShowModal] = useState(false);
   const [showCreateScheduleModal, setShowCreateScheduleModal] = useState(false);
+  const [showBulkReplicateModal, setShowBulkReplicateModal] = useState(false);
   const [scheduleDraft, setScheduleDraft] = useState(createEmptyScheduleDraft);
   const [isCreatingSchedule, setIsCreatingSchedule] = useState(false);
   const [showAccessPointCreateModal, setShowAccessPointCreateModal] = useState(false);
@@ -317,6 +319,25 @@ export default function OutletsPage() {
         index === timeIndex ? { ...time, [field]: value } : time
       )
     );
+  }
+
+  function replicateScheduleDraftToDays(dayKeys) {
+    setScheduleDraft((current) => {
+      const sourceTimes = current.days[SCHEDULE_DAYS[0].key];
+      return {
+        ...current,
+        days: {
+          ...current.days,
+          ...Object.fromEntries(
+            dayKeys.map((dayKey) => [
+              dayKey,
+              sourceTimes.map((time) => ({ ...time })),
+            ])
+          ),
+        },
+      };
+    });
+    setShowBulkReplicateModal(false);
   }
 
   async function handleCreateSchedule(event) {
@@ -2145,7 +2166,6 @@ export default function OutletsPage() {
                 </div>
               </div>
             )}
-
             </div>
 
             <div className="flex justify-end gap-2 shrink-0 px-6 pb-6">
@@ -2516,13 +2536,24 @@ export default function OutletsPage() {
                   >
                     <div className="mb-3 flex items-center justify-between gap-2">
                       <h3 className="font-semibold text-gray-800">{label}</h3>
-                      <button
-                        type="button"
-                        onClick={() => addScheduleDraftTime(key)}
-                        className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-100"
-                      >
-                        + Adicionar horário
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        {key === SCHEDULE_DAYS[0].key && (
+                          <button
+                            type="button"
+                            onClick={() => setShowBulkReplicateModal(true)}
+                            className="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200"
+                          >
+                            Replicar em massa
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => addScheduleDraftTime(key)}
+                          className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-100"
+                        >
+                          + Adicionar horário
+                        </button>
+                      </div>
                     </div>
 
                     {scheduleDraft.days[key].length === 0 ? (
@@ -2680,6 +2711,13 @@ export default function OutletsPage() {
             </form>
           </div>
         </div>
+      )}
+      {showCreateScheduleModal && showBulkReplicateModal && (
+        <BulkReplicateModal
+          days={SCHEDULE_DAYS}
+          onClose={() => setShowBulkReplicateModal(false)}
+          onConfirm={replicateScheduleDraftToDays}
+        />
       )}
 
     </div>
