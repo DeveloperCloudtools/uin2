@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Editor from "@/components/editor/page.js";
+import CreateOutletAccessPointModal from "@/components/accessPoints/CreateOutletAccessPointModal";
 import ItemModal from "@/components/items/ItemModal";
 import Topbar from "@/components/layout/Topbar";
 import { getReservationShifts } from "@/lib/reservationShifts";
@@ -158,6 +159,7 @@ export default function OutletsPage() {
   const [areas, setAreas] = useState([]);
   const [languages, setLanguages] = useState([]);
   const [schedules, setSchedules] = useState([]);
+  const [typologies, setTypologies] = useState([]);
   const [accessPointOptions, setAccessPointOptions] = useState([]);
   const [tableReservationItems, setTableReservationItems] = useState([]);
   const [reservationItems, setReservationItems] = useState([]);
@@ -166,12 +168,15 @@ export default function OutletsPage() {
   const [search, setSearch] = useState("");
 
   const [showModal, setShowModal] = useState(false);
+  const [showAccessPointCreateModal, setShowAccessPointCreateModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [activeTab, setActiveTab] = useState("general");
   const [accessRooms, setAccessRooms] = useState([]);
   const [selectedRoomIndex, setSelectedRoomIndex] = useState(0);
   const [isEditingRoomName, setIsEditingRoomName] = useState(false);
   const [accessPointId, setAccessPointId] = useState("");
+  const [draftTypologies, setDraftTypologies] = useState([]);
+  const [draftAccessPoints, setDraftAccessPoints] = useState([]);
   const [isSaving, setIsSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [visibilityUpdatingId, setVisibilityUpdatingId] = useState(null);
@@ -252,6 +257,7 @@ export default function OutletsPage() {
       areasResponse,
       languagesResponse,
       schedulesResponse,
+      typologiesResponse,
       accessPointsResponse,
       itemsResponse,
     ] = await Promise.all([
@@ -259,6 +265,7 @@ export default function OutletsPage() {
       fetch("/api/areas"),
       fetch("/api/languages"),
       fetch("/api/schedules"),
+      fetch("/api/typologies"),
       fetch("/api/accessPoints"),
       fetch("/api/products"),
     ]);
@@ -268,17 +275,19 @@ export default function OutletsPage() {
       !areasResponse.ok ||
       !languagesResponse.ok ||
       !schedulesResponse.ok ||
+      !typologiesResponse.ok ||
       !accessPointsResponse.ok ||
       !itemsResponse.ok
     ) {
       throw new Error("Não foi possível carregar os dados dos outlets.");
     }
 
-    const [outlets, areas, langs, schedules, accessPoints, items] = await Promise.all([
+    const [outlets, areas, langs, schedules, typologies, accessPoints, items] = await Promise.all([
       outletsResponse.json(),
       areasResponse.json(),
       languagesResponse.json(),
       schedulesResponse.json(),
+      typologiesResponse.json(),
       accessPointsResponse.json(),
       itemsResponse.json(),
     ]);
@@ -294,6 +303,7 @@ export default function OutletsPage() {
     setAreas(areas);
     setLanguages(normalizedLangs);
     setSchedules(schedules);
+    setTypologies(typologies);
     setAccessPointOptions(accessPoints);
     setTableReservationItems(
       items.filter((item) => item.item_type === "Reserva de mesa")
@@ -312,6 +322,9 @@ export default function OutletsPage() {
   function openCreate() {
     setEditingId(null);
     setCreatingReservationItem(false);
+    setShowAccessPointCreateModal(false);
+    setDraftTypologies([]);
+    setDraftAccessPoints([]);
     resetImageSelection();
 
     setForm({
@@ -349,6 +362,9 @@ export default function OutletsPage() {
   async function openEdit(outlet) {
     setEditingId(outlet.outlet_id);
     setCreatingReservationItem(false);
+    setShowAccessPointCreateModal(false);
+    setDraftTypologies([]);
+    setDraftAccessPoints([]);
     resetImageSelection();
 
     setForm({
@@ -622,6 +638,45 @@ export default function OutletsPage() {
     setAccessPointId("");
   }
 
+  function addDraftAccessPoint(accessPoint) {
+    const clientId = crypto.randomUUID();
+    let draftTypologyId = accessPoint.draft_typology_id;
+
+    if (accessPoint.new_typology) {
+      draftTypologyId = crypto.randomUUID();
+      setDraftTypologies((currentTypologies) => [
+        ...currentTypologies,
+        {
+          client_id: draftTypologyId,
+          name: accessPoint.new_typology.name,
+          seats: accessPoint.new_typology.seats,
+        },
+      ]);
+    }
+
+    setDraftAccessPoints((currentPoints) => [
+      ...currentPoints,
+      {
+        client_id: clientId,
+        access_point_name: accessPoint.access_point_name,
+        typology_id: accessPoint.typology_id || null,
+        draft_typology_id: draftTypologyId || null,
+        access_point_id: null,
+      },
+    ]);
+    updateSelectedRoom((room) => ({
+      ...room,
+      points: [
+        ...room.points,
+        {
+          id: `draft:${clientId}`,
+          name: accessPoint.access_point_name,
+        },
+      ],
+    }));
+    setShowAccessPointCreateModal(false);
+  }
+
   function addSpatialArea() {
     const nextIndex = accessRooms.length + 1;
     setAccessRooms((currentRooms) => [
@@ -735,6 +790,125 @@ export default function OutletsPage() {
 
   // ---------------- CRUD ----------------
 
+  async function persistDraftAccessPoints(outletId, rooms) {
+    const roomPointIds = new Set(
+      rooms.flatMap((room) => room.points.map((point) => String(point.id)))
+    );
+    const activeDraftPoints = draftAccessPoints.filter(
+      (point) =>
+        roomPointIds.has(`draft:${point.client_id}`) ||
+        (point.access_point_id != null &&
+          roomPointIds.has(String(point.access_point_id)))
+    );
+    const requiredDraftTypologyIds = new Set(
+      activeDraftPoints
+        .map((point) => point.draft_typology_id)
+        .filter(Boolean)
+    );
+    const typologyIdsByDraft = new Map();
+
+    for (const typology of draftTypologies) {
+      if (!requiredDraftTypologyIds.has(typology.client_id)) continue;
+
+      if (typology.typology_id) {
+        typologyIdsByDraft.set(
+          typology.client_id,
+          Number(typology.typology_id)
+        );
+        continue;
+      }
+
+      const response = await fetch("/api/typologies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          outlet_id: outletId,
+          name: typology.name,
+          seats: typology.seats,
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(result?.error || "Não foi possível criar a tipologia.");
+      }
+      if (!result || typeof result !== "object") {
+        throw new Error("A resposta da criação da tipologia é inválida.");
+      }
+
+      const typologyId = Number(result.typology_id);
+      if (!Number.isSafeInteger(typologyId) || typologyId <= 0) {
+        throw new Error("A resposta da criação da tipologia é inválida.");
+      }
+
+      typologyIdsByDraft.set(typology.client_id, typologyId);
+      setDraftTypologies((currentTypologies) =>
+        currentTypologies.map((currentTypology) =>
+          currentTypology.client_id === typology.client_id
+            ? { ...currentTypology, typology_id: typologyId }
+            : currentTypology
+        )
+      );
+    }
+
+    let savedRooms = rooms;
+    for (const point of activeDraftPoints) {
+      let accessPointId = point.access_point_id;
+
+      if (!accessPointId) {
+        const typologyId =
+          point.typology_id ||
+          typologyIdsByDraft.get(point.draft_typology_id);
+        if (!typologyId) {
+          throw new Error("Selecione uma tipologia para o ponto de acesso.");
+        }
+
+        const response = await fetch("/api/accessPoints", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            access_point_name: point.access_point_name,
+            typology_id: Number(typologyId),
+          }),
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok) {
+          throw new Error(
+            result?.error || "Não foi possível criar o ponto de acesso."
+          );
+        }
+        if (!result || typeof result !== "object") {
+          throw new Error("A resposta da criação do ponto de acesso é inválida.");
+        }
+
+        accessPointId = Number(result.access_point_id);
+        if (!Number.isSafeInteger(accessPointId) || accessPointId <= 0) {
+          throw new Error("A resposta da criação do ponto de acesso é inválida.");
+        }
+
+        setDraftAccessPoints((currentPoints) =>
+          currentPoints.map((currentPoint) =>
+            currentPoint.client_id === point.client_id
+              ? { ...currentPoint, access_point_id: accessPointId }
+              : currentPoint
+          )
+        );
+        setAccessPointOptions((currentPoints) => [...currentPoints, result]);
+      }
+
+      savedRooms = savedRooms.map((room) => ({
+        ...room,
+        points: room.points.map((roomPoint) =>
+          roomPoint.id === `draft:${point.client_id}`
+            ? { ...roomPoint, id: accessPointId }
+            : roomPoint
+        ),
+      }));
+      setAccessRooms(savedRooms);
+    }
+
+    return savedRooms;
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
 
@@ -816,6 +990,7 @@ export default function OutletsPage() {
 
     setIsSaving(true);
 
+    let outletCreatedDuringSave = false;
     try {
       let imageUrl = existingImage;
 
@@ -878,7 +1053,16 @@ export default function OutletsPage() {
           throw new Error(result?.error || "Não foi possível criar o outlet.");
         }
         const createdOutlet = await response.json();
+        if (!createdOutlet || typeof createdOutlet !== "object") {
+          throw new Error("A resposta da criação do outlet é inválida.");
+        }
         savedOutletId = createdOutlet.outlet_id;
+        if (!Number.isSafeInteger(Number(savedOutletId)) || Number(savedOutletId) <= 0) {
+          throw new Error("A resposta da criação do outlet é inválida.");
+        }
+        savedOutletId = Number(savedOutletId);
+        outletCreatedDuringSave = true;
+        setEditingId(savedOutletId);
       } else {
         const response = await fetch(`/api/outlets/${editingId}`, {
           method: "PUT",
@@ -894,13 +1078,16 @@ export default function OutletsPage() {
         }
       }
 
+      const roomsToSave = form.access_points
+        ? await persistDraftAccessPoints(savedOutletId, accessRooms)
+        : [];
       const accessPointsResponse = await fetch(
         `/api/accessPoints?outlet_id=${savedOutletId}`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            rooms: form.access_points ? accessRooms : [],
+            rooms: roomsToSave,
           }),
         }
       );
@@ -913,6 +1100,9 @@ export default function OutletsPage() {
       }
 
       setShowModal(false);
+      setShowAccessPointCreateModal(false);
+      setDraftTypologies([]);
+      setDraftAccessPoints([]);
 
       resetImageSelection();
 
@@ -920,6 +1110,9 @@ export default function OutletsPage() {
     } catch (err) {
       console.error(err);
       alert(err.message || "Erro ao guardar outlet");
+      if (outletCreatedDuringSave) {
+        fetchData().catch((error) => console.error(error));
+      }
     } finally {
       setIsSaving(false);
     }
@@ -1725,7 +1918,7 @@ export default function OutletsPage() {
                     </div>
                   </div>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <select
                       value={accessPointId}
                       onChange={(event) => setAccessPointId(event.target.value)}
@@ -1750,11 +1943,19 @@ export default function OutletsPage() {
                     >
                       + Adicionar ponto
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowAccessPointCreateModal(true)}
+                      className="shrink-0 rounded-lg border border-red-500 px-3 text-sm text-red-600 hover:bg-red-50"
+                    >
+                      + Criar ponto
+                    </button>
                   </div>
 
-                  {availableAccessPoints.length === 0 && (
+                  {availableAccessPoints.length === 0 &&
+                    selectedAccessRoom.points.length === 0 && (
                     <p className="mt-2 text-sm text-amber-700">
-                      Não existem pontos de acesso disponíveis para associar.
+                      Não existem pontos disponíveis. Pode criar um ponto de acesso para este outlet.
                     </p>
                   )}
 
@@ -2073,6 +2274,18 @@ export default function OutletsPage() {
           initialShiftIndex={reservationShifts[0]?.shift_index ?? 0}
           onClose={() => setCreatingReservationItem(false)}
           onSaved={handleReservationItemCreated}
+        />
+      )}
+      {showAccessPointCreateModal && (
+        <CreateOutletAccessPointModal
+          existingTypologies={typologies.filter(
+            (typology) =>
+              editingId != null &&
+              Number(typology.outlet_id) === Number(editingId)
+          )}
+          draftTypologies={draftTypologies}
+          onClose={() => setShowAccessPointCreateModal(false)}
+          onCreate={addDraftAccessPoint}
         />
       )}
 
