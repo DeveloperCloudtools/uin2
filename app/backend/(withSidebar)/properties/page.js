@@ -83,6 +83,7 @@ export default function PropertiesPage() {
 
   const accessToken = {
     isAdministrator: session?.user?.isAdministrator === true,
+    isSuperAdmin: session?.user?.isSuperAdmin === true,
     permissionKeys: session?.user?.permissionKeys || [],
     permissionGrants: session?.user?.permissionGrants || [],
   };

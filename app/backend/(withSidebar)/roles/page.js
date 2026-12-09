@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSession } from "next-auth/react";
 import Topbar from "@/components/layout/Topbar";
+import { isSuperAdminRoleName } from "@/lib/backendAccess.mjs";
 import { FaPencilAlt, FaTrashAlt} from "react-icons/fa";
 
 const emptyForm = { userName: "", userDesc: "", permissions: [] };
@@ -18,6 +20,7 @@ async function getErrorMessage(response, fallback) {
 }
 
 export default function RolesPage() {
+  const { data: session } = useSession();
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
   const [search, setSearch] = useState("");
@@ -68,6 +71,8 @@ export default function RolesPage() {
     [permissions]
   );
   const filteredRoles = roles.filter((role) =>
+    (session?.user?.isSuperAdmin === true ||
+      !isSuperAdminRoleName(role.userName)) &&
     [role.userName, role.userDesc]
       .filter(Boolean)
       .some((value) => value.toLowerCase().includes(search.trim().toLowerCase()))

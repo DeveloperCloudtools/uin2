@@ -1,10 +1,23 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSession } from "next-auth/react";
 import Topbar from "@/components/layout/Topbar";
+import {
+  canChangeUserExpiration,
+  isSuperAdminRoleName,
+  isSuperAdminUser,
+} from "@/lib/backendAccess.mjs";
 import { FaPencilAlt } from "react-icons/fa";
 import { FaCheck } from "react-icons/fa";
 import { MdClose } from "react-icons/md";
+
+const permissionActions = [
+  ["view", "Ver"],
+  ["insert", "Inserir"],
+  ["edit", "Editar"],
+  ["delete", "Apagar"],
+];
 
 async function getErrorMessage(response, fallback) {
   const result = await response.json().catch(() => null);
@@ -16,21 +29,40 @@ function formatDate(value) {
 }
 
 export default function UsersBOPage() {
+  const { data: session } = useSession();
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [selectedUser, setSelectedUser] = useState(null);
+  const [modalTab, setModalTab] = useState("details");
   const [form, setForm] = useState({
-  active: true,
-  user_type_id: "",
-  expired_at: "",
-  permissions: [],
-});
+    active: true,
+    user_type_id: "",
+    expired_at: "",
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const isSuperAdmin = session?.user?.isSuperAdmin === true;
+  const visibleRoles = roles.filter(
+    (role) => isSuperAdmin || !isSuperAdminRoleName(role.userName)
+  );
+  const visibleUsers = users.filter(
+    (user) => isSuperAdmin || !isSuperAdminUser(user)
+  );
+  const isEditingOwnAccount =
+    selectedUser != null &&
+    Number(session?.user?.id) === Number(selectedUser.user_id);
+  const canEditExpiration = canChangeUserExpiration(
+    {
+      id: session?.user?.id,
+      isAdmin: session?.user?.isAdmin === true,
+      isSuperAdmin,
+    },
+    selectedUser
+  );
 
   async function loadData() {
     const [usersResponse, rolesResponse, permissionsResponse] = await Promise.all([
@@ -74,7 +106,7 @@ export default function UsersBOPage() {
       }, {}),
     [permissions]
   );
-  const filteredUsers = users.filter((user) => {
+  const filteredUsers = visibleUsers.filter((user) => {
     if (status === "active" && !user.active) return false;
     if (status === "inactive" && user.active) return false;
     const query = search.trim().toLowerCase();
@@ -88,18 +120,10 @@ export default function UsersBOPage() {
   const selectedRole = roles.find(
     (role) => role.userBOTypeID === Number(form.user_type_id)
   );
-  const rolePermissionIds = new Set(
-    selectedRole?.permissions.map((permission) => permission.Id) || []
-  );
-  const overridesById = new Map(
-    form.permissions.map((permission) => [
-      permission.permission_id,
-      permission.effect,
-    ])
-  );
 
 function editUser(user) {
   setSelectedUser(user);
+  setModalTab("details");
   setForm({
     active: user.active,
     user_type_id: user.user_type_id == null
@@ -108,25 +132,9 @@ function editUser(user) {
     expired_at: user.expired_at
       ? new Date(user.expired_at).toISOString().slice(0, 10)
       : "",
-    permissions: user.permissions.map(({ permission_id, effect }) => ({
-      permission_id,
-      effect,
-    })),
   });
   setError("");
 }
-
-  function changeOverride(permissionId, effect) {
-    setForm((current) => ({
-      ...current,
-      permissions: [
-        ...current.permissions.filter(
-          (permission) => permission.permission_id !== permissionId
-        ),
-        ...(effect === "INHERIT" ? [] : [{ permission_id: permissionId, effect }]),
-      ],
-    }));
-  }
 
   async function saveUser(event) {
     event.preventDefault();
@@ -144,7 +152,6 @@ function editUser(user) {
     ? null
     : Number(form.user_type_id),
   expired_at: form.expired_at || null,
-  permissions: form.permissions,
 }),
       });
       if (!response.ok) {
@@ -250,130 +257,248 @@ function editUser(user) {
               Editar {selectedUser.username}
             </h2>
             <form onSubmit={saveUser} className="flex flex-col gap-5">
-<div className="grid gap-4 md:grid-cols-3">
-  <label className="flex flex-col gap-1 text-sm font-medium">
-    Role
-    <select
-      value={form.user_type_id}
-      onChange={(event) =>
-        setForm((current) => ({
-          ...current,
-          user_type_id: event.target.value,
-        }))
-      }
-      className="h-11 rounded-lg border border-gray-300 bg-white px-3 font-normal"
-    >
-      <option value="">Sem role</option>
-      {roles.map((role) => (
-        <option key={role.userBOTypeID} value={role.userBOTypeID}>
-          {role.userName}
-        </option>
-      ))}
-    </select>
-  </label>
-
-  <label className="flex flex-col gap-1 text-sm font-medium">
-    Data de expiração
-    <input
-      type="date"
-      value={form.expired_at}
-      onChange={(event) =>
-        setForm((current) => ({
-          ...current,
-          expired_at: event.target.value,
-        }))
-      }
-      className="h-11 rounded-lg border border-gray-300 bg-white px-3 font-normal"
-    />
-    <span className="text-xs font-normal text-gray-500">
-      Deixe vazio para não definir uma data de expiração.
-    </span>
-  </label>
-
-  <div className="flex justify-end items-start">
-    <label className="flex items-center gap-2 text-sm font-medium">
-      <input
-        type="checkbox"
-        checked={form.active}
-        onChange={(event) =>
-          setForm((current) => ({
-            ...current,
-            active: event.target.checked,
-          }))
-        }
-        className="accent-red-500"
-      />
-      Utilizador ativo
-    </label>
-  </div>
-</div>
-
-            <div>
-  <h3 className="mb-1 text-sm font-semibold">
-    Permissões do utilizador
-  </h3>
-
-  <p className="mb-3 text-xs text-gray-500">
-    As permissões são determinadas pela role atribuída ao utilizador.
-  </p>
-
-  <div className="grid gap-3 md:grid-cols-2">
-    {Object.entries(permissionGroups).map(([module, group]) => (
-      <fieldset
-        key={module}
-        className="rounded-lg border border-gray-200 p-3"
-      >
-        <legend className="px-1 text-sm font-semibold">
-          {module}
-        </legend>
-
-        <div className="flex flex-col gap-3">
-          {group.map((permission) => {
-            const enabled = selectedRole?.permissions?.some(
-              (rolePermission) => rolePermission.Id === permission.Id
-            ) ?? false;
-
-            return (
               <div
-                key={permission.Id}
-                className="flex items-center justify-between gap-3 text-sm"
+                role="tablist"
+                aria-label="Dados do utilizador"
+                className="flex border-b border-gray-200"
               >
-                <span className="min-w-0">
-                  <span className="block font-medium">
-                    {permission.name}
-                  </span>
-                  <span className="text-xs text-gray-500">
-                    {permission.permission_key}
-                  </span>
-                </span>
-
-                <span
-                  role="switch"
-                  aria-checked={enabled}
-                  aria-label={permission.name}
-                  className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full ${
-                    enabled ? "bg-red-500" : "bg-gray-300"
-                  }`}
-                >
-                  <span
-                    className={`h-3 w-3 rounded-full bg-white shadow-sm ${
-                      enabled ? "translate-x-3.5" : "translate-x-0.5"
+                {[
+                  ["details", "Detalhes"],
+                  ["permissions", "Permissões"],
+                ].map(([tab, label]) => (
+                  <button
+                    key={tab}
+                    id={`user-tab-${tab}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={modalTab === tab}
+                    aria-controls={`user-panel-${tab}`}
+                    onClick={() => setModalTab(tab)}
+                    className={`border-b-2 px-4 py-2 text-sm font-medium ${
+                      modalTab === tab
+                        ? "border-red-500 text-red-600"
+                        : "border-transparent text-gray-500 hover:text-gray-700"
                     }`}
-                  />
-                </span>
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-            );
-          })}
-        </div>
-      </fieldset>
-    ))}
-  </div>
-</div>
 
-              {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+              <section
+                id="user-panel-details"
+                role="tabpanel"
+                aria-labelledby="user-tab-details"
+                hidden={modalTab !== "details"}
+                className="flex flex-col gap-4"
+              >
+                <div className="grid gap-4 md:grid-cols-3">
+                  <label className="flex flex-col gap-1 text-sm font-medium">
+                    Role
+                    <select
+                      value={form.user_type_id}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          user_type_id: event.target.value,
+                        }))
+                      }
+                      className="h-11 rounded-lg border border-gray-300 bg-white px-3 font-normal"
+                    >
+                      <option value="">Sem role</option>
+                      {visibleRoles.map((role) => (
+                        <option
+                          key={role.userBOTypeID}
+                          value={role.userBOTypeID}
+                        >
+                          {role.userName}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="flex flex-col gap-1 text-sm font-medium">
+                    Data de expiração
+                    <input
+                      type="date"
+                      value={form.expired_at}
+                      disabled={!canEditExpiration}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          expired_at: event.target.value,
+                        }))
+                      }
+                      className="h-11 rounded-lg border border-gray-300 bg-white px-3 font-normal disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
+                    />
+                    <span className="text-xs font-normal text-gray-500">
+                      {canEditExpiration
+                        ? "Deixe vazio para não definir uma data de expiração."
+                        : isSuperAdminUser(selectedUser)
+                          ? "Apenas um SuperAdmin pode alterar a validade deste utilizador."
+                          : isEditingOwnAccount
+                            ? "Não pode alterar a própria data de validade."
+                            : "Apenas Admin ou SuperAdmin pode alterar datas de validade."}
+                    </span>
+                  </label>
+
+                  <div className="flex items-start justify-end">
+                    <label className="flex items-center gap-2 text-sm font-medium">
+                      <input
+                        type="checkbox"
+                        checked={form.active}
+                        onChange={(event) =>
+                          setForm((current) => ({
+                            ...current,
+                            active: event.target.checked,
+                          }))
+                        }
+                        className="accent-red-500"
+                      />
+                      Utilizador ativo
+                    </label>
+                  </div>
+                </div>
+              </section>
+
+              <section
+                id="user-panel-permissions"
+                role="tabpanel"
+                aria-labelledby="user-tab-permissions"
+                hidden={modalTab !== "permissions"}
+              >
+                <h3 className="mb-1 text-sm font-semibold">
+                  Permissões do utilizador
+                </h3>
+                <p className="mb-3 text-xs text-gray-500">
+                  As permissões são herdadas da role selecionada e não podem
+                  ser alteradas neste modal.
+                </p>
+
+                {Object.entries(permissionGroups).length === 0 ? (
+                  <p className="text-sm text-gray-500">
+                    Não existem permissões disponíveis.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {Object.entries(permissionGroups).map(([module, group]) => {
+                      const enabledCount = group.filter((permission) =>
+                        selectedRole?.permissions?.some(
+                          (assignment) => assignment.Id === permission.Id
+                        )
+                      ).length;
+
+                      return (
+                        <details
+                          key={module}
+                          className="group rounded-lg border border-gray-200"
+                        >
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 font-medium marker:content-none">
+                            <span>{module}</span>
+                            <span className="text-xs font-normal text-gray-500">
+                              {enabledCount} de {group.length} selecionadas
+                            </span>
+                          </summary>
+                          <div className="overflow-x-auto border-t border-gray-100">
+                            <table className="w-full min-w-[36rem] text-sm">
+                              <thead className="bg-gray-50 text-left text-xs text-gray-600">
+                                <tr>
+                                  <th
+                                    scope="col"
+                                    className="px-3 py-2 font-medium"
+                                  >
+                                    Permissão
+                                  </th>
+                                  {permissionActions.map(([, label]) => (
+                                    <th
+                                      key={label}
+                                      scope="col"
+                                      className="px-3 py-2 text-center font-medium"
+                                    >
+                                      {label}
+                                    </th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-gray-100">
+                                {group.map((permission) => {
+                                  const assignment =
+                                    selectedRole?.permissions?.find(
+                                      (rolePermission) =>
+                                        rolePermission.Id === permission.Id
+                                    );
+
+                                  return (
+                                    <tr key={permission.Id}>
+                                      <th
+                                        scope="row"
+                                        className="px-3 py-3 text-left font-medium text-gray-800"
+                                      >
+                                        <span className="block">
+                                          {permission.name}
+                                        </span>
+                                        <span className="text-xs font-normal text-gray-500">
+                                          {permission.permission_key}
+                                        </span>
+                                      </th>
+                                      {permissionActions.map(([action, label]) => {
+                                        const checked =
+                                          action === "view"
+                                            ? Boolean(assignment)
+                                            : Boolean(
+                                                assignment?.[`can_${action}`]
+                                              );
+
+                                        return (
+                                          <td
+                                            key={action}
+                                            className="px-3 py-3 text-center"
+                                          >
+                                            <input
+                                              type="checkbox"
+                                              aria-label={`${label}: ${permission.name}`}
+                                              checked={checked}
+                                              disabled
+                                              className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-500"
+                                            />
+                                          </td>
+                                        );
+                                      })}
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        </details>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                >
+                  {error}
+                </p>
+              )}
               <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setSelectedUser(null)} disabled={saving} className="rounded-lg bg-gray-200 px-4 py-2">Cancelar</button>
-                <button type="submit" disabled={saving} className="rounded-lg bg-red-500 px-4 py-2 text-white disabled:bg-red-300">
+                <button
+                  type="button"
+                  onClick={() => setSelectedUser(null)}
+                  disabled={saving}
+                  className="rounded-lg bg-gray-200 px-4 py-2"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-red-500 px-4 py-2 text-white disabled:bg-red-300"
+                >
                   {saving ? "A guardar..." : "Guardar"}
                 </button>
               </div>

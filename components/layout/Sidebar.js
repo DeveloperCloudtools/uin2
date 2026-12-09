@@ -141,7 +141,13 @@ export default function Sidebar({ collapsed, setCollapsed }) {
   const permissionKeys = session?.user?.permissionKeys || [];
   const permissionGrants = session?.user?.permissionGrants || [];
   const isAdministrator = session?.user?.isAdministrator === true;
-  const accessToken = { isAdministrator, permissionKeys, permissionGrants };
+  const isSuperAdmin = session?.user?.isSuperAdmin === true;
+  const accessToken = {
+    isAdministrator,
+    isSuperAdmin,
+    permissionKeys,
+    permissionGrants,
+  };
 
   // Verifica se o utilizador pode aceder à página
   function hasPermission(path) {

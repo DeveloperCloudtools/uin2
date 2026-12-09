@@ -1,6 +1,11 @@
 
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
+import {
+  canChangeUserExpiration,
+  isSuperAdminRoleName,
+  isSuperAdminUser,
+} from "@/lib/backendAccess.mjs";
 import { prisma } from "@/lib/prisma";
 
 function parseId(value) {
@@ -97,8 +102,10 @@ export async function PUT(request, context) {
         where: { user_id: id },
         select: {
           user_id: true,
+          username: true,
           user_type_id: true,
           active: true,
+          expired_at: true,
         },
       }),
 
@@ -129,9 +136,63 @@ export async function PUT(request, context) {
       );
     }
 
+    const currentRole = user.user_type_id
+      ? await prisma.usersBOType.findUnique({
+          where: { userBOTypeID: user.user_type_id },
+          select: { userName: true },
+        })
+      : null;
+    const target = { ...user, role: currentRole };
+    const isSuperAdmin = session?.user?.isSuperAdmin === true;
+
+    if (isSuperAdminUser(target) && !isSuperAdmin) {
+      return Response.json(
+        { error: "Apenas um SuperAdmin pode alterar utilizadores SuperAdmin." },
+        { status: 403 }
+      );
+    }
+
+    if (
+      role &&
+      isSuperAdminRoleName(role.userName) &&
+      !isSuperAdmin
+    ) {
+      return Response.json(
+        { error: "Apenas um SuperAdmin pode atribuir este perfil." },
+        { status: 403 }
+      );
+    }
+
+    const isSelf = Number(session?.user?.id) === id;
+    const currentExpirationDate =
+      user.expired_at?.toISOString().slice(0, 10) ?? null;
+    const requestedExpirationDate =
+      expiredAt?.toISOString().slice(0, 10) ?? null;
+
+    if (
+      currentExpirationDate !== requestedExpirationDate &&
+      !canChangeUserExpiration(
+        {
+          id: session?.user?.id,
+          isAdmin: session?.user?.isAdmin === true,
+          isSuperAdmin,
+        },
+        target
+      )
+    ) {
+      return Response.json(
+        {
+          error: isSelf
+            ? "Não pode alterar a própria data de validade."
+            : "Apenas Admin ou SuperAdmin pode alterar esta data de validade.",
+        },
+        { status: 409 }
+      );
+    }
+
     // Impedir que o utilizador altere a própria conta
     if (
-      Number(session?.user?.id) === id &&
+      isSelf &&
       (!body.active || roleId !== user.user_type_id)
     ) {
       return Response.json(
@@ -141,13 +202,6 @@ export async function PUT(request, context) {
     }
 
     // Verificar se está a remover o último administrador
-    const currentRole = user.user_type_id
-      ? await prisma.usersBOType.findUnique({
-          where: { userBOTypeID: user.user_type_id },
-          select: { userName: true },
-        })
-      : null;
-
     const isRemovingAdministrator =
       currentRole?.userName?.trim().toLowerCase() === "administrator" &&
       (!body.active || roleId !== user.user_type_id);
