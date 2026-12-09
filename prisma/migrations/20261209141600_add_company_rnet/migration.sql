@@ -1,0 +1,2 @@
+ALTER TABLE `properties`
+  ADD COLUMN `company_RNET` VARCHAR(50) NULL;

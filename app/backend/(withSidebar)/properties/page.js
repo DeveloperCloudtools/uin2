@@ -14,21 +14,40 @@ const emptyForm = {
   hotel_email: "",
   hotel_address: "",
   postal_code: "",
+  hotel_website: "",
   RNET: "",
   NIF: "",
+  company_name: "",
+  company_phone: "",
+  company_email: "",
+  company_address: "",
+  company_postal_code: "",
+  company_website: "",
+  company_NIF: "",
 };
 
-const propertyFields = [
+const businessFields = [
   { name: "property_tag", label: "Tag", required: true, maxLength: 100 },
   { name: "property_name", label: "Nome", required: true, maxLength: 100 },
   { name: "mpe_hotel", label: "MPE Hotel", type: "number" },
-  { name: "hotel_name", label: "Nome do hotel", maxLength: 100 },
   { name: "hotel_phone", label: "Telefone", maxLength: 20 },
   { name: "hotel_email", label: "Email", maxLength: 255 },
   { name: "hotel_address", label: "Morada", maxLength: 255 },
   { name: "postal_code", label: "Código postal", maxLength: 255 },
+  { name: "hotel_website", label: "Website", maxLength: 255 },
   { name: "RNET", label: "RNET", maxLength: 50 },
   { name: "NIF", label: "NIF", maxLength: 50 },
+];
+
+const companyFields = [
+  { name: "company_name", label: "Nome da empresa", maxLength: 100 },
+  { name: "company_phone", label: "Telefone", maxLength: 20 },
+  { name: "company_email", label: "Email", maxLength: 255 },
+  { name: "company_address", label: "Morada", maxLength: 255 },
+  { name: "company_postal_code", label: "Código postal", maxLength: 255 },
+  { name: "company_website", label: "Website", maxLength: 255 },
+  { name: "company_RNET", label: "RNET", maxLength: 50 },
+  { name: "company_NIF", label: "NIF", maxLength: 50 },
 ];
 
 const tableFields = [
@@ -36,7 +55,6 @@ const tableFields = [
   ["property_tag", "Tag"],
   ["property_name", "Nome"],
   ["mpe_hotel", "MPE Hotel"],
-  ["hotel_name", "Nome do hotel"],
   ["hotel_phone", "Telefone"],
   ["hotel_email", "Email"],
   ["hotel_address", "Morada"],
@@ -57,6 +75,7 @@ export default function PropertiesPage() {
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [modalTab, setModalTab] = useState("business");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
@@ -108,6 +127,7 @@ export default function PropertiesPage() {
 
   function openEdit(property) {
     setEditingId(property.property_id);
+    setModalTab("business");
     setForm(
       Object.fromEntries(
         Object.keys(emptyForm).map((field) => [
@@ -125,9 +145,22 @@ export default function PropertiesPage() {
     setForm((current) => ({ ...current, [name]: value }));
   }
 
+  function copyBusinessAddress() {
+    setForm((current) => ({
+      ...current,
+      company_address: current.hotel_address,
+      company_postal_code: current.postal_code,
+    }));
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     if (!editingId) return;
+    if (!form.property_tag.trim() || !form.property_name.trim()) {
+      setModalTab("business");
+      setError("A tag e o nome da propriedade são obrigatórios.");
+      return;
+    }
 
     setSaving(true);
     setError("");
@@ -293,25 +326,96 @@ export default function PropertiesPage() {
               <p className="text-sm text-gray-500 sm:col-span-2">
                 ID: {editingId}
               </p>
-              {propertyFields.map((field) => (
-                <label
-                  key={field.name}
-                  className={`flex flex-col gap-1 text-sm font-medium text-gray-700 ${
-                    field.name === "hotel_address" ? "sm:col-span-2" : ""
-                  }`}
-                >
-                  {field.label}
-                  <input
-                    type={field.type || "text"}
-                    name={field.name}
-                    value={form[field.name]}
-                    onChange={handleChange}
-                    maxLength={field.maxLength}
-                    required={field.required}
-                    className="h-10 rounded-lg border border-gray-300 px-3 font-normal outline-none focus:border-red-500"
-                  />
-                </label>
-              ))}
+              <div role="tablist" aria-label="Dados da propriedade" className="flex border-b border-gray-200 sm:col-span-2">
+                {[
+                  ["business", "Negócio"],
+                  ["company", "Empresa"],
+                ].map(([tab, label]) => (
+                  <button
+                    key={tab}
+                    id={`property-tab-${tab}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={modalTab === tab}
+                    aria-controls={`property-panel-${tab}`}
+                    onClick={() => setModalTab(tab)}
+                    className={`border-b-2 px-4 py-2 text-sm font-medium ${
+                      modalTab === tab
+                        ? "border-red-500 text-red-600"
+                        : "border-transparent text-gray-500 hover:text-gray-700"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <section
+                id="property-panel-business"
+                role="tabpanel"
+                aria-labelledby="property-tab-business"
+                hidden={modalTab !== "business"}
+                className="grid gap-4 sm:col-span-2 sm:grid-cols-2"
+              >
+                {businessFields.map((field) => (
+                  <label
+                    key={field.name}
+                    className={`flex flex-col gap-1 text-sm font-medium text-gray-700 ${
+                      field.name === "hotel_address" ? "sm:col-span-2" : ""
+                    }`}
+                  >
+                    {field.label}
+                    <input
+                      type={field.type || "text"}
+                      name={field.name}
+                      value={form[field.name]}
+                      onChange={handleChange}
+                      maxLength={field.maxLength}
+                      required={field.required && modalTab === "business"}
+                      className="h-10 rounded-lg border border-gray-300 px-3 font-normal outline-none focus:border-red-500"
+                    />
+                  </label>
+                ))}
+              </section>
+
+              <section
+                id="property-panel-company"
+                role="tabpanel"
+                aria-labelledby="property-tab-company"
+                hidden={modalTab !== "company"}
+                className="sm:col-span-2"
+              >
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="text-sm font-semibold text-gray-800">Dados da empresa</h3>
+                  <button
+                    type="button"
+                    onClick={copyBusinessAddress}
+                    className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                  >
+                    Copiar morada do negócio
+                  </button>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {companyFields.map((field) => (
+                    <label
+                      key={field.name}
+                      className={`flex flex-col gap-1 text-sm font-medium text-gray-700 ${
+                        field.name === "company_address" ? "sm:col-span-2" : ""
+                      }`}
+                    >
+                      {field.label}
+                      <input
+                        type={field.type || "text"}
+                        name={field.name}
+                        value={form[field.name]}
+                        onChange={handleChange}
+                        maxLength={field.maxLength}
+                        className="h-10 rounded-lg border border-gray-300 px-3 font-normal outline-none focus:border-red-500"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </section>
 
               {error && (
                 <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 sm:col-span-2">
