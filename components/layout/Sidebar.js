@@ -130,6 +130,8 @@ const pagePermissions = {
   "/backend/users-bo": "usersbo",
   "/backend/users-fo": "usersfo.view",
   "/backend/advancedConfigurations": "settingspwd",
+  "/backend/personalize": "personalization",
+  "/backend/languages": "languages",
 };
 
 export default function Sidebar({ collapsed, setCollapsed }) {
