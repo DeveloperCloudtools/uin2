@@ -688,6 +688,18 @@ model properties {
   company_RNET        String? @db.VarChar(50)
 }
 
+model plans {
+  plan_id       Int      @id @default(autoincrement())
+  name          String   @unique(map: "plan_name_UNIQUE") @db.VarChar(50)
+  description   String?  @db.Text
+  price         Decimal? @db.Decimal(10, 2)
+  currency      String?  @default("EUR") @db.VarChar(3)
+  is_active     Boolean  @default(true)
+  display_order Int      @default(0)
+  created_at    DateTime @default(now()) @db.Timestamp(0)
+  updated_at    DateTime @updatedAt @db.Timestamp(0)
+}
+
 enum UserPermissions_effect {
   ALLOW
   DENY
