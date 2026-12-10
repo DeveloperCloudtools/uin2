@@ -80,6 +80,7 @@ export default function UsersFOPage() {
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
               <th className="p-4">Email</th>
+              <th className="p-4">Hóspede</th>
               <th className="p-4">Criado</th>
               <th className="p-4">Expira</th>
               <th className="p-4">Estado</th>
@@ -95,6 +96,21 @@ export default function UsersFOPage() {
                 <td className="p-4">
                   <span className="block font-medium text-gray-900">{user.email || "Sem email"}</span>
                   <span className="text-xs text-gray-500">ID {user.id}</span>
+                </td>
+                <td className="p-4 text-gray-600">
+                  <span
+  className={`inline-flex items-center justify-center rounded-md px-2 py-1 shadow-md ${
+    user.user_type_id === 1
+      ? "bg-green-100 text-green-700 shadow-green-300/60"
+      : "bg-red-100 text-red-700 shadow-red-300/60"
+  }`}
+>
+  {user.user_type_id === 1 ? (
+    <FaCheck className="h-3 w-3" />
+  ) : user.user_type_id === 2 ? (
+    <MdClose className="h-3 w-3" />
+  ) : null}
+</span>
                 </td>
                 <td className="p-4 text-gray-600">{formatDate(user.created_at)}</td>
                 <td className="p-4 text-gray-600">{formatDate(user.expires_at)}</td>
