@@ -667,26 +667,28 @@ model GuestsCheckinsReservations {
 }
 
 model properties {
-  property_id         Int     @id @default(autoincrement())
-  property_tag        String  @unique(map: "propertyTag_UNIQUE") @db.VarChar(100)
-  property_name       String  @db.VarChar(100)
-  mpe_hotel           Int?
-  hotel_name          String? @db.VarChar(100)
-  hotel_phone         String? @db.VarChar(20)
-  hotel_email         String? @db.VarChar(255)
-  hotel_address       String? @db.VarChar(255)
-  postal_code         String? @db.VarChar(255)
-  RNET                String? @db.VarChar(50)
-  NIF                 String? @db.VarChar(50)
-  hotel_website       String? @db.VarChar(255)
-  company_name        String? @db.VarChar(100)
-  company_phone       String? @db.VarChar(20)
-  company_email       String? @db.VarChar(255)
-  company_address     String? @db.VarChar(255)
-  company_postal_code String? @db.VarChar(255)
-  company_website     String? @db.VarChar(255)
-  company_NIF         String? @db.VarChar(50)
-  company_RNET        String? @db.VarChar(50)
+  property_id          Int       @id @default(autoincrement())
+  property_tag         String    @unique(map: "propertyTag_UNIQUE") @db.VarChar(100)
+  property_name        String    @db.VarChar(100)
+  mpe_hotel            Int?
+  hotel_name           String?   @db.VarChar(100)
+  hotel_phone          String?   @db.VarChar(20)
+  hotel_email          String?   @db.VarChar(255)
+  hotel_address        String?   @db.VarChar(255)
+  postal_code          String?   @db.VarChar(255)
+  RNET                 String?   @db.VarChar(50)
+  NIF                  String?   @db.VarChar(50)
+  hotel_website        String?   @db.VarChar(255)
+  company_name         String?   @db.VarChar(100)
+  company_phone        String?   @db.VarChar(20)
+  company_email        String?   @db.VarChar(255)
+  company_address      String?   @db.VarChar(255)
+  company_postal_code  String?   @db.VarChar(255)
+  company_website      String?   @db.VarChar(255)
+  company_NIF          String?   @db.VarChar(50)
+  company_RNET         String?   @db.VarChar(50)
+  plan_id              Int?
+  plan_expiration_date DateTime? @db.Date
 }
 
 model plans {

@@ -1,5 +1,10 @@
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
-import { validateProperty } from "@/lib/propertyValidation.mjs";
+import {
+  validateProperty,
+  validatePropertyPlan,
+} from "@/lib/propertyValidation.mjs";
 
 function parseId(value) {
   const id = Number(value);
@@ -17,15 +22,59 @@ export async function PUT(request, context) {
   }
 
   const body = await request.json().catch(() => null);
+  const includesPlanFields =
+    body != null &&
+    typeof body === "object" &&
+    (Object.prototype.hasOwnProperty.call(body, "plan_id") ||
+      Object.prototype.hasOwnProperty.call(body, "plan_expiration_date"));
+  if (includesPlanFields) {
+    const session = await getServerSession(authOptions);
+    if (session?.user?.isSuperAdmin !== true) {
+      return Response.json(
+        {
+          error:
+            "Apenas um SuperAdmin pode adicionar ou alterar o plano e a validade.",
+        },
+        { status: 403 }
+      );
+    }
+  }
+
   const validation = validateProperty(body);
   if (validation.error) {
     return Response.json({ error: validation.error }, { status: 400 });
   }
 
   try {
+    let data = validation.data;
+    if (includesPlanFields) {
+      const planValidation = validatePropertyPlan(body);
+      if (planValidation.error) {
+        return Response.json(
+          { error: planValidation.error },
+          { status: 400 }
+        );
+      }
+
+      if (planValidation.data.plan_id !== null) {
+        const plan = await prisma.plans.findUnique({
+          where: { plan_id: planValidation.data.plan_id },
+          select: { plan_id: true },
+        });
+        if (!plan) {
+          return Response.json(
+            { error: "O plano selecionado não existe." },
+            { status: 400 }
+          );
+        }
+      }
+
+      data = { ...data, ...planValidation.data };
+    }
+
     const property = await prisma.properties.update({
       where: { property_id: id },
-      data: validation.data,
+      data,
     });
 
     return Response.json(property);

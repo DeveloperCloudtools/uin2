@@ -24,6 +24,8 @@ const emptyForm = {
   company_postal_code: "",
   company_website: "",
   company_NIF: "",
+  plan_id: "",
+  plan_expiration_date: "",
 };
 
 const businessFields = [
@@ -71,6 +73,7 @@ async function getErrorMessage(response, fallback) {
 export default function PropertiesPage() {
   const { data: session } = useSession();
   const [properties, setProperties] = useState([]);
+  const [plans, setPlans] = useState([]);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
@@ -80,6 +83,7 @@ export default function PropertiesPage() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState("");
+  const isSuperAdmin = session?.user?.isSuperAdmin === true;
 
   const accessToken = {
     isAdministrator: session?.user?.isAdministrator === true,
@@ -104,8 +108,18 @@ export default function PropertiesPage() {
     setProperties(await response.json());
   }
 
+  async function loadPlans() {
+    const response = await fetch("/api/plans");
+    if (!response.ok) {
+      throw new Error(
+        await getErrorMessage(response, "Não foi possível carregar os planos.")
+      );
+    }
+    setPlans(await response.json());
+  }
+
   useEffect(() => {
-    loadProperties()
+    Promise.all([loadProperties(), loadPlans()])
       .catch((loadError) => {
         console.error(loadError);
         setError(loadError.message);
@@ -131,10 +145,13 @@ export default function PropertiesPage() {
     setModalTab("business");
     setForm(
       Object.fromEntries(
-        Object.keys(emptyForm).map((field) => [
-          field,
-          property[field] == null ? "" : String(property[field]),
-        ])
+        Object.keys(emptyForm).map((field) => {
+          const value =
+            field === "plan_expiration_date" && property[field]
+              ? new Date(property[field]).toISOString().slice(0, 10)
+              : property[field];
+          return [field, value == null ? "" : String(value)];
+        })
       )
     );
     setError("");
@@ -166,10 +183,16 @@ export default function PropertiesPage() {
     setSaving(true);
     setError("");
     try {
+      const propertyData = { ...form };
+      if (!isSuperAdmin) {
+        delete propertyData.plan_id;
+        delete propertyData.plan_expiration_date;
+      }
+
       const response = await fetch(`/api/properties/${editingId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(propertyData),
       });
       if (!response.ok) {
         throw new Error(
@@ -331,6 +354,7 @@ export default function PropertiesPage() {
                 {[
                   ["business", "Negócio"],
                   ["company", "Empresa"],
+                  ["plan", "Plano"],
                 ].map(([tab, label]) => (
                   <button
                     key={tab}
@@ -416,6 +440,57 @@ export default function PropertiesPage() {
                     </label>
                   ))}
                 </div>
+              </section>
+
+              <section
+                id="property-panel-plan"
+                role="tabpanel"
+                aria-labelledby="property-tab-plan"
+                hidden={modalTab !== "plan"}
+                className="grid gap-4 sm:col-span-2 sm:grid-cols-2"
+              >
+                <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
+                  Plano
+                  <select
+                    name="plan_id"
+                    value={form.plan_id}
+                    disabled={!isSuperAdmin}
+                    onChange={(event) => {
+                      const planId = event.target.value;
+                      setForm((current) => ({
+                        ...current,
+                        plan_id: planId,
+                        ...(planId ? {} : { plan_expiration_date: "" }),
+                      }));
+                    }}
+                    className="h-10 rounded-lg border border-gray-300 bg-white px-3 font-normal outline-none focus:border-red-500 disabled:cursor-not-allowed disabled:bg-gray-100"
+                  >
+                    <option value="">Sem plano</option>
+                    {plans.map((plan) => (
+                      <option key={plan.plan_id} value={plan.plan_id}>
+                        {plan.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
+                  Válido até
+                  <input
+                    type="date"
+                    name="plan_expiration_date"
+                    value={form.plan_expiration_date}
+                    disabled={!isSuperAdmin || !form.plan_id}
+                    onChange={handleChange}
+                    className="h-10 rounded-lg border border-gray-300 px-3 font-normal outline-none focus:border-red-500 disabled:cursor-not-allowed disabled:bg-gray-100"
+                  />
+                </label>
+
+                <p className="text-xs text-gray-500 sm:col-span-2">
+                  {isSuperAdmin
+                    ? ""
+                    : "Não tem permissão para alterar o plano ou a validade"}
+                </p>
               </section>
 
               {error && (

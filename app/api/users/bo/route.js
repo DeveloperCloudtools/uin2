@@ -8,6 +8,7 @@ import {
   isSuperAdminUsername,
 } from "@/lib/backendAccess.mjs";
 import {
+  exceedsPlanExpirationDate,
   isExpirationDateExpired,
   parseExpirationDate,
 } from "@/lib/userExpiration.mjs";
@@ -79,7 +80,7 @@ export async function POST(request) {
   }
 
   try {
-    const [existingUser, role] = await Promise.all([
+    const [existingUser, role, property] = await Promise.all([
       prisma.users.findFirst({
         where: { username },
         select: { user_id: true },
@@ -87,6 +88,10 @@ export async function POST(request) {
       prisma.usersBOType.findUnique({
         where: { userBOTypeID: roleId },
         select: { userBOTypeID: true, userName: true },
+      }),
+      prisma.properties.findFirst({
+        orderBy: { property_id: "asc" },
+        select: { plan_expiration_date: true },
       }),
     ]);
 
@@ -99,6 +104,18 @@ export async function POST(request) {
 
     if (!role) {
       return Response.json({ error: "A role selecionada não existe." }, { status: 400 });
+    }
+
+    if (
+      exceedsPlanExpirationDate(expiredAt, property?.plan_expiration_date)
+    ) {
+      return Response.json(
+        {
+          error:
+            "A data de expiração do utilizador não pode ultrapassar a validade do plano da propriedade.",
+        },
+        { status: 400 }
+      );
     }
 
     if (

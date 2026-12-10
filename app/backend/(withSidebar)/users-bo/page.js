@@ -35,6 +35,7 @@ export default function UsersBOPage() {
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
+  const [planExpirationDate, setPlanExpirationDate] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [selectedUser, setSelectedUser] = useState(null);
@@ -98,10 +99,16 @@ export default function UsersBOPage() {
   ]);
 
   async function loadData() {
-    const [usersResponse, rolesResponse, permissionsResponse] = await Promise.all([
+    const [
+      usersResponse,
+      rolesResponse,
+      permissionsResponse,
+      propertiesResponse,
+    ] = await Promise.all([
       fetch("/api/users/bo"),
       fetch("/api/roles"),
       fetch("/api/permissions"),
+      fetch("/api/properties"),
     ]);
     if (!usersResponse.ok) {
       throw new Error(await getErrorMessage(usersResponse, "Não foi possível carregar utilizadores BO."));
@@ -112,14 +119,21 @@ export default function UsersBOPage() {
     if (!permissionsResponse.ok) {
       throw new Error(await getErrorMessage(permissionsResponse, "Não foi possível carregar permissões."));
     }
-    const [userData, roleData, permissionData] = await Promise.all([
+    if (!propertiesResponse.ok) {
+      throw new Error(await getErrorMessage(propertiesResponse, "Não foi possível carregar a validade do plano."));
+    }
+    const [userData, roleData, permissionData, propertyData] = await Promise.all([
       usersResponse.json(),
       rolesResponse.json(),
       permissionsResponse.json(),
+      propertiesResponse.json(),
     ]);
     setUsers(userData);
     setRoles(roleData);
     setPermissions(permissionData);
+    setPlanExpirationDate(
+      propertyData[0]?.plan_expiration_date?.slice(0, 10) || ""
+    );
   }
 
   useEffect(() => {
@@ -153,6 +167,11 @@ export default function UsersBOPage() {
   const selectedRole = roles.find(
     (role) => role.userBOTypeID === Number(form.user_type_id)
   );
+  const expirationDateHint = planExpirationDate
+    ? `A validade não pode ultrapassar ${new Date(
+        `${planExpirationDate}T00:00:00.000Z`
+      ).toLocaleDateString("pt-PT")}. Deixe vazio para não definir uma data de expiração.`
+    : "Deixe vazio para não definir uma data de expiração.";
 
   function openCreateUser() {
     setCreateForm({
@@ -562,6 +581,7 @@ export default function UsersBOPage() {
                   <input
                     type="date"
                     value={createForm.expired_at}
+                    max={planExpirationDate || undefined}
                     onChange={(event) =>
                       setCreateForm((current) => ({
                         ...current,
@@ -571,7 +591,7 @@ export default function UsersBOPage() {
                     className="h-11 w-full min-w-0 rounded-lg border border-gray-300 px-3 font-normal"
                   />
                   <span className="text-xs font-normal text-gray-500">
-                    Deixe vazio para não definir uma data de expiração.
+                    {expirationDateHint}
                   </span>
                 </label>
               </div>
@@ -691,6 +711,7 @@ export default function UsersBOPage() {
                     <input
                       type="date"
                       value={form.expired_at}
+                      max={planExpirationDate || undefined}
                       disabled={!canEditExpiration}
                       onChange={(event) =>
                         setForm((current) => ({
@@ -702,7 +723,7 @@ export default function UsersBOPage() {
                     />
                     <span className="text-xs font-normal text-gray-500">
                       {canEditExpiration
-                        ? "Deixe vazio para não definir uma data de expiração."
+                        ? expirationDateHint
                         : isSuperAdminUser(selectedUser)
                           ? "Apenas um SuperAdmin pode alterar a validade deste utilizador."
                           : isEditingOwnAccount
