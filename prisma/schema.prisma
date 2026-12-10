@@ -250,6 +250,7 @@ model Outlets {
   reservation            Int?
   order                  Int?
   schedule_id            Int?
+  schedule_shifts        Json?
   schedule_visible       Boolean                  @default(false)
   schedule_visible_part  Int?                     @default(2)
   access_points          Boolean                  @default(false)

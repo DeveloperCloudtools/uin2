@@ -4,6 +4,7 @@ import {
   validateOutletReservationItems,
 } from "@/lib/outletReservationItems";
 import { syncOutletAvailability } from "@/lib/availability";
+import { normalizeSelectedReservationShiftIndexes } from "@/lib/reservationShifts";
 
 function toBooleanFlag(value) {
   return value === true || value === 1 || value === "1";
@@ -33,6 +34,27 @@ async function getSelectedScheduleId(body, isRequired) {
   });
 
   return schedule ? scheduleId : null;
+}
+
+async function getSelectedScheduleShifts(scheduleId, requestedIndexes) {
+  if (!scheduleId) {
+    return requestedIndexes == null ||
+      (Array.isArray(requestedIndexes) && requestedIndexes.length === 0)
+      ? { indexes: [] }
+      : { error: "Não é possível selecionar turnos sem um horário." };
+  }
+
+  const schedule = await prisma.schedules.findUnique({
+    where: { schedule_id: scheduleId },
+    select: { schedule_json: true },
+  });
+  const indexes = normalizeSelectedReservationShiftIndexes(
+    schedule?.schedule_json,
+    requestedIndexes
+  );
+  return indexes === null
+    ? { error: "A seleção de turnos do horário é inválida." }
+    : { indexes };
 }
 
 // GET ALL
@@ -130,6 +152,13 @@ export async function POST(req) {
         { status: 400 }
       );
     }
+    const scheduleShifts = await getSelectedScheduleShifts(
+      selectedScheduleId,
+      body.schedule_shifts
+    );
+    if (scheduleShifts.error) {
+      return Response.json({ error: scheduleShifts.error }, { status: 400 });
+    }
 
     const reservationItemsInput =
       body.reservation_items ??
@@ -140,7 +169,8 @@ export async function POST(req) {
       ? await validateOutletReservationItems(
           prisma,
           reservationItemsInput,
-          selectedScheduleId
+          selectedScheduleId,
+          scheduleShifts.indexes
         )
       : { items: [] };
     if (reservationItems.error) {
@@ -162,6 +192,7 @@ export async function POST(req) {
           visible: true,
           outlet_card_background: outlet_card_background || null,
           schedule_id: selectedScheduleId,
+          schedule_shifts: scheduleShifts.indexes,
           schedule_visible: toBooleanFlag(schedule_visible),
           schedule_visible_part: scheduleVisiblePart,
           associate_schedule: toBooleanFlag(associate_schedule),
