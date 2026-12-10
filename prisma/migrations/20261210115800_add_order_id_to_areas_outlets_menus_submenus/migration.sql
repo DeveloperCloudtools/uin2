@@ -1,0 +1,11 @@
+ALTER TABLE `Areas`
+  ADD COLUMN `order_id` INTEGER NULL;
+
+ALTER TABLE `Outlets`
+  ADD COLUMN `order_id` INTEGER NULL;
+
+ALTER TABLE `Menus`
+  ADD COLUMN `order_id` INTEGER NULL;
+
+ALTER TABLE `Submenus`
+  ADD COLUMN `order_id` INTEGER NULL;
