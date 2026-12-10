@@ -100,6 +100,10 @@ export async function POST(req) {
                               password: null,
                               session_token: null,
                               session_expires_at: null,
+                              password_reset_code_hash: null,
+                              password_reset_expires_at: null,
+                              password_reset_attempts: 0,
+                              password_reset_requested_at: null,
                           }
                         : {}),
                 },
