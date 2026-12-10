@@ -119,6 +119,7 @@ export default function Homepage() {
 
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
+  const [passwordResetCode, setPasswordResetCode] = useState("");
 
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -872,6 +873,14 @@ export default function Homepage() {
 
   function selectOutlet(outletId) {
     const outletMenus = getOutletMenus(outletId);
+    const outlet = outlets.find(
+      (item) => Number(item.outlet_id) === Number(outletId)
+    );
+
+    if (outletMenus.length === 0 && isActive(outlet?.reservation)) {
+      openTableReservation(outletId);
+      return;
+    }
 
     setSelectedOutlet(outletId);
     setSelectedSubmenu(null);
@@ -1043,6 +1052,110 @@ export default function Homepage() {
   async function handleSignIn() {
     setSignInError("");
     setSignInMessage("");
+
+    if (signInStep === "password_reset_request") {
+      const cleanEmail = loginEmail.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        setSignInError(t.signIn.invalidEmail);
+        return;
+      }
+
+      setSigningIn(true);
+      try {
+        const response = await fetch("/api/password-reset/request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: cleanEmail }),
+        });
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          setSignInError(
+            response.status === 400
+              ? t.signIn.invalidEmail
+              : t.signIn.resetRequestError
+          );
+          return;
+        }
+
+        setLoginEmail(cleanEmail);
+        setPasswordResetCode("");
+        setPassword("");
+        setConfirmPassword("");
+        setSignInMessage(t.signIn.resetCodeSent);
+        setSignInStep("password_reset");
+      } catch (error) {
+        console.error(error);
+        setSignInError(
+          t.geral.signValues.messages.error.serverCommunication
+        );
+      } finally {
+        setSigningIn(false);
+      }
+
+      return;
+    }
+
+    if (signInStep === "password_reset") {
+      if (passwordResetCode.length !== 6) {
+        setSignInError(t.signIn.resetCodeRequired);
+        return;
+      }
+      if (password.length < 8) {
+        setSignInError(t.signIn.resetPasswordTooShort);
+        return;
+      }
+      if (password !== confirmPassword) {
+        setSignInError(
+          t.geral.signValues.messages.error.passwordsDoNotMatch
+        );
+        return;
+      }
+
+      setSigningIn(true);
+      try {
+        const response = await fetch("/api/password-reset/confirm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: loginEmail.trim().toLowerCase(),
+            code: passwordResetCode,
+            new_password: password,
+            confirm_password: confirmPassword,
+          }),
+        });
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          setSignInError(
+            data.message ===
+              "O código é inválido ou expirou. Peça um novo código."
+              ? t.signIn.resetCodeInvalid
+              : data.message ===
+                  "A nova palavra-passe deve ter pelo menos 8 caracteres e no máximo 72 bytes."
+                ? t.signIn.resetPasswordTooLong
+                : t.signIn.resetConfirmationError
+          );
+          return;
+        }
+
+        setPasswordResetCode("");
+        setPassword("");
+        setConfirmPassword("");
+        setLoginPassword("");
+        setSignInStep("login");
+        setSignInMessage(t.signIn.resetPasswordSuccess);
+      } catch (error) {
+        console.error(error);
+        setSignInError(
+          t.geral.signValues.messages.error.serverCommunication
+        );
+      } finally {
+        setSigningIn(false);
+      }
+
+      return;
+    }
 
     // =========================
     // LOGIN COM EMAIL + PASSWORD
@@ -1738,10 +1851,15 @@ export default function Homepage() {
           loginPassword={loginPassword}
           setLoginPassword={setLoginPassword}
 
+          passwordResetCode={passwordResetCode}
+          setPasswordResetCode={setPasswordResetCode}
+
           handleSignIn={handleSignIn}
           signingIn={signingIn}
           signInMessage={signInMessage}
+          setSignInMessage={setSignInMessage}
           signInError={signInError}
+          setSignInError={setSignInError}
         />
       </div>
     );
@@ -1946,10 +2064,15 @@ export default function Homepage() {
           loginPassword={loginPassword}
           setLoginPassword={setLoginPassword}
 
+          passwordResetCode={passwordResetCode}
+          setPasswordResetCode={setPasswordResetCode}
+
           handleSignIn={handleSignIn}
           signingIn={signingIn}
           signInMessage={signInMessage}
+          setSignInMessage={setSignInMessage}
           signInError={signInError}
+          setSignInError={setSignInError}
         />
       </div>
     );

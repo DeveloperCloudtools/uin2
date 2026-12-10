@@ -130,17 +130,21 @@ model Users {
 }
 
 model Users_FO {
-  id                     Int       @id @default(autoincrement()) @db.UnsignedInt
-  email                  String?   @unique(map: "uq_users_email") @db.VarChar(255)
-  access_code            String?   @unique(map: "uq_users_access_code") @db.VarChar(255)
-  created_at             DateTime  @default(now()) @db.Timestamp(0)
-  updated_at             DateTime  @default(now()) @db.Timestamp(0)
-  access_code_expiration DateTime? @db.DateTime(0)
-  password               String?   @db.VarChar(255)
-  session_token          String?   @unique(map: "session_token") @db.VarChar(255)
-  session_expires_at     DateTime? @db.DateTime(0)
-  account_duration       Int       @default(172800)
-  user_type_id           Int?
+  id                          Int       @id @default(autoincrement()) @db.UnsignedInt
+  email                       String?   @unique(map: "uq_users_email") @db.VarChar(255)
+  access_code                 String?   @unique(map: "uq_users_access_code") @db.VarChar(255)
+  created_at                  DateTime  @default(now()) @db.Timestamp(0)
+  updated_at                  DateTime  @default(now()) @db.Timestamp(0)
+  access_code_expiration      DateTime? @db.DateTime(0)
+  password                    String?   @db.VarChar(255)
+  session_token               String?   @unique(map: "session_token") @db.VarChar(255)
+  session_expires_at          DateTime? @db.DateTime(0)
+  account_duration            Int       @default(172800)
+  user_type_id                Int?
+  password_reset_code_hash    String?   @db.VarChar(64)
+  password_reset_expires_at   DateTime? @db.DateTime(0)
+  password_reset_attempts     Int       @default(0)
+  password_reset_requested_at DateTime? @db.DateTime(0)
 }
 
 model chatbotsStay {

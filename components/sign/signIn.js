@@ -48,10 +48,14 @@ function SignInModal({
   setLoginEmail,
   loginPassword,
   setLoginPassword,
+  passwordResetCode,
+  setPasswordResetCode,
   handleSignIn,
   signingIn,
   signInMessage,
+  setSignInMessage,
   signInError,
+  setSignInError,
 }) {
   const t = useTranslations();
   const [visiblePasswords, setVisiblePasswords] = useState({});
@@ -77,6 +81,7 @@ function SignInModal({
 
     setLoginEmail("");
     setLoginPassword("");
+    setPasswordResetCode("");
     setVisiblePasswords({});
   }
 
@@ -86,7 +91,7 @@ function SignInModal({
       onClick={closeModal}
     >
       <div
-        className="w-full max-w-md rounded-2xl p-6 shadow-2xl"
+        className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl p-6 shadow-2xl"
         style={{
           background: theme.background,
           color: theme.text,
@@ -201,6 +206,23 @@ function SignInModal({
               }}
             />
 
+            <button
+              type="button"
+              onClick={() => {
+                setSignInStep("password_reset_request");
+                setPasswordResetCode("");
+                setPassword("");
+                setConfirmPassword("");
+                setSignInError("");
+                setSignInMessage("");
+              }}
+              disabled={signingIn}
+              className="mb-4 text-sm underline disabled:opacity-50"
+              style={{ color: theme.primary }}
+            >
+              {t.signIn.forgotPassword}
+            </button>
+
             {signInError && (
               <p className="text-sm text-red-500 mb-4">
                 {signInError}
@@ -246,6 +268,185 @@ function SignInModal({
                 }}
               >
                 {signingIn ? "A entrar..." : "Entrar"}
+              </button>
+            </div>
+          </>
+        )}
+
+        {signInStep === "password_reset_request" && (
+          <>
+            <h2 className="text-2xl font-semibold mb-2">
+              {t.signIn.resetPasswordTitle}
+            </h2>
+            <p className="text-sm opacity-70 mb-6">
+              {t.signIn.resetPasswordDescription}
+            </p>
+
+            <input
+              type="email"
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              placeholder={t.geral.signValues.email}
+              disabled={signingIn}
+              autoFocus
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !signingIn) handleSignIn();
+              }}
+              className="mb-4 w-full rounded-xl border px-4 py-3 outline-none disabled:opacity-50"
+              style={{
+                background: "rgba(255,255,255,0.1)",
+                color: theme.text,
+                borderColor: `${theme.text}33`,
+              }}
+            />
+
+            {signInError && (
+              <p className="mb-4 text-sm text-red-500">{signInError}</p>
+            )}
+            {signInMessage && (
+              <p className="mb-4 text-sm text-green-600">{signInMessage}</p>
+            )}
+
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setSignInStep("login");
+                  setSignInError("");
+                  setSignInMessage("");
+                }}
+                disabled={signingIn}
+                className="rounded-xl border px-5 py-3"
+                style={{
+                  borderColor: `${theme.text}33`,
+                  color: theme.text,
+                }}
+              >
+                {t.geral.buttons.back}
+              </button>
+              <button
+                type="button"
+                onClick={handleSignIn}
+                disabled={signingIn || !loginEmail.trim()}
+                className="rounded-xl px-5 py-3 font-medium disabled:opacity-50"
+                style={{ background: theme.primary, color: "#fff" }}
+              >
+                {signingIn
+                  ? t.signIn.sendResetCodeLoading
+                  : t.signIn.sendResetCode}
+              </button>
+            </div>
+          </>
+        )}
+
+        {signInStep === "password_reset" && (
+          <>
+            <h2 className="text-2xl font-semibold mb-2">
+              {t.signIn.resetPasswordTitle}
+            </h2>
+            <p className="text-sm opacity-70 mb-4">
+              {t.signIn.resetCodePrompt} {loginEmail}.{" "}
+              {t.signIn.resetCodeValidity}
+            </p>
+
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={passwordResetCode}
+              onChange={(e) =>
+                setPasswordResetCode(e.target.value.replace(/\D/g, ""))
+              }
+              placeholder={t.signIn.resetCodePlaceholder}
+              disabled={signingIn}
+              autoFocus
+              className="mb-3 w-full rounded-xl border px-4 py-3 text-center text-xl tracking-[0.4em] outline-none disabled:opacity-50"
+              style={{
+                background: "rgba(255,255,255,0.1)",
+                color: theme.text,
+                borderColor: `${theme.text}33`,
+              }}
+            />
+
+            <PasswordInput
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={t.signIn.newPasswordPlaceholder}
+              disabled={signingIn}
+              minLength={8}
+              autoComplete="new-password"
+              visible={Boolean(visiblePasswords.reset)}
+              onToggle={() => togglePasswordVisibility("reset")}
+              wrapperClassName="mb-3"
+              inputClassName="w-full rounded-xl border px-4 py-3 outline-none disabled:opacity-50"
+              style={{
+                background: "rgba(255,255,255,0.1)",
+                color: theme.text,
+                borderColor: `${theme.text}33`,
+              }}
+            />
+
+            <PasswordInput
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder={t.geral.signValues.confirmPassword}
+              disabled={signingIn}
+              minLength={8}
+              autoComplete="new-password"
+              visible={Boolean(visiblePasswords.resetConfirm)}
+              onToggle={() => togglePasswordVisibility("resetConfirm")}
+              wrapperClassName="mb-4"
+              inputClassName="w-full rounded-xl border px-4 py-3 outline-none disabled:opacity-50"
+              style={{
+                background: "rgba(255,255,255,0.1)",
+                color: theme.text,
+                borderColor: `${theme.text}33`,
+              }}
+            />
+
+            {signInError && (
+              <p className="mb-4 text-sm text-red-500">{signInError}</p>
+            )}
+            {signInMessage && (
+              <p className="mb-4 text-sm text-green-600">{signInMessage}</p>
+            )}
+
+            <div className="flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setSignInStep("password_reset_request");
+                  setPasswordResetCode("");
+                  setPassword("");
+                  setConfirmPassword("");
+                  setSignInError("");
+                  setSignInMessage("");
+                }}
+                disabled={signingIn}
+                className="rounded-xl border px-5 py-3"
+                style={{
+                  borderColor: `${theme.text}33`,
+                  color: theme.text,
+                }}
+              >
+                {t.signIn.requestAnotherCode}
+              </button>
+              <button
+                type="button"
+                onClick={handleSignIn}
+                disabled={
+                  signingIn ||
+                  passwordResetCode.length !== 6 ||
+                  !password ||
+                  !confirmPassword
+                }
+                className="rounded-xl px-5 py-3 font-medium disabled:opacity-50"
+                style={{ background: theme.primary, color: "#fff" }}
+              >
+                {signingIn
+                  ? t.signIn.resetPasswordLoading
+                  : t.signIn.resetPasswordButton}
               </button>
             </div>
           </>
