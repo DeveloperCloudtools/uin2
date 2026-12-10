@@ -215,6 +215,7 @@ model Areas {
   visible              Boolean?  @default(true)
   area_icon            String?   @db.VarChar(255)
   area_card_background String?   @db.VarChar(255)
+  order_id             Int?
   Outlets              Outlets[]
 }
 
@@ -230,6 +231,7 @@ model Menus {
   menu_icon            String?    @db.VarChar(255)
   menu_card_background String?    @db.VarChar(255)
   has_submenus         Boolean?   @default(true)
+  order_id             Int?
   Outlets              Outlets?   @relation(fields: [outlet_id], references: [outlet_id], onDelete: NoAction, onUpdate: NoAction, map: "Menus_ibfk_1")
   Submenus             Submenus[]
 
@@ -249,8 +251,8 @@ model Outlets {
   outlet_card_background String?                  @db.VarChar(255)
   reservation            Int?
   order                  Int?
+  order_id               Int?
   schedule_id            Int?
-  schedule_shifts        Json?
   schedule_visible       Boolean                  @default(false)
   schedule_visible_part  Int?                     @default(2)
   access_points          Boolean                  @default(false)
@@ -281,6 +283,7 @@ model Submenus {
   visible                 Boolean? @default(true)
   submenu_icon            String?  @db.VarChar(255)
   submenu_card_background String?  @db.VarChar(255)
+  order_id                Int?
   Menus                   Menus?   @relation(fields: [menu_id], references: [menu_id], onDelete: NoAction, onUpdate: NoAction, map: "Submenus_ibfk_1")
 
   @@index([menu_id], map: "menu_id")
