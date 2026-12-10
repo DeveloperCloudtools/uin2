@@ -17,14 +17,6 @@ const hotels = getValidatedHotels(
   )
 );
 
-const superAdminPasswordHash = process.env.INITIAL_SUPERADMIN_PASSWORD_HASH;
-if (!/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(superAdminPasswordHash || "")) {
-  console.error(
-    "INITIAL_SUPERADMIN_PASSWORD_HASH tem de conter um hash bcrypt válido."
-  );
-  process.exit(1);
-}
-
 const failedHotels = [];
 
 console.log(`Foram encontrados ${hotels.length} hotéis.`);
@@ -85,48 +77,6 @@ for (const hotel of hotels) {
 
   console.log(
     `Migrações concluídas com sucesso para ${hotel.subdomain}.`
-  );
-
-  console.log(
-    `A provisionar a conta SuperAdmin para ${hotel.subdomain}...`
-  );
-
-  const provisionResult = spawnSync(
-    "npm",
-    ["exec", "--", "prisma", "db", "execute", "--stdin"],
-    {
-      env: {
-        ...process.env,
-        DATABASE_URL: databaseUrl,
-      },
-      input: `INSERT INTO \`Users\` (\`username\`, \`password\`, \`type\`, \`user_type_id\`, \`active\`)
-SELECT 'hits@hitsnorte.pt', '${superAdminPasswordHash}', 1, 4, true
-WHERE NOT EXISTS (
-    SELECT 1 FROM \`Users\` WHERE \`username\` = 'hits@hitsnorte.pt'
-);`,
-      encoding: "utf8",
-      stdio: ["pipe", "inherit", "inherit"],
-      shell: process.platform === "win32",
-    }
-  );
-
-  if (provisionResult.error || provisionResult.status !== 0) {
-    if (provisionResult.error) {
-      console.error(
-        `Falha ao iniciar o provisionamento da conta SuperAdmin: ${provisionResult.error.message}`
-      );
-    } else {
-      console.error(
-        `Provisionamento da conta SuperAdmin no hotel ${hotel.subdomain} terminou com código ${provisionResult.status}.`
-      );
-    }
-
-    failedHotels.push(hotel.subdomain);
-    continue;
-  }
-
-  console.log(
-    `Conta SuperAdmin provisionada (se ainda não existia) para ${hotel.subdomain}.`
   );
 }
 

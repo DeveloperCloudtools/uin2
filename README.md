@@ -27,13 +27,6 @@ Apply the Prisma migrations to every configured hotel, in sequence, with:
 npm run db:migrate:all
 ```
 
-Set `INITIAL_SUPERADMIN_PASSWORD_HASH` in the ignored `.env` file to the
-bcrypt hash for the initial `hits@hitsnorte.pt` account before running the
-migration command or building the Docker image. The hash is read from the
-environment and is not stored in a migration. The provisioning step creates
-the account only if it does not already exist and does not change an existing
-account's password. Do not commit the hash.
-
 `docker compose build` runs this command before generating Prisma Client and
 building Next.js. In Docker, BuildKit mounts `.env` and `hotels.json` as
 temporary build secrets. A build may therefore change one or more databases

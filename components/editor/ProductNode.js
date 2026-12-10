@@ -13,6 +13,7 @@ const ProductNode = Node.create({
       onProductOrder: null,
       onServiceReservation: null,
       canReserveService: () => false,
+      showReviewRating: false,
     };
   },
 
@@ -42,6 +43,20 @@ const ProductNode = Node.create({
 
       const content = document.createElement("div");
       content.className = "product-node-content";
+      let selectedRating = 0;
+      let reviewStarButtons = [];
+
+      function updateReviewStars() {
+        reviewStarButtons.forEach((button, index) => {
+          const isSelected = index < selectedRating;
+          button.textContent = isSelected ? "★" : "☆";
+          button.classList.toggle("is-selected", isSelected);
+          button.setAttribute(
+            "aria-pressed",
+            String(selectedRating === index + 1)
+          );
+        });
+      }
 
       const actions = document.createElement("div");
       actions.className = "product-node-actions";
@@ -166,6 +181,39 @@ const ProductNode = Node.create({
         description.className = "product-node-description";
         description.textContent = attrs.description || "";
         if (attrs.description) content.appendChild(description);
+
+        reviewStarButtons = [];
+        if (attrs.productType === "Review" && options.showReviewRating) {
+          const rating = document.createElement("div");
+          rating.className = "product-node-review-rating";
+          rating.setAttribute("role", "group");
+          rating.setAttribute(
+            "aria-label",
+            `Avalie ${attrs.name || "este item"} de 1 a 5 estrelas`
+          );
+
+          reviewStarButtons = Array.from({ length: 5 }, (_, index) => {
+            const value = index + 1;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "product-node-review-star";
+            button.setAttribute(
+              "aria-label",
+              `Selecionar ${value} ${value === 1 ? "estrela" : "estrelas"}`
+            );
+            button.onclick = (event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              selectedRating = value;
+              updateReviewStars();
+            };
+            rating.appendChild(button);
+            return button;
+          });
+
+          updateReviewStars();
+          content.appendChild(rating);
+        }
 
         if (attrs.productType === "Produto" && attrs.price != null) {
           const price = document.createElement("p");

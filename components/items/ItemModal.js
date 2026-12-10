@@ -49,6 +49,8 @@ export default function ItemModal({
 }) {
   const isTableReservation = item.item_type === "Reserva de mesa";
   const isProduct = item.item_type === "Produto";
+  const isReview = item.item_type === "Review";
+  const showDescription = isProduct || isReview;
   const isService = item.item_type === "Serviço";
   const campaignFields = campaignsByItemType[item.item_type] || [];
   const [form, setForm] = useState({
@@ -188,22 +190,25 @@ export default function ItemModal({
       return;
     }
 
-    if (
-      form.item_price !== "" &&
-      (!Number.isFinite(Number(form.item_price)) || Number(form.item_price) < 0)
-    ) {
-      setError("Indique um preço válido.");
-      return;
-    }
+    if (!isReview) {
+      if (
+        form.item_price !== "" &&
+        (!Number.isFinite(Number(form.item_price)) ||
+          Number(form.item_price) < 0)
+      ) {
+        setError("Indique um preço válido.");
+        return;
+      }
 
-    if (
-      form.item_vat !== "" &&
-      (!Number.isFinite(Number(form.item_vat)) ||
-        Number(form.item_vat) < 0 ||
-        Number(form.item_vat) > 100)
-    ) {
-      setError("Indique uma percentagem de IVA entre 0 e 100.");
-      return;
+      if (
+        form.item_vat !== "" &&
+        (!Number.isFinite(Number(form.item_vat)) ||
+          Number(form.item_vat) < 0 ||
+          Number(form.item_vat) > 100)
+      ) {
+        setError("Indique uma percentagem de IVA entre 0 e 100.");
+        return;
+      }
     }
 
     if (
@@ -253,11 +258,15 @@ export default function ItemModal({
         {
           item_id: item.item_id,
           item_name1: form.item_name1.trim(),
-          ...(isProduct
+          ...(showDescription
             ? { item_description1: form.item_description1.trim() }
             : {}),
-          item_price: form.item_price,
-          item_vat: form.item_vat,
+          ...(!isReview
+            ? {
+                item_price: form.item_price,
+                item_vat: form.item_vat,
+              }
+            : {}),
           ...(isService
             ? {
                 item_duration: Number(form.item_duration),
@@ -350,7 +359,7 @@ export default function ItemModal({
             />
           </div>
 
-          {isProduct && (
+          {showDescription && (
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="item-modal-description"
@@ -372,42 +381,44 @@ export default function ItemModal({
             </div>
           )}
 
-          <div className={reservationAssignment ? "grid grid-cols-2 gap-3 items-center" : ""}>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="item-modal-price" className="text-sm font-medium text-gray-700">
-                Preço
-              </label>
-              <input
-                id="item-modal-price"
-                name="item_price"
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.item_price}
-                onChange={handleChange}
-                disabled={isSaving}
-                className="h-10 rounded-lg border px-3"
-              />
-            </div>
+          {!isReview && (
+            <div className={reservationAssignment ? "grid grid-cols-2 gap-3 items-center" : ""}>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="item-modal-price" className="text-sm font-medium text-gray-700">
+                  Preço
+                </label>
+                <input
+                  id="item-modal-price"
+                  name="item_price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.item_price}
+                  onChange={handleChange}
+                  disabled={isSaving}
+                  className="h-10 rounded-lg border px-3"
+                />
+              </div>
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="item-modal-vat" className="text-sm font-medium text-gray-700">
-                IVA (%)
-              </label>
-              <input
-                id="item-modal-vat"
-                name="item_vat"
-                type="number"
-                min="0"
-                max="100"
-                step="0.01"
-                value={form.item_vat}
-                onChange={handleChange}
-                disabled={isSaving}
-                className="h-10 rounded-lg border px-3"
-              />
+              <div className="flex flex-col gap-1">
+                <label htmlFor="item-modal-vat" className="text-sm font-medium text-gray-700">
+                  IVA (%)
+                </label>
+                <input
+                  id="item-modal-vat"
+                  name="item_vat"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={form.item_vat}
+                  onChange={handleChange}
+                  disabled={isSaving}
+                  className="h-10 rounded-lg border px-3"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           {isTableReservation && (
             <>

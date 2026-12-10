@@ -363,6 +363,7 @@ export default function OutletPage() {
       TextAlign,
       Underline,
       ProductNode.configure({
+        showReviewRating: true,
         onProductClick: (productId, sourceItemId, product) => {
           setItemDetailsProduct({ ...product, productId, sourceItemId });
         },

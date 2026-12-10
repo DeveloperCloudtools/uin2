@@ -340,6 +340,31 @@
   text-overflow: ellipsis;
 }
 
+.ProseMirror .product-node-review-rating {
+  display: flex;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.ProseMirror .product-node-review-star {
+  border: 0;
+  padding: 0;
+  color: #9ca3af;
+  background: transparent;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ProseMirror .product-node-review-star.is-selected {
+  color: #f59e0b;
+}
+
+.ProseMirror .product-node-review-star:focus-visible {
+  outline: 2px solid #111827;
+  outline-offset: 2px;
+}
+
 .ProseMirror .product-node-price {
   color: #111827;
   font-weight: 600;
