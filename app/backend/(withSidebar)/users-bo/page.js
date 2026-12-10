@@ -5,11 +5,13 @@ import { useSession } from "next-auth/react";
 import Topbar from "@/components/layout/Topbar";
 import {
   canChangeUserExpiration,
+  hasAnyPermission,
   isSuperAdminRoleName,
   isSuperAdminUser,
 } from "@/lib/backendAccess.mjs";
 import { FaPencilAlt } from "react-icons/fa";
 import { FaCheck } from "react-icons/fa";
+import { FiEye, FiEyeOff } from "react-icons/fi";
 import { MdClose } from "react-icons/md";
 
 const permissionActions = [
@@ -36,7 +38,29 @@ export default function UsersBOPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
   const [selectedUser, setSelectedUser] = useState(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showCreatePassword, setShowCreatePassword] = useState(false);
+  const [showConfirmCreatePassword, setShowConfirmCreatePassword] =
+    useState(false);
   const [modalTab, setModalTab] = useState("details");
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [passwordVisibility, setPasswordVisibility] = useState({
+    current: false,
+    new: false,
+    confirm: false,
+  });
+  const [passwordMessage, setPasswordMessage] = useState("");
+  const [createForm, setCreateForm] = useState({
+    username: "",
+    password: "",
+    confirmPassword: "",
+    user_type_id: "",
+    expired_at: "",
+  });
   const [form, setForm] = useState({
     active: true,
     user_type_id: "",
@@ -55,6 +79,12 @@ export default function UsersBOPage() {
   const isEditingOwnAccount =
     selectedUser != null &&
     Number(session?.user?.id) === Number(selectedUser.user_id);
+  const canChangeSelectedPassword =
+    selectedUser != null &&
+    (isEditingOwnAccount ||
+      session?.user?.isAdmin === true ||
+      isSuperAdmin) &&
+    (isSuperAdmin || !isSuperAdminUser(selectedUser));
   const canEditExpiration = canChangeUserExpiration(
     {
       id: session?.user?.id,
@@ -63,6 +93,9 @@ export default function UsersBOPage() {
     },
     selectedUser
   );
+  const canCreateUser = hasAnyPermission(session?.user, [
+    { permissionKey: "usersbo", action: "insert" },
+  ]);
 
   async function loadData() {
     const [usersResponse, rolesResponse, permissionsResponse] = await Promise.all([
@@ -121,20 +154,90 @@ export default function UsersBOPage() {
     (role) => role.userBOTypeID === Number(form.user_type_id)
   );
 
-function editUser(user) {
-  setSelectedUser(user);
-  setModalTab("details");
-  setForm({
-    active: user.active,
-    user_type_id: user.user_type_id == null
-      ? ""
-      : String(user.user_type_id),
-    expired_at: user.expired_at
-      ? new Date(user.expired_at).toISOString().slice(0, 10)
-      : "",
-  });
-  setError("");
-}
+  function openCreateUser() {
+    setCreateForm({
+      username: "",
+      password: "",
+      confirmPassword: "",
+      user_type_id: "",
+      expired_at: "",
+    });
+    setShowCreatePassword(false);
+    setShowConfirmCreatePassword(false);
+    setError("");
+    setShowCreateModal(true);
+  }
+
+  function editUser(user) {
+    setSelectedUser(user);
+    setModalTab("details");
+    setPasswordForm({
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    });
+    setPasswordVisibility({ current: false, new: false, confirm: false });
+    setPasswordMessage("");
+    setForm({
+      active: user.active,
+      user_type_id:
+        user.user_type_id == null ? "" : String(user.user_type_id),
+      expired_at: user.expired_at
+        ? new Date(user.expired_at).toISOString().slice(0, 10)
+        : "",
+    });
+    setError("");
+  }
+
+  function closeEditUser() {
+    setSelectedUser(null);
+    setPasswordForm({
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    });
+    setPasswordVisibility({ current: false, new: false, confirm: false });
+    setPasswordMessage("");
+    setError("");
+  }
+
+  async function createUser(event) {
+    event.preventDefault();
+    setError("");
+
+    if (createForm.password !== createForm.confirmPassword) {
+      setError("As palavras-passe não coincidem.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const response = await fetch("/api/users/bo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: createForm.username,
+          password: createForm.password,
+          user_type_id: Number(createForm.user_type_id),
+          expired_at: createForm.expired_at || null,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(
+          await getErrorMessage(response, "Não foi possível criar o utilizador.")
+        );
+      }
+
+      await loadData();
+      setShowCreateModal(false);
+    } catch (createError) {
+      console.error(createError);
+      setError(createError.message);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function saveUser(event) {
     event.preventDefault();
@@ -147,21 +250,79 @@ function editUser(user) {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-  active: form.active,
-  user_type_id: form.user_type_id === ""
-    ? null
-    : Number(form.user_type_id),
-  expired_at: form.expired_at || null,
-}),
+          active: form.active,
+          user_type_id:
+            form.user_type_id === "" ? null : Number(form.user_type_id),
+          expired_at: form.expired_at || null,
+        }),
       });
       if (!response.ok) {
-        throw new Error(await getErrorMessage(response, "Não foi possível guardar o utilizador."));
+        throw new Error(
+          await getErrorMessage(
+            response,
+            "Não foi possível guardar o utilizador."
+          )
+        );
       }
+
       await loadData();
       setSelectedUser(null);
     } catch (saveError) {
       console.error(saveError);
       setError(saveError.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function changeUserPassword(event) {
+    event.preventDefault();
+    if (!selectedUser) return;
+    setError("");
+    setPasswordMessage("");
+
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setError("As novas palavras-passe não coincidem.");
+      return;
+    }
+
+    if (passwordForm.newPassword === passwordForm.currentPassword) {
+      setError("A nova palavra-passe deve ser diferente da atual.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const response = await fetch("/api/account/password", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_id: selectedUser.user_id,
+          current_password: passwordForm.currentPassword,
+          new_password: passwordForm.newPassword,
+          confirm_password: passwordForm.confirmPassword,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(
+          await getErrorMessage(
+            response,
+            "Não foi possível atualizar a palavra-passe."
+          )
+        );
+      }
+
+      setPasswordForm({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+      setPasswordVisibility({ current: false, new: false, confirm: false });
+      setPasswordMessage("Palavra-passe atualizada com sucesso.");
+    } catch (passwordError) {
+      console.error(passwordError);
+      setError(passwordError.message);
     } finally {
       setSaving(false);
     }
@@ -190,9 +351,19 @@ function editUser(user) {
           <option value="active">Ativos</option>
           <option value="inactive">Inativos</option>
         </select>
+        {canCreateUser && (
+          <button
+            type="button"
+            onClick={openCreateUser}
+            disabled={loading || visibleRoles.length === 0}
+            className="h-11 shrink-0 rounded-lg bg-red-500 px-5 text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
+          >
+            + Adicionar
+          </button>
+        )}
       </div>
 
-      {error && !selectedUser && (
+      {error && !selectedUser && !showCreateModal && (
         <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>
       )}
 
@@ -250,13 +421,204 @@ function editUser(user) {
         </table>
       </div>
 
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-user-title"
+            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <h2 id="create-user-title" className="mb-5 text-lg font-semibold">
+              Adicionar utilizador BO
+            </h2>
+            <form onSubmit={createUser} className="flex flex-col gap-4">
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                Email
+                <input
+                  type="text"
+                  autoComplete="username"
+                  maxLength={100}
+                  required
+                  value={createForm.username}
+                  onChange={(event) =>
+                    setCreateForm((current) => ({
+                      ...current,
+                      username: event.target.value,
+                    }))
+                  }
+                  className="h-11 rounded-lg border border-gray-300 px-3 font-normal"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                Palavra-passe
+                <div className="relative">
+                  <input
+                    type={showCreatePassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={72}
+                    required
+                    value={createForm.password}
+                    onChange={(event) =>
+                      setCreateForm((current) => ({
+                        ...current,
+                        password: event.target.value,
+                      }))
+                    }
+                    className="h-11 w-full rounded-lg border border-gray-300 px-3 pr-10 font-normal"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowCreatePassword((visible) => !visible)
+                    }
+                    aria-label={
+                      showCreatePassword
+                        ? "Ocultar palavra-passe"
+                        : "Mostrar palavra-passe"
+                    }
+                    aria-pressed={showCreatePassword}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-gray-700"
+                  >
+                    {showCreatePassword ? (
+                      <FiEyeOff aria-hidden="true" />
+                    ) : (
+                      <FiEye aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </label>
+
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                Confirmar palavra-passe
+                <div className="relative">
+                  <input
+                    type={showConfirmCreatePassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    minLength={8}
+                    maxLength={72}
+                    required
+                    value={createForm.confirmPassword}
+                    onChange={(event) =>
+                      setCreateForm((current) => ({
+                        ...current,
+                        confirmPassword: event.target.value,
+                      }))
+                    }
+                    className="h-11 w-full rounded-lg border border-gray-300 px-3 pr-10 font-normal"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setShowConfirmCreatePassword((visible) => !visible)
+                    }
+                    aria-label={
+                      showConfirmCreatePassword
+                        ? "Ocultar confirmação da palavra-passe"
+                        : "Mostrar confirmação da palavra-passe"
+                    }
+                    aria-pressed={showConfirmCreatePassword}
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-gray-700"
+                  >
+                    {showConfirmCreatePassword ? (
+                      <FiEyeOff aria-hidden="true" />
+                    ) : (
+                      <FiEye aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+              </label>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-sm font-medium">
+                  Role
+                  <select
+                    required
+                    value={createForm.user_type_id}
+                    onChange={(event) =>
+                      setCreateForm((current) => ({
+                        ...current,
+                        user_type_id: event.target.value,
+                      }))
+                    }
+                    className="h-11 rounded-lg border border-gray-300 bg-white px-3 font-normal"
+                  >
+                    <option value="">Selecionar role</option>
+                    {visibleRoles.map((role) => (
+                      <option
+                        key={role.userBOTypeID}
+                        value={role.userBOTypeID}
+                      >
+                        {role.userName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="flex flex-col gap-1 text-sm font-medium">
+                  Data de expiração
+                  <input
+                    type="date"
+                    value={createForm.expired_at}
+                    onChange={(event) =>
+                      setCreateForm((current) => ({
+                        ...current,
+                        expired_at: event.target.value,
+                      }))
+                    }
+                    className="h-11 w-full min-w-0 rounded-lg border border-gray-300 px-3 font-normal"
+                  />
+                  <span className="text-xs font-normal text-gray-500">
+                    Deixe vazio para não definir uma data de expiração.
+                  </span>
+                </label>
+              </div>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                >
+                  {error}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  disabled={saving}
+                  className="rounded-lg bg-gray-200 px-4 py-2 disabled:opacity-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-red-500 px-4 py-2 text-white disabled:bg-red-300"
+                >
+                  {saving ? "A criar..." : "Criar utilizador"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
       {selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <h2 className="mb-4 text-lg font-semibold">
               Editar {selectedUser.username}
             </h2>
-            <form onSubmit={saveUser} className="flex flex-col gap-5">
+            <form
+              onSubmit={
+                modalTab === "password" ? changeUserPassword : saveUser
+              }
+              className="flex flex-col gap-5"
+            >
               <div
                 role="tablist"
                 aria-label="Dados do utilizador"
@@ -265,6 +627,9 @@ function editUser(user) {
                 {[
                   ["details", "Detalhes"],
                   ["permissions", "Permissões"],
+                  ...(canChangeSelectedPassword
+                    ? [["password", "Atualizar password"]]
+                    : []),
                 ].map(([tab, label]) => (
                   <button
                     key={tab}
@@ -273,7 +638,11 @@ function editUser(user) {
                     role="tab"
                     aria-selected={modalTab === tab}
                     aria-controls={`user-panel-${tab}`}
-                    onClick={() => setModalTab(tab)}
+                    onClick={() => {
+                      setModalTab(tab);
+                      setError("");
+                      setPasswordMessage("");
+                    }}
                     className={`border-b-2 px-4 py-2 text-sm font-medium ${
                       modalTab === tab
                         ? "border-red-500 text-red-600"
@@ -477,6 +846,87 @@ function editUser(user) {
                 )}
               </section>
 
+              {canChangeSelectedPassword && (
+                <section
+                  id="user-panel-password"
+                  role="tabpanel"
+                  aria-labelledby="user-tab-password"
+                  hidden={modalTab !== "password"}
+                  className="flex flex-col gap-4"
+                >
+                  <p className="text-sm text-gray-600">
+                    Introduza a palavra-passe atual da conta e escolha uma
+                    palavra-passe nova.
+                  </p>
+
+                  <div className="grid grid-cols-1 gap-4">
+                    {[
+                      ["current", "Palavra-passe atual", "currentPassword"],
+                      ["new", "Nova palavra-passe", "newPassword"],
+                      ["confirm", "Confirmar nova palavra-passe", "confirmPassword"],
+                    ].map(([field, label, valueKey]) => (
+                      <label
+                        key={field}
+                        className="flex flex-col gap-1 text-sm font-medium"
+                      >
+                        {label}
+                        <div className="relative">
+                          <input
+                            type={passwordVisibility[field] ? "text" : "password"}
+                            autoComplete={
+                              field === "current"
+                                ? "current-password"
+                                : "new-password"
+                            }
+                            minLength={field === "current" ? undefined : 8}
+                            maxLength={72}
+                            required={modalTab === "password"}
+                            value={passwordForm[valueKey]}
+                            onChange={(event) =>
+                              setPasswordForm((current) => ({
+                                ...current,
+                                [valueKey]: event.target.value,
+                              }))
+                            }
+                            className="h-11 w-full rounded-lg border border-gray-300 px-3 pr-10 font-normal"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPasswordVisibility((current) => ({
+                                ...current,
+                                [field]: !current[field],
+                              }))
+                            }
+                            aria-label={
+                              passwordVisibility[field]
+                                ? `Ocultar ${label.toLowerCase()}`
+                                : `Mostrar ${label.toLowerCase()}`
+                            }
+                            aria-pressed={passwordVisibility[field]}
+                            className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-gray-700"
+                          >
+                            {passwordVisibility[field] ? (
+                              <FiEyeOff aria-hidden="true" />
+                            ) : (
+                              <FiEye aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                  {passwordMessage && (
+                    <p
+                      role="status"
+                      className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700"
+                    >
+                      {passwordMessage}
+                    </p>
+                  )}
+                </section>
+              )}
+
               {error && (
                 <p
                   role="alert"
@@ -488,7 +938,7 @@ function editUser(user) {
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setSelectedUser(null)}
+                  onClick={closeEditUser}
                   disabled={saving}
                   className="rounded-lg bg-gray-200 px-4 py-2"
                 >
@@ -499,7 +949,13 @@ function editUser(user) {
                   disabled={saving}
                   className="rounded-lg bg-red-500 px-4 py-2 text-white disabled:bg-red-300"
                 >
-                  {saving ? "A guardar..." : "Guardar"}
+                  {saving
+                    ? modalTab === "password"
+                      ? "A atualizar..."
+                      : "A guardar..."
+                    : modalTab === "password"
+                      ? "Atualizar password"
+                      : "Guardar"}
                 </button>
               </div>
             </form>

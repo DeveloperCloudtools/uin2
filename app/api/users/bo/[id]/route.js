@@ -6,6 +6,10 @@ import {
   isSuperAdminRoleName,
   isSuperAdminUser,
 } from "@/lib/backendAccess.mjs";
+import {
+  isExpirationDateExpired,
+  parseExpirationDate,
+} from "@/lib/userExpiration.mjs";
 import { prisma } from "@/lib/prisma";
 
 function parseId(value) {
@@ -48,45 +52,17 @@ export async function PUT(request, context) {
     );
   }
 
-  // Validar data de expiração
-  const hasExpirationDate =
-    body.expired_at !== null &&
-    body.expired_at !== undefined &&
-    body.expired_at !== "";
-
   let expiredAt = null;
-
-  if (hasExpirationDate) {
-    if (
-      typeof body.expired_at !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(body.expired_at)
-    ) {
-      return Response.json(
-        { error: "A data de expiração é inválida." },
-        { status: 400 }
-      );
-    }
-
-    expiredAt = new Date(
-      `${body.expired_at}T00:00:00.000Z`
+  try {
+    expiredAt = parseExpirationDate(body.expired_at);
+  } catch {
+    return Response.json(
+      { error: "A data de expiração é inválida." },
+      { status: 400 }
     );
-
-    if (
-      Number.isNaN(expiredAt.getTime()) ||
-      expiredAt.toISOString().slice(0, 10) !== body.expired_at
-    ) {
-      return Response.json(
-        { error: "A data de expiração é inválida." },
-        { status: 400 }
-      );
-    }
   }
 
-  // Impedir que um utilizador fique ativo com uma data expirada
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-
-  if (expiredAt && expiredAt <= today && body.active) {
+  if (isExpirationDateExpired(expiredAt) && body.active) {
     return Response.json(
       {
         error:
