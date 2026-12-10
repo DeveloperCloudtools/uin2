@@ -834,7 +834,11 @@ export default function Editor({
       type: "image",
       attrs: { src: url },
     }));
-    const inserted = editor.chain().focus().insertContent(images).run();
+    const inserted = editor
+      .chain()
+      .focus()
+      .insertContent([...images, { type: "hardBreak" }])
+      .run();
 
     if (!inserted) {
       throw new Error("Não foi possível inserir as imagens no editor.");
