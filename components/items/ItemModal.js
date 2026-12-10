@@ -38,6 +38,35 @@ const campaignsByItemType = {
   ],
 };
 
+const reservationItemConditions = [
+  {
+    name: "reservation",
+    label: "Reserva",
+    description: "Permite utilizar este item no processo de reserva de mesa.",
+  },
+  {
+    name: "takeaway_order",
+    label: "Encomenda",
+    description: "Disponibiliza este item para encomendas para levar.",
+  },
+  {
+    name: "cart",
+    label: "Carrinho",
+    description: "Permite adicionar este item ao carrinho do cliente.",
+  },
+  {
+    name: "order",
+    label: "Pedido",
+    description: "Permite efetuar pedidos online deste item.",
+  },
+  {
+    name: "checkin",
+    label: "Check-in",
+    description:
+      "Exige que o cliente inicie sessão para aceder ao formulário de reserva.",
+  },
+];
+
 export default function ItemModal({
   item,
   shiftOptions = [],
@@ -472,24 +501,33 @@ export default function ItemModal({
                   Condições do item
                 </legend>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {[
-                    ["reservation", "Reserva"],
-                    ["takeaway_order", "Encomenda"],
-                    ["cart", "Carrinho"],
-                    ["order", "Pedido"],
-                    ["checkin", "Check-in"],
-                  ].map(([name, label]) => (
-                    <label key={name} className="flex items-center gap-2 text-sm text-gray-700">
-                      <input
-                        type="checkbox"
-                        name={name}
-                        checked={form[name]}
-                        onChange={handleChange}
-                        disabled={isSaving}
-                        className="h-4 w-4 accent-red-500"
-                      />
-                      {label}
-                    </label>
+                  {reservationItemConditions.map(
+                    ({ name, label, description }) => (
+                      <div
+                        key={name}
+                        className="flex items-center gap-2 text-sm text-gray-700"
+                      >
+                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                          <input
+                            type="checkbox"
+                            name={name}
+                            checked={form[name]}
+                            onChange={handleChange}
+                            disabled={isSaving}
+                            className="h-4 w-4 accent-red-500"
+                          />
+                          {label}
+                        </label>
+                        <span
+                          role="img"
+                          tabIndex={0}
+                          title={description}
+                          aria-label={description}
+                          className="inline-flex h-4 w-4 shrink-0 cursor-help items-center justify-center rounded-full border border-gray-400 text-[10px] font-bold leading-none text-gray-500"
+                        >
+                          i
+                        </span>
+                      </div>
                   ))}
                 </div>
               </fieldset>}
