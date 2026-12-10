@@ -1,11 +1,10 @@
 import { prisma } from "@/lib/prisma";
+import { getNextOrderId, reorderRecords } from "@/lib/orderIds";
 
 export async function GET() {
   try {
     const data = await prisma.menus.findMany({
-      orderBy: {
-        menu_id: "asc",
-      },
+      orderBy: [{ order_id: "asc" }, { menu_id: "asc" }],
     });
 
     return Response.json(data);
@@ -50,6 +49,7 @@ export async function POST(req) {
         has_submenus:
           typeof body.has_submenus === "boolean" ? body.has_submenus : true,
         menu_card_background: body.menu_card_background || null,
+        order_id: await getNextOrderId(prisma.menus),
       },
     });
 
@@ -58,6 +58,25 @@ export async function POST(req) {
     console.error(error);
     return Response.json(
       { error: error instanceof Error ? error.message : "Erro ao criar menu." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(req) {
+  try {
+    const body = await req.json();
+    const result = await reorderRecords(prisma, "menus", "menu_id", body.ids);
+
+    if (result.error) {
+      return Response.json({ error: result.error }, { status: 400 });
+    }
+
+    return Response.json({ ok: true });
+  } catch (error) {
+    console.error(error);
+    return Response.json(
+      { error: error instanceof Error ? error.message : "Erro ao ordenar menus." },
       { status: 500 }
     );
   }
