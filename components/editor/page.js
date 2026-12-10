@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { useEditor, EditorContent } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
@@ -15,6 +16,7 @@ import {
   FiAlignRight,
   FiEye,
 } from "react-icons/fi";
+import { LuImage, LuUpload, LuX } from "react-icons/lu";
 import ItemModal from "@/components/items/ItemModal";
 import ImageWithDelete, {
   TextAlign,
@@ -377,6 +379,12 @@ export default function Editor({
   const [isUploadingImages, setIsUploadingImages] = useState(false);
   const [imageUploadStatus, setImageUploadStatus] = useState("");
   const [imageUploadError, setImageUploadError] = useState("");
+  const [showImageModal, setShowImageModal] = useState(false);
+  const [imageModalView, setImageModalView] = useState("options");
+  const [imageGallery, setImageGallery] = useState([]);
+  const [imageGallerySearch, setImageGallerySearch] = useState("");
+  const [isLoadingImageGallery, setIsLoadingImageGallery] = useState(false);
+  const [imageGalleryError, setImageGalleryError] = useState("");
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [products, setProducts] = useState([]);
   const [selectedProductIds, setSelectedProductIds] = useState([]);
@@ -399,6 +407,7 @@ export default function Editor({
   const [isLoadingProductEdit, setIsLoadingProductEdit] = useState(false);
   const bannerUrlRef = useRef(bannerUrl);
   const bannerFileInputRef = useRef(null);
+  const editorImageInputRef = useRef(null);
   const squareImagesRef = useRef(squareImages);
   const editorRef = useRef(null);
 
@@ -820,6 +829,18 @@ export default function Editor({
     editor.chain().focus().setTextAlign(textAlign).run();
   }
 
+  function insertEditorImages(imageUrls) {
+    const images = imageUrls.map((url) => ({
+      type: "image",
+      attrs: { src: url },
+    }));
+    const inserted = editor.chain().focus().insertContent(images).run();
+
+    if (!inserted) {
+      throw new Error("Não foi possível inserir as imagens no editor.");
+    }
+  }
+
   async function uploadEditorImages(event) {
     const input = event.currentTarget;
     const files = Array.from(input.files || []);
@@ -827,6 +848,8 @@ export default function Editor({
 
     if (files.length === 0) return;
 
+    setShowImageModal(false);
+    setImageModalView("options");
     setIsUploadingImages(true);
     setImageUploadStatus("");
     setImageUploadError("");
@@ -855,10 +878,7 @@ export default function Editor({
             throw new Error(data?.error || "Falha no upload.");
           }
 
-          images.push({
-            type: "image",
-            attrs: { src: data.url },
-          });
+          images.push(data.url);
         } catch (uploadError) {
           console.error(uploadError);
           failures.push(
@@ -868,10 +888,7 @@ export default function Editor({
       }
 
       if (images.length > 0) {
-        const inserted = editor.chain().focus().insertContent(images).run();
-        if (!inserted) {
-          throw new Error("Não foi possível inserir as imagens no editor.");
-        }
+        insertEditorImages(images);
       }
 
       if (failures.length > 0) {
@@ -893,6 +910,52 @@ export default function Editor({
       );
     } finally {
       setIsUploadingImages(false);
+    }
+  }
+
+  async function openImageGallery() {
+    setImageModalView("gallery");
+    setIsLoadingImageGallery(true);
+    setImageGalleryError("");
+    setImageGallerySearch("");
+
+    try {
+      const response = await fetch("/api/images");
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok || !Array.isArray(data)) {
+        throw new Error(
+          data?.error || "Não foi possível carregar as imagens da galeria."
+        );
+      }
+
+      setImageGallery(data);
+    } catch (error) {
+      console.error(error);
+      setImageGalleryError(
+        error.message || "Não foi possível carregar as imagens da galeria."
+      );
+    } finally {
+      setIsLoadingImageGallery(false);
+    }
+  }
+
+  function insertGalleryImage(image) {
+    if (!image?.url) {
+      setImageGalleryError("A imagem selecionada não tem um endereço válido.");
+      return;
+    }
+
+    try {
+      insertEditorImages([image.url]);
+      setImageUploadStatus("Imagem da galeria inserida no editor.");
+      setImageUploadError("");
+      setShowImageModal(false);
+    } catch (error) {
+      console.error(error);
+      setImageGalleryError(
+        error.message || "Não foi possível inserir a imagem no editor."
+      );
     }
   }
 
@@ -1216,6 +1279,11 @@ export default function Editor({
       ? editor.state.doc.resolve(selectedPos).parent.attrs.textAlign
       : null;
   const editorHtml = editor.getHTML();
+  const filteredImageGallery = imageGallery.filter((image) =>
+    (image.key.split("/").pop() || image.key)
+      .toLowerCase()
+      .includes(imageGallerySearch.trim().toLowerCase())
+  );
 
   return (
     <div
@@ -1317,6 +1385,7 @@ export default function Editor({
         </label>
 
         <input
+          ref={editorImageInputRef}
           type="file"
           accept="image/*"
           multiple
@@ -1326,12 +1395,18 @@ export default function Editor({
           onChange={uploadEditorImages}
         />
 
-        <label
-          htmlFor="image-upload"
+        <button
+          type="button"
+          onClick={() => {
+            setImageModalView("options");
+            setImageGalleryError("");
+            setShowImageModal(true);
+          }}
+          disabled={isUploadingImages}
           className={`editor-toolbar-action editor-toolbar-upload ${isUploadingImages ? "cursor-wait opacity-60" : ""}`}
         >
-          {isUploadingImages ? "A carregar imagens..." : "🖼 Upload"}
-        </label>
+          🖼 Imagens
+        </button>
         {imageUploadStatus && (
           <span role="status" className="text-sm text-gray-600">
             {imageUploadStatus}
@@ -1371,6 +1446,151 @@ export default function Editor({
           Pré-visualizar
         </button>
       </div>
+
+      {showImageModal && (
+        <div
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-black/50 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowImageModal(false);
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="editor-image-modal-title"
+            className="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <header className="flex items-center justify-between gap-4 border-b border-gray-200 px-5 py-4">
+              <div>
+                <h2
+                  id="editor-image-modal-title"
+                  className="text-lg font-semibold text-gray-900"
+                >
+                  Imagens
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  {imageModalView === "options"
+                    ? "Escolha como pretende adicionar imagens ao editor."
+                    : "Selecione uma imagem para a inserir no editor."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowImageModal(false)}
+                aria-label="Fechar imagens"
+                className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
+              >
+                <LuX aria-hidden="true" className="h-5 w-5" />
+              </button>
+            </header>
+
+            {imageModalView === "options" ? (
+              <div className="grid gap-4 p-5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => editorImageInputRef.current?.click()}
+                  disabled={isUploadingImages}
+                  className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-gray-200 p-6 text-center transition hover:border-red-400 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <LuUpload
+                    aria-hidden="true"
+                    className="mb-3 h-8 w-8 text-red-500"
+                  />
+                  <span className="font-medium text-gray-900">
+                    Carregar imagens
+                  </span>
+                  <span className="mt-1 text-sm text-gray-500">
+                    Selecione uma ou várias imagens do dispositivo.
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={openImageGallery}
+                  className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-gray-200 p-6 text-center transition hover:border-red-400 hover:bg-red-50"
+                >
+                  <LuImage
+                    aria-hidden="true"
+                    className="mb-3 h-8 w-8 text-red-500"
+                  />
+                  <span className="font-medium text-gray-900">
+                    Escolher da galeria
+                  </span>
+                  <span className="mt-1 text-sm text-gray-500">
+                    Use uma imagem já guardada na aplicação.
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <div className="min-h-0 overflow-y-auto p-5">
+                <button
+                  type="button"
+                  onClick={() => setImageModalView("options")}
+                  className="mb-4 text-sm font-medium text-gray-600 hover:text-gray-900"
+                >
+                  ← Voltar às opções
+                </button>
+                <input
+                  type="search"
+                  value={imageGallerySearch}
+                  onChange={(event) => setImageGallerySearch(event.target.value)}
+                  placeholder="Pesquisar imagens..."
+                  aria-label="Pesquisar imagens na galeria"
+                  className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500"
+                />
+
+                {imageGalleryError ? (
+                  <p role="alert" className="py-12 text-center text-sm text-red-600">
+                    {imageGalleryError}
+                  </p>
+                ) : isLoadingImageGallery ? (
+                  <p className="py-12 text-center text-sm text-gray-500">
+                    A carregar imagens...
+                  </p>
+                ) : imageGallery.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-gray-500">
+                    Não existem imagens na galeria.
+                  </p>
+                ) : filteredImageGallery.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-gray-500">
+                    Nenhuma imagem corresponde à pesquisa.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                    {filteredImageGallery.map((image) => {
+                      const fileName =
+                        image.key.split("/").pop() || image.key;
+
+                      return (
+                        <button
+                          key={image.key}
+                          type="button"
+                          onClick={() => insertGalleryImage(image)}
+                          title={fileName}
+                          className="overflow-hidden rounded-lg border border-gray-200 bg-white text-left transition hover:border-red-400 hover:ring-2 hover:ring-red-100 focus:outline-none focus:ring-2 focus:ring-red-400"
+                        >
+                          <Image
+                            src={image.url}
+                            alt={fileName}
+                            width={320}
+                            height={220}
+                            unoptimized
+                            className="h-36 w-full bg-gray-50 object-contain"
+                          />
+                          <span className="block truncate border-t border-gray-100 px-3 py-2 text-sm text-gray-700">
+                            {fileName}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
 
       {previewOpen && (
         <div
