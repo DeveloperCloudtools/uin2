@@ -3,13 +3,31 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Topbar from "@/components/layout/Topbar";
-import { LuImage, LuRefreshCw, LuUpload, LuX } from "react-icons/lu";
+import { useOrderableRows } from "@/hooks/useOrderableRows";
+import {
+  LuGripVertical,
+  LuImage,
+  LuRefreshCw,
+  LuUpload,
+  LuX,
+} from "react-icons/lu";
 
 export default function AreasPage() {
   const [areas, setAreas] = useState([]);
   const [languages, setLanguages] = useState([]);
 
   const [search, setSearch] = useState("");
+  const {
+    getDragHandleProps,
+    getDropTargetProps,
+    isSavingOrder,
+  } = useOrderableRows({
+    rows: areas,
+    setRows: setAreas,
+    idField: "area_id",
+    endpoint: "/api/areas",
+    disabled: Boolean(search.trim()),
+  });
 
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -302,11 +320,20 @@ export default function AreasPage() {
 
       </div>
 
+      <p className="mb-3 text-sm text-gray-500">
+        {search.trim()
+          ? "Limpe a pesquisa para reordenar."
+          : isSavingOrder
+            ? "A guardar a ordenação..."
+            : "Arraste pelo ícone para alterar a ordem."}
+      </p>
+
       {/* TABLE (unchanged) */}
       <div className="bg-white border rounded-2xl shadow overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
+              <th className="w-10 p-4" aria-label="Ordenar" />
               <th className="p-4">ID</th>
 
               {languages.map((lang) => (
@@ -322,7 +349,19 @@ export default function AreasPage() {
 
           <tbody>
             {filtered.map((cat) => (
-              <tr key={cat.area_id} className="border-t">
+              <tr
+                key={cat.area_id}
+                className="border-t"
+                {...getDropTargetProps(cat.area_id)}
+              >
+                <td className="px-3 py-4">
+                  <button
+                    {...getDragHandleProps(cat.area_id)}
+                    className="cursor-grab text-gray-400 hover:text-gray-700 disabled:cursor-not-allowed"
+                  >
+                    <LuGripVertical size={18} aria-hidden="true" />
+                  </button>
+                </td>
                 <td className="p-4">{cat.area_id}</td>
 
                 {languages.map((lang) => {

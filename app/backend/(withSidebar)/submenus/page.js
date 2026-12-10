@@ -7,7 +7,14 @@ import Editor from "@/components/editor/page.js";
 import { hasUnconfiguredProducts } from "@/components/editor/productContent";
 import { QRCodeCanvas } from "qrcode.react";
 import { IoQrCode } from "react-icons/io5";
-import { LuImage, LuRefreshCw, LuUpload, LuX } from "react-icons/lu";
+import { useOrderableRows } from "@/hooks/useOrderableRows";
+import {
+  LuGripVertical,
+  LuImage,
+  LuRefreshCw,
+  LuUpload,
+  LuX,
+} from "react-icons/lu";
 
 export default function SubmenusPage() {
   const [submenus, setSubmenus] = useState([]);
@@ -16,6 +23,17 @@ export default function SubmenusPage() {
   const [languages, setLanguages] = useState([]);
 
   const [search, setSearch] = useState("");
+  const {
+    getDragHandleProps,
+    getDropTargetProps,
+    isSavingOrder,
+  } = useOrderableRows({
+    rows: submenus,
+    setRows: setSubmenus,
+    idField: "submenu_id",
+    endpoint: "/api/submenus",
+    disabled: Boolean(search.trim()),
+  });
 
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -450,11 +468,20 @@ export default function SubmenusPage() {
 
       </div>
 
+      <p className="mb-3 text-sm text-gray-500">
+        {search.trim()
+          ? "Limpe a pesquisa para reordenar."
+          : isSavingOrder
+            ? "A guardar a ordenação..."
+            : "Arraste pelo ícone para alterar a ordem."}
+      </p>
+
       {/* TABLE (unchanged) */}
       <div className="bg-white border rounded-2xl shadow overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
+              <th className="w-10 p-4" aria-label="Ordenar" />
               <th className="p-4">ID</th>
               <th className="p-4">Menu</th>
 
@@ -471,7 +498,19 @@ export default function SubmenusPage() {
 
           <tbody>
             {filtered.map((submenu) => (
-              <tr key={submenu.submenu_id} className="border-t">
+              <tr
+                key={submenu.submenu_id}
+                className="border-t"
+                {...getDropTargetProps(submenu.submenu_id)}
+              >
+                <td className="px-3 py-4">
+                  <button
+                    {...getDragHandleProps(submenu.submenu_id)}
+                    className="cursor-grab text-gray-400 hover:text-gray-700 disabled:cursor-not-allowed"
+                  >
+                    <LuGripVertical size={18} aria-hidden="true" />
+                  </button>
+                </td>
                 <td className="p-4">{submenu.submenu_id}</td>
                 <td className="p-4">{getParentMenuName(submenu.menu_id)}</td>
 

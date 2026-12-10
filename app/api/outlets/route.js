@@ -5,6 +5,7 @@ import {
 } from "@/lib/outletReservationItems";
 import { syncOutletAvailability } from "@/lib/availability";
 import { normalizeSelectedReservationShiftIndexes } from "@/lib/reservationShifts";
+import { reorderRecords } from "@/lib/orderIds";
 
 function toBooleanFlag(value) {
   return value === true || value === 1 || value === "1";
@@ -70,9 +71,7 @@ export async function GET() {
           },
         },
       },
-      orderBy: {
-        outlet_id: "asc",
-      },
+      orderBy: [{ order_id: "asc" }, { outlet_id: "asc" }],
     });
 
     const outletItems = await prisma.outletItems.findMany({
@@ -181,6 +180,9 @@ export async function POST(req) {
     }
 
     const created = await prisma.$transaction(async (transaction) => {
+      const maxOrder = await transaction.outlets.aggregate({
+        _max: { order_id: true },
+      });
       const outlet = await transaction.outlets.create({
         data: {
           outlet_name1: outlet_name1 || null,
@@ -205,6 +207,7 @@ export async function POST(req) {
           takeaway_order: toBooleanFlag(takeaway_order),
           order: toNumericFlag(order),
           instant_order: toBooleanFlag(instant_order),
+          order_id: (maxOrder._max.order_id ?? 0) + 1,
           reservationItems: {
             create: reservationItems.items.map(({ item_id, shift_index }) => ({
               item_id,
@@ -255,5 +258,29 @@ export async function POST(req) {
   } catch (error) {
     console.error(error);
     return Response.json({ error: error.message }, { status: 500 });
+  }
+}
+
+export async function PUT(req) {
+  try {
+    const body = await req.json();
+    const result = await reorderRecords(
+      prisma,
+      "outlets",
+      "outlet_id",
+      body.ids
+    );
+
+    if (result.error) {
+      return Response.json({ error: result.error }, { status: 400 });
+    }
+
+    return Response.json({ ok: true });
+  } catch (error) {
+    console.error(error);
+    return Response.json(
+      { error: error instanceof Error ? error.message : "Erro ao ordenar outlets." },
+      { status: 500 }
+    );
   }
 }
