@@ -5,12 +5,22 @@ import Image from "next/image";
 import Topbar from "@/components/layout/Topbar";
 import CharacterCounter from "@/components/items/CharacterCounter";
 import { LuImage, LuRefreshCw, LuUpload, LuX } from "react-icons/lu";
+import {
+  TbChevronLeft,
+  TbChevronRight,
+  TbChevronsLeft,
+  TbChevronsRight,
+  TbListDetails,
+  TbListNumbers,
+} from "react-icons/tb";
 
 export default function ItemsPage() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [languages, setLanguages] = useState([]);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [itemsError, setItemsError] = useState("");
 
   const [showModal, setShowModal] = useState(false);
@@ -279,6 +289,28 @@ export default function ItemsPage() {
         .includes(search.toLowerCase());
     })
   );
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const paginatedProducts = filtered.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+  const pageWindowStart = Math.max(
+    1,
+    Math.min(currentPage - 2, pageCount - 4)
+  );
+  const pageNumbers = Array.from(
+    { length: Math.min(5, pageCount) },
+    (_, index) => pageWindowStart + index
+  );
+
+  useEffect(() => {
+    setPage(1);
+  }, [search]);
+
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -332,7 +364,7 @@ export default function ItemsPage() {
           </thead>
 
           <tbody>
-            {filtered.map((product) => {
+            {paginatedProducts.map((product) => {
               const category = categories.find(
                 (c) => c.item_subfamily_id === product.item_cat_id
               );
@@ -382,8 +414,124 @@ export default function ItemsPage() {
                 </tr>
               );
             })}
+            {paginatedProducts.length === 0 && (
+              <tr>
+                <td
+                  colSpan={Math.max(languages.length, 1) + 3}
+                  className="border-t border-gray-100 p-6 text-center text-gray-500"
+                >
+                  Nenhum item encontrado.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
+        <div className="flex flex-col gap-3 border-t border-gray-200 p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-2 text-sm text-gray-600">
+            <TbListDetails
+              aria-hidden="true"
+              size={18}
+              className="shrink-0 text-gray-400"
+            />
+            <span aria-live="polite">
+              {filtered.length === 0
+                ? "A mostrar 0 itens"
+                : `A mostrar ${(currentPage - 1) * pageSize + 1}-${Math.min(
+                    currentPage * pageSize,
+                    filtered.length
+                  )} de ${filtered.length} itens`}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="products-page-size"
+              className="flex items-center gap-1.5 text-sm text-gray-700"
+            >
+              <TbListNumbers
+                aria-hidden="true"
+                size={17}
+                className="text-gray-500"
+              />
+              Por página
+            </label>
+            <select
+              id="products-page-size"
+              value={pageSize}
+              onChange={(event) => {
+                setPageSize(Number(event.target.value));
+                setPage(1);
+              }}
+              className="h-9 rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-800 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
+            >
+              {[15, 25, 50].map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+            <span className="mx-1 hidden text-sm text-gray-500 sm:inline">
+              Página {currentPage} de {pageCount}
+            </span>
+            <div className="flex items-center gap-1" aria-label="Paginação">
+              <button
+                type="button"
+                onClick={() => setPage(1)}
+                disabled={currentPage === 1}
+                aria-label="Primeira página"
+                title="Primeira página"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <TbChevronsLeft aria-hidden="true" size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage((currentPage) => currentPage - 1)}
+                disabled={currentPage === 1}
+                aria-label="Página anterior"
+                title="Página anterior"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <TbChevronLeft aria-hidden="true" size={18} />
+              </button>
+              {pageNumbers.map((pageNumber) => (
+                <button
+                  key={pageNumber}
+                  type="button"
+                  onClick={() => setPage(pageNumber)}
+                  aria-label={`Página ${pageNumber}`}
+                  aria-current={currentPage === pageNumber ? "page" : undefined}
+                  className={`inline-flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-sm font-medium ${
+                    currentPage === pageNumber
+                      ? "border-red-500 bg-red-500 text-white"
+                      : "border-gray-300 text-gray-700 hover:bg-gray-50"
+                  }`}
+                >
+                  {pageNumber}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setPage((currentPage) => currentPage + 1)}
+                disabled={currentPage === pageCount}
+                aria-label="Página seguinte"
+                title="Página seguinte"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <TbChevronRight aria-hidden="true" size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setPage(pageCount)}
+                disabled={currentPage === pageCount}
+                aria-label="Última página"
+                title="Última página"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <TbChevronsRight aria-hidden="true" size={18} />
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* MODAL */}
