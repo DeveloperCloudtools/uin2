@@ -30,6 +30,33 @@ function formatDate(value) {
   return value ? new Date(value).toLocaleString("pt-PT") : "—";
 }
 
+function getPasswordFieldErrors(message) {
+  if (
+    message === "Introduza a palavra-passe atual." ||
+    message === "A palavra-passe atual está incorreta."
+  ) {
+    return { currentPassword: true };
+  }
+
+  if (message === "As novas palavras-passe não coincidem.") {
+    return { newPassword: true, confirmPassword: true };
+  }
+
+  if (message === "Confirme a nova palavra-passe.") {
+    return { confirmPassword: true };
+  }
+
+  if (
+    message === "A nova palavra-passe deve ser diferente da atual." ||
+    message ===
+      "A palavra-passe nova deve ter pelo menos 8 caracteres e no máximo 72 bytes."
+  ) {
+    return { newPassword: true };
+  }
+
+  return {};
+}
+
 export default function UsersBOPage() {
   const { data: session } = useSession();
   const [users, setUsers] = useState([]);
@@ -54,6 +81,7 @@ export default function UsersBOPage() {
     new: false,
     confirm: false,
   });
+  const [passwordFieldErrors, setPasswordFieldErrors] = useState({});
   const [passwordMessage, setPasswordMessage] = useState("");
   const [createForm, setCreateForm] = useState({
     username: "",
@@ -196,6 +224,7 @@ export default function UsersBOPage() {
       confirmPassword: "",
     });
     setPasswordVisibility({ current: false, new: false, confirm: false });
+    setPasswordFieldErrors({});
     setPasswordMessage("");
     setForm({
       active: user.active,
@@ -216,6 +245,7 @@ export default function UsersBOPage() {
       confirmPassword: "",
     });
     setPasswordVisibility({ current: false, new: false, confirm: false });
+    setPasswordFieldErrors({});
     setPasswordMessage("");
     setError("");
   }
@@ -299,14 +329,19 @@ export default function UsersBOPage() {
     if (!selectedUser) return;
     setError("");
     setPasswordMessage("");
+    setPasswordFieldErrors({});
 
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      setError("As novas palavras-passe não coincidem.");
+      const message = "As novas palavras-passe não coincidem.";
+      setPasswordFieldErrors(getPasswordFieldErrors(message));
+      setError(message);
       return;
     }
 
     if (passwordForm.newPassword === passwordForm.currentPassword) {
-      setError("A nova palavra-passe deve ser diferente da atual.");
+      const message = "A nova palavra-passe deve ser diferente da atual.";
+      setPasswordFieldErrors(getPasswordFieldErrors(message));
+      setError(message);
       return;
     }
 
@@ -338,9 +373,13 @@ export default function UsersBOPage() {
         confirmPassword: "",
       });
       setPasswordVisibility({ current: false, new: false, confirm: false });
+      setPasswordFieldErrors({});
       setPasswordMessage("Palavra-passe atualizada com sucesso.");
     } catch (passwordError) {
       console.error(passwordError);
+      setPasswordFieldErrors(
+        getPasswordFieldErrors(passwordError.message)
+      );
       setError(passwordError.message);
     } finally {
       setSaving(false);
@@ -662,6 +701,7 @@ export default function UsersBOPage() {
                       setModalTab(tab);
                       setError("");
                       setPasswordMessage("");
+                      setPasswordFieldErrors({});
                     }}
                     className={`border-b-2 px-4 py-2 text-sm font-medium ${
                       modalTab === tab
@@ -903,13 +943,23 @@ export default function UsersBOPage() {
                             maxLength={72}
                             required={modalTab === "password"}
                             value={passwordForm[valueKey]}
-                            onChange={(event) =>
+                            aria-invalid={Boolean(
+                              passwordFieldErrors[valueKey]
+                            )}
+                            onChange={(event) => {
                               setPasswordForm((current) => ({
                                 ...current,
                                 [valueKey]: event.target.value,
-                              }))
-                            }
-                            className="h-11 w-full rounded-lg border border-gray-300 px-3 pr-10 font-normal"
+                              }));
+                              setError("");
+                              setPasswordMessage("");
+                              setPasswordFieldErrors({});
+                            }}
+                            className={`h-11 w-full rounded-lg border px-3 pr-10 font-normal ${
+                              passwordFieldErrors[valueKey]
+                                ? "border-red-500"
+                                : "border-gray-300"
+                            }`}
                           />
                           <button
                             type="button"
