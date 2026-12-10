@@ -374,6 +374,9 @@ export default function Editor({
   );
   const [isUploadingBanner, setIsUploadingBanner] = useState(false);
   const [bannerError, setBannerError] = useState("");
+  const [isUploadingImages, setIsUploadingImages] = useState(false);
+  const [imageUploadStatus, setImageUploadStatus] = useState("");
+  const [imageUploadError, setImageUploadError] = useState("");
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [products, setProducts] = useState([]);
   const [selectedProductIds, setSelectedProductIds] = useState([]);
@@ -817,6 +820,82 @@ export default function Editor({
     editor.chain().focus().setTextAlign(textAlign).run();
   }
 
+  async function uploadEditorImages(event) {
+    const input = event.currentTarget;
+    const files = Array.from(input.files || []);
+    input.value = "";
+
+    if (files.length === 0) return;
+
+    setIsUploadingImages(true);
+    setImageUploadStatus("");
+    setImageUploadError("");
+
+    const images = [];
+    const failures = [];
+
+    try {
+      for (let index = 0; index < files.length; index += 1) {
+        const file = files[index];
+        setImageUploadStatus(
+          `A carregar imagem ${index + 1} de ${files.length}...`
+        );
+
+        try {
+          const formData = new FormData();
+          formData.append("file", file);
+
+          const response = await fetch("/api/upload", {
+            method: "POST",
+            body: formData,
+          });
+          const data = await response.json().catch(() => null);
+
+          if (!response.ok || !data?.url) {
+            throw new Error(data?.error || "Falha no upload.");
+          }
+
+          images.push({
+            type: "image",
+            attrs: { src: data.url },
+          });
+        } catch (uploadError) {
+          console.error(uploadError);
+          failures.push(
+            `${file.name}: ${uploadError.message || "Falha no upload."}`
+          );
+        }
+      }
+
+      if (images.length > 0) {
+        const inserted = editor.chain().focus().insertContent(images).run();
+        if (!inserted) {
+          throw new Error("Não foi possível inserir as imagens no editor.");
+        }
+      }
+
+      if (failures.length > 0) {
+        setImageUploadStatus(
+          `${images.length} de ${files.length} imagens carregadas e inseridas.`
+        );
+        setImageUploadError(failures.join(" "));
+      } else {
+        setImageUploadStatus(
+          `${images.length} ${
+            images.length === 1 ? "imagem inserida" : "imagens inseridas"
+          } no editor com sucesso.`
+        );
+      }
+    } catch (uploadError) {
+      console.error(uploadError);
+      setImageUploadError(
+        uploadError.message || "Não foi possível carregar as imagens."
+      );
+    } finally {
+      setIsUploadingImages(false);
+    }
+  }
+
   async function uploadBanner() {
     if (!bannerFile) return;
 
@@ -1240,34 +1319,29 @@ export default function Editor({
         <input
           type="file"
           accept="image/*"
+          multiple
+          disabled={isUploadingImages}
           className="hidden"
           id="image-upload"
-          onChange={async (e) => {
-            const file = e.target.files[0];
-            if (!file) return;
-
-            const formData = new FormData();
-            formData.append("file", file);
-
-            const res = await fetch("/api/upload", {
-              method: "POST",
-              body: formData,
-            });
-
-            const data = await res.json();
-
-            if (data.url) {
-              editor.chain().focus().setImage({ src: data.url }).run();
-            }
-          }}
+          onChange={uploadEditorImages}
         />
 
         <label
           htmlFor="image-upload"
-          className="editor-toolbar-action editor-toolbar-upload"
+          className={`editor-toolbar-action editor-toolbar-upload ${isUploadingImages ? "cursor-wait opacity-60" : ""}`}
         >
-          🖼 Upload
+          {isUploadingImages ? "A carregar imagens..." : "🖼 Upload"}
         </label>
+        {imageUploadStatus && (
+          <span role="status" className="text-sm text-gray-600">
+            {imageUploadStatus}
+          </span>
+        )}
+        {imageUploadError && (
+          <span role="alert" className="basis-full text-sm text-red-600">
+            {imageUploadError}
+          </span>
+        )}
 
         <button
           type="button"
