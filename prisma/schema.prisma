@@ -262,6 +262,7 @@ model Outlets {
   takeaway_order         Boolean                  @default(false)
   reservation_item_id    Int?
   combine_tables         Boolean                  @default(false)
+  schedule_shifts        Json?
   Menus                  Menus[]
   reservationItems       OutletReservationItems[]
   Areas                  Areas?                   @relation(fields: [area_id], references: [area_id], onDelete: NoAction, onUpdate: NoAction, map: "Outlets_ibfk_1")
@@ -689,15 +690,15 @@ model properties {
 }
 
 model plans {
-  plan_id       Int      @id @default(autoincrement())
-  name          String   @unique(map: "plan_name_UNIQUE") @db.VarChar(50)
-  description   String?  @db.Text
-  price         Decimal? @db.Decimal(10, 2)
-  currency      String?  @default("EUR") @db.VarChar(3)
-  is_active     Boolean  @default(true)
-  display_order Int      @default(0)
-  created_at    DateTime @default(now()) @db.Timestamp(0)
-  updated_at    DateTime @updatedAt @db.Timestamp(0)
+  plan_id       Int       @id @default(autoincrement())
+  name          String    @unique(map: "name") @db.VarChar(50)
+  description   String?   @db.Text
+  price         Decimal?  @db.Decimal(10, 2)
+  currency      String?   @default("EUR") @db.VarChar(3)
+  is_active     Boolean?  @default(true)
+  display_order Int?      @default(0)
+  created_at    DateTime? @default(now()) @db.Timestamp(0)
+  updated_at    DateTime? @default(now()) @updatedAt @db.Timestamp(0)
 }
 
 enum UserPermissions_effect {
