@@ -29,7 +29,11 @@ function getRequestedId(searchParams, key) {
   return Number.isInteger(value) && value > 0 ? value : NaN;
 }
 
-function getTodayScheduleLabel(schedule, visiblePart = 2) {
+function getTodayScheduleLabel(
+  schedule,
+  visiblePart = 2,
+  selectedShiftIndexes = null
+) {
   if (!schedule || !schedule.days) return null;
 
   const parsedVisiblePart = Number(visiblePart);
@@ -52,12 +56,15 @@ function getTodayScheduleLabel(schedule, visiblePart = 2) {
   const dayTimes = schedule.days[dayKeys[dayIndex]];
   const intervals = Array.isArray(dayTimes)
     ? dayTimes
-        .filter((time) =>
-          part === 0
-            ? time?.start
-            : part === 1
-              ? time?.end
-              : time?.start && time?.end
+        .filter(
+          (time, shiftIndex) =>
+            (selectedShiftIndexes === null ||
+              selectedShiftIndexes.includes(shiftIndex)) &&
+            (part === 0
+              ? time?.start
+              : part === 1
+                ? time?.end
+                : time?.start && time?.end)
         )
         .map((time) =>
           part === 0
@@ -526,7 +533,10 @@ export default function Homepage() {
             outlet.outlet_id,
             getTodayScheduleLabel(
               schedulesById.get(Number(outlet.schedule_id)),
-              outlet.schedule_visible_part ?? 2
+              outlet.schedule_visible_part ?? 2,
+              Array.isArray(outlet.schedule_shifts)
+                ? outlet.schedule_shifts
+                : null
             ),
           ])
           .filter(([, label]) => label)

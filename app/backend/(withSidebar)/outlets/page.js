@@ -79,7 +79,7 @@ function getScheduleName(schedule) {
   return data?.name || `Horário ${schedule.schedule_id}`;
 }
 
-function getScheduleInfoLines(schedule) {
+function getScheduleInfoLines(schedule, selectedShiftIndexes) {
   if (!schedule) return [];
 
   let data = schedule.schedule_json;
@@ -94,7 +94,12 @@ function getScheduleInfoLines(schedule) {
   const lines = SCHEDULE_DAYS.flatMap(({ key, label }) => {
     const times = Array.isArray(data?.days?.[key]) ? data.days[key] : [];
     const ranges = times
-      .filter((time) => time?.start && time?.end)
+      .filter(
+        (time, shiftIndex) =>
+          selectedShiftIndexes.includes(shiftIndex) &&
+          time?.start &&
+          time?.end
+      )
       .map((time) => `${time.start}–${time.end}`);
 
     return [{ label, value: ranges.length ? ranges.join(", ") : "Encerrado" }];
@@ -111,8 +116,51 @@ function hasValidPositiveIntegerDuration(duration) {
   );
 }
 
-function ScheduleInfo({ schedule }) {
-  const infoLines = getScheduleInfoLines(schedule);
+function ScheduleShiftSelector({
+  idPrefix,
+  shifts,
+  selectedShiftIndexes,
+  onChange,
+}) {
+  if (shifts.length === 0) return null;
+
+  return (
+    <fieldset className="flex flex-col gap-2 rounded-lg border border-gray-200 p-3">
+      <legend className="px-1 text-xs font-bold text-gray-500">
+        Turnos a utilizar
+      </legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {shifts.map((shift) => (
+          <label
+            key={shift.shift_index}
+            htmlFor={`${idPrefix}-${shift.shift_index}`}
+            className="flex items-center gap-2 text-sm text-gray-700"
+          >
+            <input
+              id={`${idPrefix}-${shift.shift_index}`}
+              type="checkbox"
+              checked={selectedShiftIndexes.includes(shift.shift_index)}
+              onChange={(event) =>
+                onChange(
+                  event.target.checked
+                    ? [...selectedShiftIndexes, shift.shift_index]
+                    : selectedShiftIndexes.filter(
+                        (index) => index !== shift.shift_index
+                      )
+                )
+              }
+              className="h-4 w-4 accent-red-500"
+            />
+            {shift.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function ScheduleInfo({ schedule, selectedShiftIndexes }) {
+  const infoLines = getScheduleInfoLines(schedule, selectedShiftIndexes);
 
   return (
     <details className="group relative inline-flex">
@@ -247,6 +295,7 @@ export default function OutletsPage() {
     outlet_name5: "",
     area_id: "",
     schedule_id: "",
+    schedule_shifts: [],
     schedule_visible: false,
     schedule_visible_part: 2,
     associate_schedule: false,
@@ -393,6 +442,9 @@ export default function OutletsPage() {
       setForm((current) => ({
         ...current,
         schedule_id: String(result.schedule_id),
+        schedule_shifts: getReservationShifts(result.schedule_json).map(
+          ({ shift_index }) => shift_index
+        ),
         associate_schedule: true,
       }));
       setScheduleDraft(createEmptyScheduleDraft());
@@ -491,6 +543,7 @@ export default function OutletsPage() {
       outlet_name5: "",
       area_id: "",
       schedule_id: "",
+      schedule_shifts: [],
       schedule_visible: false,
       schedule_visible_part: 2,
       associate_schedule: false,
@@ -523,6 +576,18 @@ export default function OutletsPage() {
     setDraftAccessPoints([]);
     resetImageSelection();
 
+    const outletSchedule = schedules.find(
+      (schedule) => Number(schedule.schedule_id) === Number(outlet.schedule_id)
+    );
+    const allShiftIndexes = getReservationShifts(
+      outletSchedule?.schedule_json
+    ).map(({ shift_index }) => shift_index);
+    const savedShiftIndexes = Array.isArray(outlet.schedule_shifts)
+      ? outlet.schedule_shifts.filter(
+          (index) =>
+            Number.isSafeInteger(index) && allShiftIndexes.includes(index)
+        )
+      : allShiftIndexes;
     setForm({
       outlet_name1: outlet.outlet_name1 || "",
       outlet_name2: outlet.outlet_name2 || "",
@@ -531,6 +596,7 @@ export default function OutletsPage() {
       outlet_name5: outlet.outlet_name5 || "",
       area_id: outlet.area_id || "",
       schedule_id: outlet.schedule_id ? String(outlet.schedule_id) : "",
+      schedule_shifts: savedShiftIndexes,
       schedule_visible: outlet.schedule_visible ?? false,
       schedule_visible_part: outlet.schedule_visible_part ?? 2,
       associate_schedule: outlet.associate_schedule ?? false,
@@ -601,6 +667,19 @@ export default function OutletsPage() {
 
   function handleChange(e) {
     const { name, value } = e.target;
+    if (name === "schedule_id") {
+      const selected = schedules.find(
+        (schedule) => String(schedule.schedule_id) === value
+      );
+      setForm((currentForm) => ({
+        ...currentForm,
+        schedule_id: value,
+        schedule_shifts: getReservationShifts(
+          selected?.schedule_json
+        ).map(({ shift_index }) => shift_index),
+      }));
+      return;
+    }
     setForm((currentForm) => ({ ...currentForm, [name]: value }));
   }
 
@@ -1124,7 +1203,9 @@ export default function OutletsPage() {
           )
       )
     ) {
-      alert("Edite cada item para definir a duração e um turno válido.");
+      alert(
+        "Edite cada item para definir a duração e associá-lo a um turno selecionado."
+      );
       setActiveTab("tableReservation");
       return;
     }
@@ -1333,8 +1414,14 @@ export default function OutletsPage() {
   const selectedSchedule = schedules.find(
     (schedule) => Number(schedule.schedule_id) === Number(form.schedule_id)
   );
-  const reservationShifts = getReservationShifts(
+  const allReservationShifts = getReservationShifts(
     selectedSchedule?.schedule_json
+  );
+  const selectedScheduleShiftIndexes = Array.isArray(form.schedule_shifts)
+    ? form.schedule_shifts
+    : allReservationShifts.map(({ shift_index }) => shift_index);
+  const reservationShifts = allReservationShifts.filter((shift) =>
+    selectedScheduleShiftIndexes.includes(shift.shift_index)
   );
   const selectedAccessPointIds = new Set(
     accessRooms.flatMap((room) => room.points.map((point) => point.id))
@@ -1646,7 +1733,10 @@ export default function OutletsPage() {
                           <label htmlFor="general_schedule_id" className="text-xs text-gray-500 font-bold">
                             Horário associado
                           </label>
-                          <ScheduleInfo schedule={selectedSchedule} />
+                          <ScheduleInfo
+                            schedule={selectedSchedule}
+                            selectedShiftIndexes={selectedScheduleShiftIndexes}
+                          />
                         </div>
                         <button
                           type="button"
@@ -1674,6 +1764,17 @@ export default function OutletsPage() {
                           </option>
                         ))}
                       </select>
+                      <ScheduleShiftSelector
+                        idPrefix="general-schedule-shift"
+                        shifts={allReservationShifts}
+                        selectedShiftIndexes={selectedScheduleShiftIndexes}
+                        onChange={(schedule_shifts) =>
+                          setForm((current) => ({
+                            ...current,
+                            schedule_shifts,
+                          }))
+                        }
+                      />
                     </div>
                     <label className="flex items-center gap-2 text-sm text-gray-700">
                       <input
@@ -1951,7 +2052,10 @@ export default function OutletsPage() {
                     <label htmlFor="reservation_schedule_id" className="text-xs text-gray-500 font-bold">
                       Horário
                     </label>
-                    <ScheduleInfo schedule={selectedSchedule} />
+                    <ScheduleInfo
+                      schedule={selectedSchedule}
+                      selectedShiftIndexes={selectedScheduleShiftIndexes}
+                    />
                   </div>
                   <select
                     id="reservation_schedule_id"
@@ -1968,6 +2072,17 @@ export default function OutletsPage() {
                       </option>
                     ))}
                   </select>
+                  <ScheduleShiftSelector
+                    idPrefix="reservation-schedule-shift"
+                    shifts={allReservationShifts}
+                    selectedShiftIndexes={selectedScheduleShiftIndexes}
+                    onChange={(schedule_shifts) =>
+                      setForm((current) => ({
+                        ...current,
+                        schedule_shifts,
+                      }))
+                    }
+                  />
                 </div>
                 <label className="flex items-center gap-2 text-sm text-gray-700">
                   <input

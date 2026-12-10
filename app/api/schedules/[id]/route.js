@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/prisma";
 import { authOptions } from "@/lib/auth-options";
 import { syncOutletAvailability } from "@/lib/availability";
+import { filterSelectedReservationShiftIndexes } from "@/lib/reservationShifts";
 import { getScheduleData } from "../utils";
 
 export async function GET(_request, context) {
@@ -48,17 +49,41 @@ export async function PUT(request, context) {
         data: scheduleData,
       });
       const outlets = await transaction.outlets.findMany({
-        where: { schedule_id: scheduleId, reservation: 1 },
-        select: { outlet_id: true },
+        where: { schedule_id: scheduleId },
+        select: {
+          outlet_id: true,
+          reservation: true,
+          schedule_shifts: true,
+        },
       });
 
       for (const outlet of outlets) {
-        await syncOutletAvailability(
-          transaction,
-          outlet.outlet_id,
-          new Date(),
-          updatedBy
+        const selectedShiftIndexes = filterSelectedReservationShiftIndexes(
+          savedSchedule.schedule_json,
+          outlet.schedule_shifts
         );
+        const currentShiftIndexes = outlet.schedule_shifts;
+        if (
+          !Array.isArray(currentShiftIndexes) ||
+          currentShiftIndexes.length !== selectedShiftIndexes.length ||
+          currentShiftIndexes.some(
+            (index, position) => index !== selectedShiftIndexes[position]
+          )
+        ) {
+          await transaction.outlets.update({
+            where: { outlet_id: outlet.outlet_id },
+            data: { schedule_shifts: selectedShiftIndexes },
+          });
+        }
+
+        if (Number(outlet.reservation) === 1) {
+          await syncOutletAvailability(
+            transaction,
+            outlet.outlet_id,
+            new Date(),
+            updatedBy
+          );
+        }
       }
 
       return savedSchedule;

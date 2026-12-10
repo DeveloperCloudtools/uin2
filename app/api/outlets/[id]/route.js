@@ -4,6 +4,7 @@ import {
   validateOutletReservationItems,
 } from "@/lib/outletReservationItems";
 import { syncOutletAvailability } from "@/lib/availability";
+import { normalizeSelectedReservationShiftIndexes } from "@/lib/reservationShifts";
 
 function toBooleanFlag(value) {
   return value === true || value === 1 || value === "1";
@@ -39,6 +40,27 @@ async function getSelectedScheduleId(body, existingOutlet, isRequired) {
   });
 
   return schedule ? scheduleId : null;
+}
+
+async function getSelectedScheduleShifts(scheduleId, requestedIndexes) {
+  if (!scheduleId) {
+    return requestedIndexes == null ||
+      (Array.isArray(requestedIndexes) && requestedIndexes.length === 0)
+      ? { indexes: [] }
+      : { error: "Não é possível selecionar turnos sem um horário." };
+  }
+
+  const schedule = await prisma.schedules.findUnique({
+    where: { schedule_id: scheduleId },
+    select: { schedule_json: true },
+  });
+  const indexes = normalizeSelectedReservationShiftIndexes(
+    schedule?.schedule_json,
+    requestedIndexes
+  );
+  return indexes === null
+    ? { error: "A seleção de turnos do horário é inválida." }
+    : { indexes };
 }
 
 // UPDATE
@@ -111,6 +133,21 @@ export async function PUT(req, context) {
         { status: 400 }
       );
     }
+    const scheduleChanged =
+      Number(selectedScheduleId) !== Number(existingOutlet.schedule_id);
+    const requestedScheduleShifts =
+      body.schedule_shifts !== undefined
+        ? body.schedule_shifts
+        : scheduleChanged
+          ? null
+          : existingOutlet.schedule_shifts;
+    const scheduleShifts = await getSelectedScheduleShifts(
+      selectedScheduleId,
+      requestedScheduleShifts
+    );
+    if (scheduleShifts.error) {
+      return Response.json({ error: scheduleShifts.error }, { status: 400 });
+    }
 
     if (
       typeof body.visible === "boolean" &&
@@ -139,7 +176,8 @@ export async function PUT(req, context) {
       ? await validateOutletReservationItems(
           prisma,
           reservationItemsInput,
-          selectedScheduleId
+          selectedScheduleId,
+          scheduleShifts.indexes
         )
       : { items: [] };
     if (reservationItems.error) {
@@ -163,6 +201,7 @@ export async function PUT(req, context) {
           visible: body.visible ?? true,
           outlet_card_background: body.outlet_card_background || null,
           schedule_id: selectedScheduleId,
+          schedule_shifts: scheduleShifts.indexes,
           schedule_visible_part: scheduleVisiblePart,
           reservation_item_id: null,
           ...(body.schedule_visible !== undefined && {

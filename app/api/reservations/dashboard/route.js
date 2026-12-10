@@ -13,6 +13,7 @@ import {
   parseScheduleData,
   parseReservationTime,
 } from "@/lib/tableReservation";
+import { normalizeSelectedReservationShiftIndexes } from "@/lib/reservationShifts";
 
 const DAY_KEYS = [
   "domingo",
@@ -110,6 +111,7 @@ export async function GET(request) {
       select: {
         reservation: true,
         schedule_id: true,
+        schedule_shifts: true,
         combine_tables: true,
         typologies: {
           select: { typology_id: true, name: true, seats: true },
@@ -289,6 +291,13 @@ export async function GET(request) {
     if (!schedule) {
       return Response.json({ date: dateValue, shifts: [] });
     }
+    const selectedShiftIndexes = normalizeSelectedReservationShiftIndexes(
+      schedule.schedule_json,
+      outlet.schedule_shifts
+    );
+    if (selectedShiftIndexes === null) {
+      throw new Error("A seleção de turnos do outlet é inválida.");
+    }
 
     const scheduleData = parseScheduleData(schedule.schedule_json);
     const day = new Date(`${dateValue}T00:00:00.000Z`).getUTCDay();
@@ -324,6 +333,8 @@ export async function GET(request) {
 
     const shifts = dayRanges
       .map((range, shiftIndex) => {
+        if (!selectedShiftIndexes.includes(shiftIndex)) return null;
+
         const start = parseReservationTime(range?.start);
         const end = parseReservationEndTime(range?.end);
         if (start === null || end === null || end <= start) return null;

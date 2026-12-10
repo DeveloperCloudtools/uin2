@@ -11,6 +11,7 @@ import {
   parseScheduleData,
 } from "@/lib/tableReservation";
 import { sendServiceReservationEmail } from "@/lib/serviceReservationEmail";
+import { normalizeSelectedReservationShiftIndexes } from "@/lib/reservationShifts";
 
 const DAY_KEYS = [
   "domingo",
@@ -26,7 +27,13 @@ function isEnabled(value) {
   return value === true || value === 1 || value === "1";
 }
 
-function getScheduledTimes(schedule, date, duration, timeZone) {
+function getScheduledTimes(
+  schedule,
+  date,
+  duration,
+  timeZone,
+  selectedShiftIndexes = null
+) {
   const slotDuration = Number(schedule.slotDuration);
   if (!Number.isSafeInteger(slotDuration) || slotDuration <= 0) return [];
 
@@ -41,7 +48,7 @@ function getScheduledTimes(schedule, date, duration, timeZone) {
     slotDuration
   ).filter((time) => {
     const startMinutes = parseReservationTime(time);
-    const range = ranges.find((timeRange) => {
+    const shiftIndex = ranges.findIndex((timeRange) => {
       const rangeStart = parseReservationTime(timeRange?.start);
       const rangeEnd = parseReservationEndTime(timeRange?.end);
       return (
@@ -51,6 +58,14 @@ function getScheduledTimes(schedule, date, duration, timeZone) {
         startMinutes < rangeEnd
       );
     });
+    if (
+      shiftIndex < 0 ||
+      (selectedShiftIndexes !== null &&
+        !selectedShiftIndexes.includes(shiftIndex))
+    ) {
+      return false;
+    }
+    const range = ranges[shiftIndex];
     const rangeEnd = parseReservationEndTime(range?.end);
     return (
       rangeEnd !== null &&
@@ -92,6 +107,8 @@ async function getServiceContext(outletId, outletItemId, itemId) {
       outlet_name1: true,
       outlet_card_background: true,
       service_reservation: true,
+      schedule_id: true,
+      schedule_shifts: true,
     },
   });
   if (!outlet || !isEnabled(outlet.service_reservation)) {
@@ -116,7 +133,21 @@ async function getServiceContext(outletId, outletItemId, itemId) {
     return { error: "O horário associado ao serviço não existe.", status: 409 };
   }
 
-  return { item, outlet, schedule };
+  let selectedShiftIndexes = null;
+  if (Number(outlet.schedule_id) === Number(item.schedule_id)) {
+    selectedShiftIndexes = normalizeSelectedReservationShiftIndexes(
+      schedule.schedule_json,
+      outlet.schedule_shifts
+    );
+    if (selectedShiftIndexes === null) {
+      return {
+        error: "A seleção de turnos do outlet é inválida.",
+        status: 409,
+      };
+    }
+  }
+
+  return { item, outlet, schedule, selectedShiftIndexes };
 }
 
 function getPositiveId(value) {
@@ -178,7 +209,8 @@ export async function GET(request) {
         context.schedule,
         date,
         context.item.item_duration,
-        timeZone
+        timeZone,
+        context.selectedShiftIndexes
       ),
     });
   } catch (error) {
@@ -261,7 +293,8 @@ export async function POST(request) {
       context.schedule,
       date,
       context.item.item_duration,
-      timeZone
+      timeZone,
+      context.selectedShiftIndexes
     );
     if (!timeOptions.includes(startTime)) {
       return Response.json(

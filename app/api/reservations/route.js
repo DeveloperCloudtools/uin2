@@ -14,6 +14,7 @@ import {
   isValidReservationTimeZone,
   parseReservationTime,
 } from "@/lib/tableReservation";
+import { normalizeSelectedReservationShiftIndexes } from "@/lib/reservationShifts";
 
 function isValidTime(value) {
   return parseReservationTime(value) !== null;
@@ -82,6 +83,7 @@ export async function POST(request) {
         select: {
           reservation: true,
           schedule_id: true,
+          schedule_shifts: true,
           combine_tables: true,
           typologies: {
             select: { typology_id: true, seats: true },
@@ -119,13 +121,28 @@ export async function POST(request) {
         error.status = 409;
         throw error;
       }
+      const selectedShiftIndexes = normalizeSelectedReservationShiftIndexes(
+        schedule.schedule_json,
+        outlet.schedule_shifts
+      );
+      if (selectedShiftIndexes === null) {
+        const error = new Error("A seleção de turnos do outlet é inválida.");
+        error.status = 409;
+        throw error;
+      }
       const shiftIndex = getReservationShift(
         schedule.schedule_json,
         dateValue,
         startTime
       );
-      if (shiftIndex === null || shiftIndex < 0) {
-        const error = new Error("O horário selecionado não pertence a um turno.");
+      if (
+        shiftIndex === null ||
+        shiftIndex < 0 ||
+        !selectedShiftIndexes.includes(shiftIndex)
+      ) {
+        const error = new Error(
+          "O horário selecionado não pertence a um turno ativo do outlet."
+        );
         error.status = 409;
         throw error;
       }

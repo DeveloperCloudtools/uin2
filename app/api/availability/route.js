@@ -11,6 +11,7 @@ import {
   isReservationTimeInPast,
   isValidReservationTimeZone,
 } from "@/lib/tableReservation";
+import { normalizeSelectedReservationShiftIndexes } from "@/lib/reservationShifts";
 
 export async function GET(request) {
   const searchParams = new URL(request.url).searchParams;
@@ -41,6 +42,7 @@ export async function GET(request) {
       select: {
         reservation: true,
         schedule_id: true,
+        schedule_shifts: true,
         combine_tables: true,
         typologies: { select: { typology_id: true, seats: true } },
       },
@@ -110,6 +112,13 @@ export async function GET(request) {
       }),
     ]);
     if (!schedule) return Response.json({ slots: [], time_options: [] });
+    const selectedShiftIndexes = normalizeSelectedReservationShiftIndexes(
+      schedule.schedule_json,
+      outlet.schedule_shifts
+    );
+    if (selectedShiftIndexes === null) {
+      throw new Error("A seleção de turnos do outlet é inválida.");
+    }
 
     const itemsByShift = new Map();
     for (const item of items) {
@@ -126,6 +135,10 @@ export async function GET(request) {
       schedule.schedule_json,
       dateValue,
       slotDuration
+    ).filter((time) =>
+      selectedShiftIndexes.includes(
+        getReservationShift(schedule.schedule_json, dateValue, time)
+      )
     );
     const slots = new Map();
     const startTimes = new Set(
@@ -142,6 +155,7 @@ export async function GET(request) {
         dateValue,
         startTime
       );
+      if (!selectedShiftIndexes.includes(shiftIndex)) continue;
       const shiftItems = itemsByShift.get(shiftIndex) || [];
       if (shiftItems.length !== 1) continue;
       const itemDuration = Number(shiftItems[0].item_duration);

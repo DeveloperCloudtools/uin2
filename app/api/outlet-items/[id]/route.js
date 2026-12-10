@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { getReservationShifts } from "@/lib/reservationShifts";
+import {
+  getReservationShifts,
+  normalizeSelectedReservationShiftIndexes,
+} from "@/lib/reservationShifts";
 
 function isEnabled(value) {
   return value === true || value === 1 || value === "1";
@@ -242,7 +245,7 @@ export async function PATCH(request, context) {
 
     const outlet = await prisma.outlets.findUnique({
       where: { outlet_id: currentItem.outlet_id },
-      select: { schedule_id: true },
+      select: { schedule_id: true, schedule_shifts: true },
     });
     if (!outlet) {
       return Response.json({ error: "Outlet não encontrado." }, { status: 404 });
@@ -288,9 +291,20 @@ export async function PATCH(request, context) {
         })
       : null;
     const shifts = getReservationShifts(schedule?.schedule_json);
-    if (!shifts.some((shift) => shift.shift_index === shiftIndex)) {
+    const selectedShiftIndexes = normalizeSelectedReservationShiftIndexes(
+      schedule?.schedule_json,
+      outlet.schedule_shifts
+    );
+    if (
+      selectedShiftIndexes === null ||
+      !shifts.some(
+        (shift) =>
+          shift.shift_index === shiftIndex &&
+          selectedShiftIndexes.includes(shift.shift_index)
+      )
+    ) {
       return Response.json(
-        { error: "Selecione um turno válido no horário do outlet." },
+        { error: "Selecione um turno ativo no horário do outlet." },
         { status: 400 }
       );
     }
