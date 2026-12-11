@@ -23,6 +23,7 @@ export default function RolesPage() {
   const { data: session } = useSession();
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
+  const [planPermissions, setPlanPermissions] = useState([]);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState(null);
@@ -33,9 +34,11 @@ export default function RolesPage() {
   const [error, setError] = useState("");
 
   async function loadData() {
-    const [rolesResponse, permissionsResponse] = await Promise.all([
+    const [rolesResponse, permissionsResponse, planPermissionsResponse] =
+      await Promise.all([
       fetch("/api/roles"),
       fetch("/api/permissions"),
+      fetch("/api/plans/current"),
     ]);
     if (!rolesResponse.ok) {
       throw new Error(await getErrorMessage(rolesResponse, "Não foi possível carregar os perfis."));
@@ -43,12 +46,22 @@ export default function RolesPage() {
     if (!permissionsResponse.ok) {
       throw new Error(await getErrorMessage(permissionsResponse, "Não foi possível carregar as permissões."));
     }
-    const [roleData, permissionData] = await Promise.all([
+    if (!planPermissionsResponse.ok) {
+      throw new Error(
+        await getErrorMessage(
+          planPermissionsResponse,
+          "Não foi possível carregar as permissões do plano."
+        )
+      );
+    }
+    const [roleData, permissionData, planPermissionData] = await Promise.all([
       rolesResponse.json(),
       permissionsResponse.json(),
+      planPermissionsResponse.json(),
     ]);
     setRoles(roleData);
     setPermissions(permissionData);
+    setPlanPermissions(planPermissionData);
   }
 
   useEffect(() => {
@@ -105,6 +118,16 @@ export default function RolesPage() {
 
   function isPermissionEnabled(permissionId, action) {
     const assignment = form.permissions.find(
+      (permission) => permission.permission_id === permissionId
+    );
+    if (action === "view") return Boolean(assignment);
+    return Boolean(assignment?.[`can_${action}`]);
+  }
+
+  function isPlanPermissionEnabled(permissionId, action) {
+    if (session?.user?.isSuperAdmin === true) return true;
+
+    const assignment = planPermissions.find(
       (permission) => permission.permission_id === permissionId
     );
     if (action === "view") return Boolean(assignment);
@@ -353,6 +376,11 @@ export default function RolesPage() {
                 hidden={modalTab !== "permissions"}
               >
                 <h3 className="mb-3 text-sm font-semibold">Permissões do perfil</h3>
+                {session?.user?.isSuperAdmin !== true && (
+                  <p className="mb-3 text-xs text-gray-500">
+                    As permissões desativadas não estão disponíveis no plano atual.
+                  </p>
+                )}
                 {Object.entries(permissionGroups).length === 0 ? (
                   <p className="text-sm text-gray-500">Não existem permissões disponíveis.</p>
                 ) : (
@@ -399,8 +427,22 @@ export default function RolesPage() {
                                           type="checkbox"
                                           aria-label={`${label}: ${permission.name}`}
                                           checked={isPermissionEnabled(permission.Id, action)}
+                                          disabled={
+                                            !isPlanPermissionEnabled(
+                                              permission.Id,
+                                              action
+                                            )
+                                          }
                                           onChange={() => togglePermission(permission.Id, action)}
-                                          className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-500"
+                                          title={
+                                            isPlanPermissionEnabled(
+                                              permission.Id,
+                                              action
+                                            )
+                                              ? undefined
+                                              : "Não disponível no plano atual"
+                                          }
+                                          className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                                         />
                                       </td>
                                     ))}

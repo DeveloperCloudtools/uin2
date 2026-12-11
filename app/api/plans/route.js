@@ -7,7 +7,13 @@ export async function GET() {
       select: {
         plan_id: true,
         name: true,
+        description: true,
+        price: true,
+        currency: true,
         is_active: true,
+        display_order: true,
+        created_at: true,
+        updated_at: true,
       },
     });
 
