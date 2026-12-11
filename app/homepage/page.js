@@ -106,6 +106,7 @@ export default function Homepage() {
   const [signupError, setSignupError] = useState("");
 
   const [showSignInModal, setShowSignInModal] = useState(false);
+  const [showEmptyMenuModal, setShowEmptyMenuModal] = useState(false);
 
   const [signInStep, setSignInStep] = useState("method");
 
@@ -877,8 +878,12 @@ export default function Homepage() {
       (item) => Number(item.outlet_id) === Number(outletId)
     );
 
-    if (outletMenus.length === 0 && isActive(outlet?.reservation)) {
-      openTableReservation(outletId);
+    if (outletMenus.length === 0) {
+      if (isActive(outlet?.reservation)) {
+        openTableReservation(outletId);
+      } else {
+        setShowEmptyMenuModal(true);
+      }
       return;
     }
 
@@ -952,6 +957,37 @@ export default function Homepage() {
 
   function openSubmenuContent(submenu) {
     router.push(`/homepage/outlet/submenu-${submenu.submenu_id}`);
+  }
+
+  function renderEmptyMenuModal() {
+    if (!showEmptyMenuModal) return null;
+
+    return (
+      <div
+        className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+        onClick={() => setShowEmptyMenuModal(false)}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="empty-menu-title"
+          className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <h2 id="empty-menu-title" className="text-lg font-semibold text-gray-900 mb-4">
+            Área em manutenção.<br></br> Por favor, tente novamente mais tarde.
+          </h2>
+          <button
+            type="button"
+            onClick={() => setShowEmptyMenuModal(false)}
+            className="mt-5 rounded-lg px-5 py-2 font-semibold text-white"
+            style={{ backgroundColor: theme.primary }}
+          >
+            Fechar
+          </button>
+        </div>
+      </div>
+    );
   }
 
   const theme = {
@@ -1807,6 +1843,7 @@ export default function Homepage() {
         </div>
 
         {!checkingSession && !isLoggedIn && renderLanguageSwitcher()}
+        {renderEmptyMenuModal()}
         <SignUpModal
           showSignUpModal={showSignUpModal}
           setShowSignUpModal={setShowSignUpModal}
@@ -2020,6 +2057,7 @@ export default function Homepage() {
         </div>
 
         {!checkingSession && !isLoggedIn && renderLanguageSwitcher()}
+        {renderEmptyMenuModal()}
         <SignUpModal
           showSignUpModal={showSignUpModal}
           setShowSignUpModal={setShowSignUpModal}
