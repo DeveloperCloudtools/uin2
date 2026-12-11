@@ -5,6 +5,7 @@ import Image from "next/image";
 import Editor from "@/components/editor/page.js";
 import { hasUnconfiguredProducts } from "@/components/editor/productContent";
 import Topbar from "@/components/layout/Topbar";
+import PlanLimitModal from "@/components/PlanLimitModal";
 import { QRCodeCanvas } from "qrcode.react";
 import { IoQrCode } from "react-icons/io5";
 import { useOrderableRows } from "@/hooks/useOrderableRows";
@@ -69,6 +70,7 @@ export default function MenusPage() {
   const [imageLibrarySearch, setImageLibrarySearch] = useState("");
   const [isLoadingImageLibrary, setIsLoadingImageLibrary] = useState(false);
   const [imageLibraryError, setImageLibraryError] = useState("");
+  const [planLimitMessage, setPlanLimitMessage] = useState("");
 
   const filteredLibraryImages = imageLibrary.filter((image) =>
     (image.key.split("/").pop() || image.key)
@@ -355,6 +357,10 @@ export default function MenusPage() {
 
       const result = await response.json();
       if (!response.ok) {
+        if (result?.code === "PLAN_LIMIT_EXCEEDED") {
+          setPlanLimitMessage(result.error);
+          return;
+        }
         throw new Error(result.error || "Erro ao guardar menu.");
       }
 
@@ -403,6 +409,10 @@ export default function MenusPage() {
       const result = await response.json();
 
       if (!response.ok) {
+        if (result?.code === "PLAN_LIMIT_EXCEEDED") {
+          setPlanLimitMessage(result.error);
+          return;
+        }
         throw new Error(result.error || "Erro ao atualizar estado do menu.");
       }
 
@@ -972,6 +982,11 @@ export default function MenusPage() {
           </div>
         </div>
       )}
+
+      <PlanLimitModal
+        message={planLimitMessage}
+        onClose={() => setPlanLimitMessage("")}
+      />
 
     </div>
   );

@@ -49,7 +49,7 @@ function getPasswordFieldErrors(message) {
   if (
     message === "A nova palavra-passe deve ser diferente da atual." ||
     message ===
-      "A palavra-passe nova deve ter pelo menos 8 caracteres e no máximo 72 bytes."
+    "A palavra-passe nova deve ter pelo menos 8 caracteres e no máximo 72 bytes."
   ) {
     return { newPassword: true };
   }
@@ -173,6 +173,15 @@ export default function UsersBOPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (planExpirationDate) {
+      setCreateForm((current) => ({
+        ...current,
+        expired_at: current.expired_at || planExpirationDate,
+      }));
+    }
+  }, [planExpirationDate]);
+
   const permissionGroups = useMemo(
     () =>
       permissions.reduce((groups, permission) => {
@@ -197,8 +206,8 @@ export default function UsersBOPage() {
   );
   const expirationDateHint = planExpirationDate
     ? `A validade não pode ultrapassar ${new Date(
-        `${planExpirationDate}T00:00:00.000Z`
-      ).toLocaleDateString("pt-PT")}. Deixe vazio para não definir uma data de expiração.`
+      `${planExpirationDate}T00:00:00.000Z`
+    ).toLocaleDateString("pt-PT")}. Deixe vazio para não definir uma data de expiração.`
     : "Deixe vazio para não definir uma data de expiração.";
 
   function openCreateUser() {
@@ -207,8 +216,9 @@ export default function UsersBOPage() {
       password: "",
       confirmPassword: "",
       user_type_id: "",
-      expired_at: "",
+      expired_at: planExpirationDate || "",
     });
+
     setShowCreatePassword(false);
     setShowConfirmCreatePassword(false);
     setError("");
@@ -250,43 +260,55 @@ export default function UsersBOPage() {
     setError("");
   }
 
-  async function createUser(event) {
-    event.preventDefault();
-    setError("");
+ async function createUser(event) {
+  event.preventDefault();
+  setError("");
 
-    if (createForm.password !== createForm.confirmPassword) {
-      setError("As palavras-passe não coincidem.");
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const response = await fetch("/api/users/bo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: createForm.username,
-          password: createForm.password,
-          user_type_id: Number(createForm.user_type_id),
-          expired_at: createForm.expired_at || null,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(
-          await getErrorMessage(response, "Não foi possível criar o utilizador.")
-        );
-      }
-
-      await loadData();
-      setShowCreateModal(false);
-    } catch (createError) {
-      console.error(createError);
-      setError(createError.message);
-    } finally {
-      setSaving(false);
-    }
+  // Validar se a data não ultrapassa a validade do plano
+  if (
+    createForm.expired_at &&
+    planExpirationDate &&
+    createForm.expired_at > planExpirationDate
+  ) {
+    setError(
+      "A data de expiração não pode ultrapassar a validade do plano."
+    );
+    return;
   }
+
+  if (createForm.password !== createForm.confirmPassword) {
+    setError("As palavras-passe não coincidem.");
+    return;
+  }
+
+  setSaving(true);
+  try {
+    const response = await fetch("/api/users/bo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: createForm.username,
+        password: createForm.password,
+        user_type_id: Number(createForm.user_type_id),
+        expired_at: createForm.expired_at || null,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        await getErrorMessage(response, "Não foi possível criar o utilizador.")
+      );
+    }
+
+    await loadData();
+    setShowCreateModal(false);
+  } catch (createError) {
+    console.error(createError);
+    setError(createError.message);
+  } finally {
+    setSaving(false);
+  }
+}
 
   async function saveUser(event) {
     event.preventDefault();
@@ -449,19 +471,18 @@ export default function UsersBOPage() {
                 </td>
                 <td className="p-4">{user.role?.userName || "Sem role"}</td>
                 <td className="p-4">
-                 <span
-  className={`inline-flex items-center justify-center rounded-md px-2 py-1 shadow-md ${
-    user.active
-      ? "bg-green-100 text-green-700 shadow-green-300/60"
-      : "bg-red-100 text-red-700 shadow-red-300/60"
-  }`}
->
-  {user.active ? (
-    <FaCheck className="h-3 w-3" />
-  ) : (
-    <MdClose className="h-3 w-3" />
-  )}
-</span>
+                  <span
+                    className={`inline-flex items-center justify-center rounded-md px-2 py-1 shadow-md ${user.active
+                        ? "bg-green-100 text-green-700 shadow-green-300/60"
+                        : "bg-red-100 text-red-700 shadow-red-300/60"
+                      }`}
+                  >
+                    {user.active ? (
+                      <FaCheck className="h-3 w-3" />
+                    ) : (
+                      <MdClose className="h-3 w-3" />
+                    )}
+                  </span>
                 </td>
                 <td className="p-4 text-gray-600">{formatDate(user.last_login)}</td>
                 <td className="p-4 text-right">
@@ -703,11 +724,10 @@ export default function UsersBOPage() {
                       setPasswordMessage("");
                       setPasswordFieldErrors({});
                     }}
-                    className={`border-b-2 px-4 py-2 text-sm font-medium ${
-                      modalTab === tab
+                    className={`border-b-2 px-4 py-2 text-sm font-medium ${modalTab === tab
                         ? "border-red-500 text-red-600"
                         : "border-transparent text-gray-500 hover:text-gray-700"
-                    }`}
+                      }`}
                   >
                     {label}
                   </button>
@@ -876,8 +896,8 @@ export default function UsersBOPage() {
                                           action === "view"
                                             ? Boolean(assignment)
                                             : Boolean(
-                                                assignment?.[`can_${action}`]
-                                              );
+                                              assignment?.[`can_${action}`]
+                                            );
 
                                         return (
                                           <td
@@ -955,11 +975,10 @@ export default function UsersBOPage() {
                               setPasswordMessage("");
                               setPasswordFieldErrors({});
                             }}
-                            className={`h-11 w-full rounded-lg border px-3 pr-10 font-normal ${
-                              passwordFieldErrors[valueKey]
+                            className={`h-11 w-full rounded-lg border px-3 pr-10 font-normal ${passwordFieldErrors[valueKey]
                                 ? "border-red-500"
                                 : "border-gray-300"
-                            }`}
+                              }`}
                           />
                           <button
                             type="button"

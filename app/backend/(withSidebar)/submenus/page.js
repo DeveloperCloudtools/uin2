@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Topbar from "@/components/layout/Topbar";
+import PlanLimitModal from "@/components/PlanLimitModal";
 import Editor from "@/components/editor/page.js";
 import { hasUnconfiguredProducts } from "@/components/editor/productContent";
 import { QRCodeCanvas } from "qrcode.react";
@@ -66,6 +67,7 @@ export default function SubmenusPage() {
   const [imageLibrarySearch, setImageLibrarySearch] = useState("");
   const [isLoadingImageLibrary, setIsLoadingImageLibrary] = useState(false);
   const [imageLibraryError, setImageLibraryError] = useState("");
+  const [planLimitMessage, setPlanLimitMessage] = useState("");
 
   const filteredLibraryImages = imageLibrary.filter((image) =>
     (image.key.split("/").pop() || image.key)
@@ -339,7 +341,14 @@ export default function SubmenusPage() {
         body: JSON.stringify(payload),
       });
 
-      if (!response.ok) throw new Error("Save failed");
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        if (result?.code === "PLAN_LIMIT_EXCEEDED") {
+          setPlanLimitMessage(result.error);
+          return;
+        }
+        throw new Error(result?.error || "Save failed");
+      }
 
       await fetchSubmenus();
 
@@ -373,7 +382,7 @@ export default function SubmenusPage() {
   }
 
   async function toggleVisible(submenu) {
-    await fetch(`/api/submenus/${submenu.submenu_id}`, {
+    const response = await fetch(`/api/submenus/${submenu.submenu_id}`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -382,6 +391,15 @@ export default function SubmenusPage() {
         visible: !submenu.visible,
       }),
     });
+    const result = await response.json().catch(() => null);
+    if (!response.ok) {
+      if (result?.code === "PLAN_LIMIT_EXCEEDED") {
+        setPlanLimitMessage(result.error);
+        return;
+      }
+      alert(result?.error || "Erro ao atualizar estado do submenu.");
+      return;
+    }
 
     fetchSubmenus();
   }
@@ -929,6 +947,11 @@ export default function SubmenusPage() {
           </div>
         </div>
       )}
+
+      <PlanLimitModal
+        message={planLimitMessage}
+        onClose={() => setPlanLimitMessage("")}
+      />
 
     </div>
   );

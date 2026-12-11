@@ -5,6 +5,9 @@ import {
 } from "@/lib/outletReservationItems";
 import { syncOutletAvailability } from "@/lib/availability";
 import { normalizeSelectedReservationShiftIndexes } from "@/lib/reservationShifts";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth-options";
+import { validatePlanActiveLimit } from "@/lib/planLimits.mjs";
 
 function toBooleanFlag(value) {
   return value === true || value === 1 || value === "1";
@@ -89,6 +92,24 @@ export async function PUT(req, context) {
 
     if (!existingOutlet) {
       return Response.json({ error: "Outlet não encontrado" }, { status: 404 });
+    }
+    const session = await getServerSession(authOptions);
+    const limitError = await validatePlanActiveLimit({
+      prisma,
+      limitField: "outlet_limit",
+      modelName: "outlets",
+      idField: "outlet_id",
+      itemId: id,
+      currentVisible: existingOutlet.visible,
+      requestedVisible: body.visible ?? true,
+      isSuperAdmin: session?.user?.isSuperAdmin === true,
+      label: "outlet",
+    });
+    if (limitError) {
+      return Response.json(
+        { error: limitError, code: "PLAN_LIMIT_EXCEEDED" },
+        { status: 400 }
+      );
     }
 
     const referencedSnapshot = existingOutlet.reservation_item_id

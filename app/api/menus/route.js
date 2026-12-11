@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getNextOrderId, reorderRecords } from "@/lib/orderIds";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth-options";
+import { validatePlanActiveLimit } from "@/lib/planLimits.mjs";
 
 export async function GET() {
   try {
@@ -16,6 +19,23 @@ export async function GET() {
 export async function POST(req) {
   try {
     const body = await req.json();
+    const session = await getServerSession(authOptions);
+    const limitError = await validatePlanActiveLimit({
+      prisma,
+      limitField: "menu_limit",
+      modelName: "Menus",
+      idField: "menu_id",
+      currentVisible: false,
+      requestedVisible: true,
+      isSuperAdmin: session?.user?.isSuperAdmin === true,
+      label: "menu",
+    });
+    if (limitError) {
+      return Response.json(
+        { error: limitError, code: "PLAN_LIMIT_EXCEEDED" },
+        { status: 400 }
+      );
+    }
     const outletId = Number(body.outlet_id);
 
     if (!Number.isInteger(outletId) || outletId <= 0) {

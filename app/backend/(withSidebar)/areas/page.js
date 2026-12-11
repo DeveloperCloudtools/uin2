@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Topbar from "@/components/layout/Topbar";
+import PlanLimitModal from "@/components/PlanLimitModal";
 import { useOrderableRows } from "@/hooks/useOrderableRows";
 import {
   LuGripVertical,
@@ -51,6 +52,7 @@ export default function AreasPage() {
   const [imageLibrarySearch, setImageLibrarySearch] = useState("");
   const [isLoadingImageLibrary, setIsLoadingImageLibrary] = useState(false);
   const [imageLibraryError, setImageLibraryError] = useState("");
+  const [planLimitMessage, setPlanLimitMessage] = useState("");
 
   const filteredLibraryImages = imageLibrary.filter((image) =>
     (image.key.split("/").pop() || image.key)
@@ -236,7 +238,14 @@ export default function AreasPage() {
         body: JSON.stringify(payload),
       });
 
-      if (!response.ok) throw new Error("Save failed");
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        if (result?.code === "PLAN_LIMIT_EXCEEDED") {
+          setPlanLimitMessage(result.error);
+          return;
+        }
+        throw new Error(result?.error || "Save failed");
+      }
 
       await fetchAreas();
 
@@ -270,7 +279,7 @@ export default function AreasPage() {
   }
 
   async function toggleVisible(cat) {
-    await fetch(`/api/areas/${cat.area_id}`, {
+    const response = await fetch(`/api/areas/${cat.area_id}`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -279,6 +288,15 @@ export default function AreasPage() {
         visible: !cat.visible,
       }),
     });
+    const result = await response.json().catch(() => null);
+    if (!response.ok) {
+      if (result?.code === "PLAN_LIMIT_EXCEEDED") {
+        setPlanLimitMessage(result.error);
+        return;
+      }
+      alert(result?.error || "Erro ao atualizar estado da área.");
+      return;
+    }
 
     fetchAreas();
   }
@@ -608,6 +626,11 @@ export default function AreasPage() {
           </section>
         </div>
       )}
+
+      <PlanLimitModal
+        message={planLimitMessage}
+        onClose={() => setPlanLimitMessage("")}
+      />
 
     </div>
   );

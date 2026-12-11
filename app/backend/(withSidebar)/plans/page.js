@@ -13,6 +13,16 @@ const emptyForm = {
   is_active: true,
   display_order: "0",
   permissions: [],
+  conditions: {
+    area_limit: "",
+    outlet_limit: "",
+    menu_limit: "",
+    submenu_limit: "",
+    area_unlimited: true,
+    outlet_unlimited: true,
+    menu_unlimited: true,
+    submenu_unlimited: true,
+  },
 };
 
 const permissionActions = [
@@ -20,6 +30,13 @@ const permissionActions = [
   ["insert", "Inserir"],
   ["edit", "Editar"],
   ["delete", "Apagar"],
+];
+
+const conditionFields = [
+  ["area", "Áreas"],
+  ["outlet", "Outlets"],
+  ["menu", "Menus"],
+  ["submenu", "Submenus"],
 ];
 
 async function getErrorMessage(response, fallback) {
@@ -132,6 +149,15 @@ export default function PlansPage() {
           can_edit: permission.can_edit,
           can_delete: permission.can_delete,
         })),
+        conditions: Object.fromEntries(
+          conditionFields.flatMap(([key]) => {
+            const limit = planDetails.PlanConditions?.[`${key}_limit`];
+            return [
+              [`${key}_limit`, limit == null ? "" : String(limit)],
+              [`${key}_unlimited`, limit == null],
+            ];
+          })
+        ),
       });
     } catch (loadError) {
       console.error(loadError);
@@ -144,6 +170,21 @@ export default function PlansPage() {
     setForm((current) => ({
       ...current,
       [name]: type === "checkbox" ? checked : value,
+    }));
+  }
+
+  function handleConditionChange(event) {
+    const { name, value, checked, type } = event.target;
+    const isUnlimited = name.endsWith("_unlimited");
+    const key = name.replace(/_unlimited$/, "");
+
+    setForm((current) => ({
+      ...current,
+      conditions: {
+        ...current.conditions,
+        [name]: type === "checkbox" ? checked : value,
+        ...(isUnlimited && checked ? { [`${key}_limit`]: "" } : {}),
+      },
     }));
   }
 
@@ -361,6 +402,7 @@ export default function PlansPage() {
                 {[
                   ["details", "Detalhes"],
                   ["permissions", "Permissões"],
+                  ["conditions", "Condições"],
                 ].map(([tab, label]) => (
                   <button
                     key={tab}
@@ -515,6 +557,47 @@ export default function PlansPage() {
                     ))}
                   </div>
                 )}
+              </section>
+
+              <section
+                id="plan-panel-conditions"
+                role="tabpanel"
+                aria-labelledby="plan-tab-conditions"
+                hidden={modalTab !== "conditions"}
+                className="grid gap-4 sm:grid-cols-2"
+              >
+                {conditionFields.map(([key, label]) => (
+                  <div key={key} className="rounded-lg border border-gray-200 p-4">
+                    <p className="mb-3 font-medium text-gray-800">{label}</p>
+                    <label className="mb-3 flex items-center gap-2 text-sm text-gray-700">
+                      <input
+                        name={`${key}_unlimited`}
+                        type="checkbox"
+                        checked={form.conditions[`${key}_unlimited`]}
+                        onChange={handleConditionChange}
+                        className="h-4 w-4"
+                      />
+                      Ilimitado
+                    </label>
+                    <label className="flex flex-col gap-1 text-sm text-gray-700">
+                      Limite ativo
+                      <input
+                        name={`${key}_limit`}
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={form.conditions[`${key}_limit`]}
+                        onChange={handleConditionChange}
+                        disabled={form.conditions[`${key}_unlimited`]}
+                        required={
+                          modalTab === "conditions" &&
+                          !form.conditions[`${key}_unlimited`]
+                        }
+                        className="h-10 rounded-lg border border-gray-300 px-3 disabled:cursor-not-allowed disabled:bg-gray-100"
+                      />
+                    </label>
+                  </div>
+                ))}
               </section>
 
               {error && (

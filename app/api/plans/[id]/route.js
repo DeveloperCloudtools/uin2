@@ -72,6 +72,31 @@ function validatePermissions(value) {
   return { data: value };
 }
 
+function validateConditions(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { error: "As condições do plano são inválidas." };
+  }
+
+  const fields = ["area_limit", "outlet_limit", "menu_limit", "submenu_limit"];
+  const data = {};
+
+  for (const field of fields) {
+    const rawValue = value[field];
+    if (rawValue === null || rawValue === "") {
+      data[field] = null;
+      continue;
+    }
+
+    const limit = Number(rawValue);
+    if (!Number.isSafeInteger(limit) || limit < 0 || limit > 100000) {
+      return { error: "Os limites das condições devem ser números inteiros válidos." };
+    }
+    data[field] = limit;
+  }
+
+  return { data };
+}
+
 async function requireSuperAdmin() {
   const session = await getServerSession(authOptions);
   return session?.user?.isSuperAdmin === true;
@@ -100,6 +125,7 @@ export async function GET(_request, context) {
             can_delete: true,
           },
         },
+        PlanConditions: true,
       },
     });
 
@@ -132,6 +158,7 @@ export async function PUT(request, context) {
     const body = await request.json();
     const planValidation = validatePlan(body);
     const permissionValidation = validatePermissions(body.permissions);
+    const conditionValidation = validateConditions(body.conditions);
 
     if (planValidation.error) {
       return Response.json({ error: planValidation.error }, { status: 400 });
@@ -139,6 +166,12 @@ export async function PUT(request, context) {
     if (permissionValidation.error) {
       return Response.json(
         { error: permissionValidation.error },
+        { status: 400 }
+      );
+    }
+    if (conditionValidation.error) {
+      return Response.json(
+        { error: conditionValidation.error },
         { status: 400 }
       );
     }
@@ -178,6 +211,14 @@ export async function PUT(request, context) {
           })),
         });
       }
+      await transaction.planConditions.upsert({
+        where: { plan_id: planId },
+        create: {
+          plan_id: planId,
+          ...conditionValidation.data,
+        },
+        update: conditionValidation.data,
+      });
 
       return transaction.plans.findUnique({
         where: { plan_id: planId },
@@ -190,6 +231,7 @@ export async function PUT(request, context) {
               can_delete: true,
             },
           },
+          PlanConditions: true,
         },
       });
     });

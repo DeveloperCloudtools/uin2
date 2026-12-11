@@ -1,4 +1,7 @@
 import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth-options";
+import { validatePlanActiveLimit } from "@/lib/planLimits.mjs";
 
 // UPDATE
 export async function PUT(req, context) {
@@ -6,6 +9,31 @@ export async function PUT(req, context) {
   const id = Number(params.id);
 
   const body = await req.json();
+  const existing = await prisma.Areas.findUnique({
+    where: { area_id: id },
+    select: { visible: true },
+  });
+  if (!existing) {
+    return Response.json({ error: "Área não encontrada." }, { status: 404 });
+  }
+  const session = await getServerSession(authOptions);
+  const limitError = await validatePlanActiveLimit({
+    prisma,
+    limitField: "area_limit",
+    modelName: "Areas",
+    idField: "area_id",
+    itemId: id,
+    currentVisible: existing.visible,
+    requestedVisible: body.visible,
+    isSuperAdmin: session?.user?.isSuperAdmin === true,
+    label: "área",
+  });
+  if (limitError) {
+    return Response.json(
+      { error: limitError, code: "PLAN_LIMIT_EXCEEDED" },
+      { status: 400 }
+    );
+  }
 
   const updated = await prisma.Areas.update({
     where: { area_id: id },

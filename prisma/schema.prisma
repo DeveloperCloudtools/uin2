@@ -340,7 +340,7 @@ model Items {
   item_description3      String?                  @db.VarChar(150)
   item_description4      String?                  @db.VarChar(150)
   item_description5      String?                  @db.VarChar(150)
-  item_image_url         String?                  @db.VarChar(2048)
+  item_image_url         String?                  @db.VarChar(150)
   item_type              String?                  @db.VarChar(45)
   item_price             String?                  @db.VarChar(45)
   reservation            String?                  @db.VarChar(1)
@@ -420,7 +420,7 @@ model OutletItems {
   item_description3                 String?                @db.VarChar(150)
   item_description4                 String?                @db.VarChar(150)
   item_description5                 String?                @db.VarChar(150)
-  item_image_url                    String?                @db.VarChar(2048)
+  item_image_url                    String?                @db.VarChar(150)
   item_type                         String?                @db.VarChar(45)
   item_price                        Decimal?               @db.Decimal(10, 2)
   reservation                       String?                @db.VarChar(1)
@@ -706,6 +706,7 @@ model plans {
   display_order   Int?              @default(0)
   created_at      DateTime?         @default(now()) @db.Timestamp(0)
   updated_at      DateTime?         @default(now()) @updatedAt @db.Timestamp(0)
+  PlanConditions  PlanConditions?
   PlanPermissions PlanPermissions[]
 }
 
@@ -721,6 +722,15 @@ model PlanPermissions {
 
   @@unique([plan_id, permission_id], map: "UQ_PlanPermission")
   @@index([permission_id], map: "permission_id")
+}
+
+model PlanConditions {
+  plan_id       Int   @id
+  area_limit    Int?
+  outlet_limit  Int?
+  menu_limit    Int?
+  submenu_limit Int?
+  Plans         plans @relation(fields: [plan_id], references: [plan_id], onDelete: Cascade, onUpdate: NoAction, map: "PlanConditions_ibfk_1")
 }
 
 enum UserPermissions_effect {

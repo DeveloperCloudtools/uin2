@@ -6,6 +6,9 @@ import {
 import { syncOutletAvailability } from "@/lib/availability";
 import { normalizeSelectedReservationShiftIndexes } from "@/lib/reservationShifts";
 import { reorderRecords } from "@/lib/orderIds";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth-options";
+import { validatePlanActiveLimit } from "@/lib/planLimits.mjs";
 
 function toBooleanFlag(value) {
   return value === true || value === 1 || value === "1";
@@ -103,6 +106,23 @@ export async function GET() {
 export async function POST(req) {
   try {
     const body = await req.json();
+    const session = await getServerSession(authOptions);
+    const limitError = await validatePlanActiveLimit({
+      prisma,
+      limitField: "outlet_limit",
+      modelName: "outlets",
+      idField: "outlet_id",
+      currentVisible: false,
+      requestedVisible: true,
+      isSuperAdmin: session?.user?.isSuperAdmin === true,
+      label: "outlet",
+    });
+    if (limitError) {
+      return Response.json(
+        { error: limitError, code: "PLAN_LIMIT_EXCEEDED" },
+        { status: 400 }
+      );
+    }
 
     const {
       outlet_name1,

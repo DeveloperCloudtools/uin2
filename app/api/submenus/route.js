@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getNextOrderId, reorderRecords } from "@/lib/orderIds";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth-options";
+import { validatePlanActiveLimit } from "@/lib/planLimits.mjs";
 
 export async function GET() {
   const submenus = await prisma.submenus.findMany({
@@ -10,6 +13,23 @@ export async function GET() {
 
 export async function POST(req) {
   const body = await req.json();
+  const session = await getServerSession(authOptions);
+  const limitError = await validatePlanActiveLimit({
+    prisma,
+    limitField: "submenu_limit",
+    modelName: "Submenus",
+    idField: "submenu_id",
+    currentVisible: false,
+    requestedVisible: true,
+    isSuperAdmin: session?.user?.isSuperAdmin === true,
+    label: "submenu",
+  });
+  if (limitError) {
+    return Response.json(
+      { error: limitError, code: "PLAN_LIMIT_EXCEEDED" },
+      { status: 400 }
+    );
+  }
 
   const created = await prisma.submenus.create({
     data: {

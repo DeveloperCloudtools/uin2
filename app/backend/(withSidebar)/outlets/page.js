@@ -5,6 +5,7 @@ import Image from "next/image";
 import Editor from "@/components/editor/page.js";
 import CreateOutletAccessPointModal from "@/components/accessPoints/CreateOutletAccessPointModal";
 import ItemModal from "@/components/items/ItemModal";
+import PlanLimitModal from "@/components/PlanLimitModal";
 import Topbar from "@/components/layout/Topbar";
 import BulkReplicateModal from "@/components/schedules/BulkReplicateModal";
 import { getReservationShifts } from "@/lib/reservationShifts";
@@ -277,6 +278,7 @@ export default function OutletsPage() {
   });
 
   const [showModal, setShowModal] = useState(false);
+  const [planLimitMessage, setPlanLimitMessage] = useState("");
   const [showCreateScheduleModal, setShowCreateScheduleModal] = useState(false);
   const [showBulkReplicateModal, setShowBulkReplicateModal] = useState(false);
   const [scheduleDraft, setScheduleDraft] = useState(createEmptyScheduleDraft);
@@ -1305,6 +1307,10 @@ export default function OutletsPage() {
 
         if (!response.ok) {
           const result = await response.json().catch(() => null);
+          if (result?.code === "PLAN_LIMIT_EXCEEDED") {
+            setPlanLimitMessage(result.error);
+            return;
+          }
           throw new Error(result?.error || "Não foi possível criar o outlet.");
         }
         const createdOutlet = await response.json();
@@ -1329,6 +1335,10 @@ export default function OutletsPage() {
 
         if (!response.ok) {
           const result = await response.json().catch(() => null);
+          if (result?.code === "PLAN_LIMIT_EXCEEDED") {
+            setPlanLimitMessage(result.error);
+            return;
+          }
           throw new Error(result?.error || "Não foi possível guardar o outlet.");
         }
       }
@@ -1406,6 +1416,10 @@ export default function OutletsPage() {
       const result = await response.json();
 
       if (!response.ok) {
+        if (result?.code === "PLAN_LIMIT_EXCEEDED") {
+          setPlanLimitMessage(result.error);
+          return;
+        }
         throw new Error(result.error || "Erro ao atualizar estado do outlet.");
       }
 
@@ -2873,6 +2887,11 @@ export default function OutletsPage() {
           onConfirm={replicateScheduleDraftToDays}
         />
       )}
+
+      <PlanLimitModal
+        message={planLimitMessage}
+        onClose={() => setPlanLimitMessage("")}
+      />
 
     </div>
   );
