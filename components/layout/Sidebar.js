@@ -56,7 +56,7 @@ const sidebarSections = [
         ],
       },
       {
-        name: "Gestão de produtos",
+        name: "Gestão de itens",
         icon: LuUtensils,
         children: [
           { name: "Grupos de itens", path: "/backend/productGroups" },
