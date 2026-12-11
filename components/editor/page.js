@@ -25,6 +25,13 @@ import ImageWithDelete, {
 import ProductNode from "./ProductNode";
 import "./editor.css";
 
+const MAX_EDITOR_IMAGE_SIZE = 850 * 1024;
+const SUPPORTED_EDITOR_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
 function normalizeInlineImages(value) {
   if (Array.isArray(value)) {
     return value.map(normalizeInlineImages);
@@ -381,6 +388,7 @@ export default function Editor({
   const [imageUploadError, setImageUploadError] = useState("");
   const [showImageModal, setShowImageModal] = useState(false);
   const [imageModalView, setImageModalView] = useState("options");
+  const [isImageDragOver, setIsImageDragOver] = useState(false);
   const [imageGallery, setImageGallery] = useState([]);
   const [imageGallerySearch, setImageGallerySearch] = useState("");
   const [isLoadingImageGallery, setIsLoadingImageGallery] = useState(false);
@@ -845,11 +853,7 @@ export default function Editor({
     }
   }
 
-  async function uploadEditorImages(event) {
-    const input = event.currentTarget;
-    const files = Array.from(input.files || []);
-    input.value = "";
-
+  async function uploadEditorImages(files) {
     if (files.length === 0) return;
 
     setShowImageModal(false);
@@ -860,12 +864,27 @@ export default function Editor({
 
     const images = [];
     const failures = [];
+    const validFiles = files.filter((file) => {
+      if (!SUPPORTED_EDITOR_IMAGE_TYPES.has(file.type.toLowerCase())) {
+        failures.push(
+          `${file.name}: formato não suportado. Utilize PNG, JPG, JPEG ou WEBP.`
+        );
+        return false;
+      }
+
+      if (file.size > MAX_EDITOR_IMAGE_SIZE) {
+        failures.push(`${file.name}: a imagem excede 850 KB.`);
+        return false;
+      }
+
+      return true;
+    });
 
     try {
-      for (let index = 0; index < files.length; index += 1) {
-        const file = files[index];
+      for (let index = 0; index < validFiles.length; index += 1) {
+        const file = validFiles[index];
         setImageUploadStatus(
-          `A carregar imagem ${index + 1} de ${files.length}...`
+          `A carregar imagem ${index + 1} de ${validFiles.length}...`
         );
 
         try {
@@ -1391,12 +1410,16 @@ export default function Editor({
         <input
           ref={editorImageInputRef}
           type="file"
-          accept="image/*"
+          accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
           multiple
           disabled={isUploadingImages}
           className="hidden"
           id="image-upload"
-          onChange={uploadEditorImages}
+          onChange={(event) => {
+            const files = Array.from(event.currentTarget.files || []);
+            event.currentTarget.value = "";
+            uploadEditorImages(files);
+          }}
         />
 
         <button
@@ -1495,8 +1518,35 @@ export default function Editor({
                 <button
                   type="button"
                   onClick={() => editorImageInputRef.current?.click()}
+                  onDragEnter={(event) => {
+                    if (Array.from(event.dataTransfer.types).includes("Files")) {
+                      event.preventDefault();
+                      setIsImageDragOver(true);
+                    }
+                  }}
+                  onDragOver={(event) => {
+                    if (Array.from(event.dataTransfer.types).includes("Files")) {
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = "copy";
+                      setIsImageDragOver(true);
+                    }
+                  }}
+                  onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) {
+                      setIsImageDragOver(false);
+                    }
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    setIsImageDragOver(false);
+                    uploadEditorImages(Array.from(event.dataTransfer.files || []));
+                  }}
                   disabled={isUploadingImages}
-                  className="flex min-h-40 flex-col items-center justify-center rounded-xl border border-gray-200 p-6 text-center transition hover:border-red-400 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  className={`flex min-h-40 flex-col items-center justify-center rounded-xl border p-6 text-center transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                    isImageDragOver
+                      ? "border-red-500 bg-red-50 ring-2 ring-red-200"
+                      : "border-gray-200 hover:border-red-400 hover:bg-red-50"
+                  }`}
                 >
                   <LuUpload
                     aria-hidden="true"
@@ -1506,7 +1556,13 @@ export default function Editor({
                     Carregar imagens
                   </span>
                   <span className="mt-1 text-sm text-gray-500">
-                    Selecione uma ou várias imagens do dispositivo.
+                    {isImageDragOver
+                      ? "Solte aqui uma ou várias imagens."
+                      : "Selecione ou arraste uma ou várias imagens para aqui."}
+                  </span>
+                  <span className="mt-2 text-xs text-gray-500">
+                    Formatos suportados: PNG, JPG, JPEG ou WEBP. Máximo de 850
+                    KB por imagem.
                   </span>
                 </button>
                 <button
