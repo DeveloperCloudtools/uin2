@@ -127,6 +127,7 @@ export default function OutletPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [expandedMenuId, setExpandedMenuId] = useState(null);
   const [itemDetailsProduct, setItemDetailsProduct] = useState(null);
+  const [itemDetailsReviewRating, setItemDetailsReviewRating] = useState(0);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [orderQuantity, setOrderQuantity] = useState(1);
   const [isOrdering, setIsOrdering] = useState(false);
@@ -363,8 +364,9 @@ export default function OutletPage() {
       TextAlign,
       Underline,
       ProductNode.configure({
-        showReviewRating: true,
+        showReviewRating: false,
         onProductClick: (productId, sourceItemId, product) => {
+          setItemDetailsReviewRating(0);
           setItemDetailsProduct({ ...product, productId, sourceItemId });
         },
         onProductOrder: openOrderConfirmation,
@@ -734,6 +736,31 @@ export default function OutletPage() {
               <p className="product-details-description">
                 {itemDetailsProduct.description}
               </p>
+            )}
+            {itemDetailsProduct.productType === "Review" && (
+              <div
+                className="product-details-review-rating"
+                role="group"
+                aria-label={`Avalie ${itemDetailsProduct.name || "este item"} de 1 a 5 estrelas`}
+              >
+                {Array.from({ length: 5 }, (_, index) => {
+                  const value = index + 1;
+                  const isSelected = value <= itemDetailsReviewRating;
+
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`product-details-review-star${isSelected ? " is-selected" : ""}`}
+                      aria-label={`Selecionar ${value} ${value === 1 ? "estrela" : "estrelas"}`}
+                      aria-pressed={itemDetailsReviewRating === value}
+                      onClick={() => setItemDetailsReviewRating(value)}
+                    >
+                      {isSelected ? "★" : "☆"}
+                    </button>
+                  );
+                })}
+              </div>
             )}
             {itemDetailsProduct.productType === "Produto" &&
               itemDetailsPrice !== null && (

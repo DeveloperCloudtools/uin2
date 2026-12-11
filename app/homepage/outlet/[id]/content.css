@@ -470,6 +470,26 @@
   overflow-wrap: anywhere;
 }
 
+.product-details-review-rating {
+  display: flex;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.product-details-review-star {
+  border: 0;
+  padding: 0;
+  color: #9ca3af;
+  background: transparent;
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.product-details-review-star.is-selected {
+  color: #f59e0b;
+}
+
 .product-details-price {
   margin: 14px 0 0;
   color: #111827;
@@ -495,6 +515,7 @@
 }
 
 .product-details-close:focus-visible,
+.product-details-review-star:focus-visible,
 .product-details-order:focus-visible {
   outline: 2px solid #111827;
   outline-offset: 2px;
