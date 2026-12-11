@@ -4,7 +4,104 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Topbar from "@/components/layout/Topbar";
 import CharacterCounter from "@/components/items/CharacterCounter";
-import { LuImage, LuRefreshCw, LuUpload, LuX } from "react-icons/lu";
+import {
+  LuAccessibility,
+  LuAirVent,
+  LuAlarmClock,
+  LuApple,
+  LuBaby,
+  LuBaggageClaim,
+  LuBath,
+  LuBedDouble,
+  LuBedSingle,
+  LuBeer,
+  LuBell,
+  LuBellRing,
+  LuBike,
+  LuBookOpen,
+  LuBriefcaseBusiness,
+  LuBuilding2,
+  LuBus,
+  LuCakeSlice,
+  LuCamera,
+  LuCandy,
+  LuCar,
+  LuCarrot,
+  LuCherry,
+  LuChefHat,
+  LuCheck,
+  LuCircleHelp,
+  LuCircleParking,
+  LuCigarette,
+  LuClipboardList,
+  LuClock3,
+  LuCoffee,
+  LuConciergeBell,
+  LuCookie,
+  LuCookingPot,
+  LuCreditCard,
+  LuCroissant,
+  LuCupSoda,
+  LuDoorClosed,
+  LuDoorOpen,
+  LuDrumstick,
+  LuDumbbell,
+  LuEgg,
+  LuFan,
+  LuFish,
+  LuFlower2,
+  LuGift,
+  LuHandPlatter,
+  LuGlassWater,
+  LuGlobe,
+  LuHeart,
+  LuHotel,
+  LuHouse,
+  LuIceCreamBowl,
+  LuImage,
+  LuInfo,
+  LuKeyRound,
+  LuLamp,
+  LuMail,
+  LuMap,
+  LuMapPin,
+  LuMicrowave,
+  LuMilk,
+  LuMoon,
+  LuMusic,
+  LuPawPrint,
+  LuPartyPopper,
+  LuPhone,
+  LuPizza,
+  LuPlane,
+  LuRefrigerator,
+  LuRefreshCw,
+  LuSalad,
+  LuSandwich,
+  LuScissors,
+  LuShowerHead,
+  LuShip,
+  LuShoppingBag,
+  LuShoppingCart,
+  LuShirt,
+  LuSofa,
+  LuSoup,
+  LuSparkles,
+  LuStar,
+  LuSun,
+  LuTicket,
+  LuTrees,
+  LuTv,
+  LuUmbrella,
+  LuUpload,
+  LuUtensils,
+  LuWallet,
+  LuWashingMachine,
+  LuWaves,
+  LuWifi,
+  LuWine,
+  LuX,
+} from "react-icons/lu";
 import {
   TbChevronLeft,
   TbChevronRight,
@@ -13,6 +110,101 @@ import {
   TbListDetails,
   TbListNumbers,
 } from "react-icons/tb";
+
+const PRODUCT_ICONS = [
+  { name: "LuAccessibility", label: "Acessibilidade", keywords: "acessível mobilidade" , Icon: LuAccessibility },
+  { name: "LuAirVent", label: "Ar condicionado", keywords: "climatização ventilação quarto hotel" , Icon: LuAirVent },
+  { name: "LuAlarmClock", label: "Despertador", keywords: "relógio hora quarto hotel" , Icon: LuAlarmClock },
+  { name: "LuApple", label: "Maçã", keywords: "fruta comida alimentação" , Icon: LuApple },
+  { name: "LuBaby", label: "Bebé", keywords: "criança família" , Icon: LuBaby },
+  { name: "LuBaggageClaim", label: "Bagagem", keywords: "malas aeroporto viagem hotel" , Icon: LuBaggageClaim },
+  { name: "LuBath", label: "Banheira", keywords: "banho casa de banho" , Icon: LuBath },
+  { name: "LuBedDouble", label: "Cama de casal", keywords: "quarto hotel alojamento dormir" , Icon: LuBedDouble },
+  { name: "LuBedSingle", label: "Cama individual", keywords: "quarto hotel alojamento dormir" , Icon: LuBedSingle },
+  { name: "LuBeer", label: "Cerveja", keywords: "bebida bar restaurante álcool" , Icon: LuBeer },
+  { name: "LuBell", label: "Campainha", keywords: "receção chamada" , Icon: LuBell },
+  { name: "LuBellRing", label: "Campainha de receção", keywords: "hotel receção chamada serviço" , Icon: LuBellRing },
+  { name: "LuBike", label: "Bicicleta", keywords: "desporto transporte" , Icon: LuBike },
+  { name: "LuBookOpen", label: "Livro", keywords: "leitura informação" , Icon: LuBookOpen },
+  { name: "LuBriefcaseBusiness", label: "Pasta", keywords: "trabalho negócios" , Icon: LuBriefcaseBusiness },
+  { name: "LuBuilding2", label: "Edifício", keywords: "hotel alojamento" , Icon: LuBuilding2 },
+  { name: "LuBus", label: "Autocarro", keywords: "transporte" , Icon: LuBus },
+  { name: "LuCakeSlice", label: "Fatia de bolo", keywords: "sobremesa pastelaria doce café" , Icon: LuCakeSlice },
+  { name: "LuCamera", label: "Câmara", keywords: "fotografia imagem" , Icon: LuCamera },
+  { name: "LuCandy", label: "Doces", keywords: "rebuçados sobremesa açúcar" , Icon: LuCandy },
+  { name: "LuCar", label: "Carro", keywords: "transporte estacionamento" , Icon: LuCar },
+  { name: "LuCarrot", label: "Legumes", keywords: "cenoura vegetais comida" , Icon: LuCarrot },
+  { name: "LuCherry", label: "Cereja", keywords: "fruta sobremesa comida" , Icon: LuCherry },
+  { name: "LuChefHat", label: "Chef", keywords: "cozinha restaurante" , Icon: LuChefHat },
+  { name: "LuCheck", label: "Confirmado", keywords: "ok concluído" , Icon: LuCheck },
+  { name: "LuCircleHelp", label: "Ajuda", keywords: "dúvida suporte" , Icon: LuCircleHelp },
+  { name: "LuCircleParking", label: "Estacionamento", keywords: "carro parque" , Icon: LuCircleParking },
+  { name: "LuCigarette", label: "Zona de fumadores", keywords: "tabaco fumar área permitida" , Icon: LuCigarette },
+  { name: "LuClipboardList", label: "Lista de pedidos", keywords: "menu encomenda serviço tarefas" , Icon: LuClipboardList },
+  { name: "LuClock3", label: "Relógio", keywords: "hora tempo" , Icon: LuClock3 },
+  { name: "LuCoffee", label: "Café", keywords: "bebida pequeno almoço" , Icon: LuCoffee },
+  { name: "LuConciergeBell", label: "Concierge", keywords: "hotel receção atendimento serviço" , Icon: LuConciergeBell },
+  { name: "LuCookie", label: "Bolacha", keywords: "biscoito sobremesa doce" , Icon: LuCookie },
+  { name: "LuCookingPot", label: "Panela", keywords: "cozinha restaurante cozinhar" , Icon: LuCookingPot },
+  { name: "LuCreditCard", label: "Cartão", keywords: "pagamento" , Icon: LuCreditCard },
+  { name: "LuCroissant", label: "Croissant", keywords: "comida pequeno almoço" , Icon: LuCroissant },
+  { name: "LuCupSoda", label: "Refrigerante", keywords: "bebida sumo bar café" , Icon: LuCupSoda },
+  { name: "LuDoorClosed", label: "Quarto ocupado", keywords: "hotel alojamento porta privacidade" , Icon: LuDoorClosed },
+  { name: "LuDoorOpen", label: "Entrada", keywords: "porta acesso saída hotel" , Icon: LuDoorOpen },
+  { name: "LuDrumstick", label: "Frango", keywords: "carne comida refeição restaurante" , Icon: LuDrumstick },
+  { name: "LuDumbbell", label: "Halter", keywords: "ginásio exercício" , Icon: LuDumbbell },
+  { name: "LuEgg", label: "Ovo", keywords: "pequeno almoço comida cozinha" , Icon: LuEgg },
+  { name: "LuFan", label: "Ventoinha", keywords: "ar condicionado climatização quarto" , Icon: LuFan },
+  { name: "LuFish", label: "Peixe", keywords: "marisco comida restaurante refeição" , Icon: LuFish },
+  { name: "LuFlower2", label: "Flor", keywords: "jardim natureza" , Icon: LuFlower2 },
+  { name: "LuGift", label: "Presente", keywords: "oferta" , Icon: LuGift },
+  { name: "LuHandPlatter", label: "Serviço de mesa", keywords: "empregado mesa restaurante servir" , Icon: LuHandPlatter },
+  { name: "LuGlassWater", label: "Copo de água", keywords: "bebida" , Icon: LuGlassWater },
+  { name: "LuGlobe", label: "Globo", keywords: "mundo internacional" , Icon: LuGlobe },
+  { name: "LuHeart", label: "Coração", keywords: "favorito amor" , Icon: LuHeart },
+  { name: "LuHotel", label: "Hotel", keywords: "alojamento estadia edifício" , Icon: LuHotel },
+  { name: "LuHouse", label: "Casa", keywords: "alojamento quarto" , Icon: LuHouse },
+  { name: "LuIceCreamBowl", label: "Gelado", keywords: "sobremesa doce café" , Icon: LuIceCreamBowl },
+  { name: "LuInfo", label: "Informação", keywords: "detalhes" , Icon: LuInfo },
+  { name: "LuKeyRound", label: "Chave", keywords: "quarto acesso" , Icon: LuKeyRound },
+  { name: "LuLamp", label: "Candeeiro", keywords: "luz quarto hotel iluminação" , Icon: LuLamp },
+  { name: "LuMail", label: "Correio", keywords: "email contacto" , Icon: LuMail },
+  { name: "LuMap", label: "Mapa", keywords: "localização" , Icon: LuMap },
+  { name: "LuMapPin", label: "Localização", keywords: "morada mapa" , Icon: LuMapPin },
+  { name: "LuMicrowave", label: "Micro-ondas", keywords: "cozinha aquecer comida" , Icon: LuMicrowave },
+  { name: "LuMilk", label: "Leite", keywords: "bebida pequeno almoço café" , Icon: LuMilk },
+  { name: "LuMoon", label: "Lua", keywords: "noite" , Icon: LuMoon },
+  { name: "LuMusic", label: "Música", keywords: "som entretenimento" , Icon: LuMusic },
+  { name: "LuPawPrint", label: "Animal", keywords: "animal estimação pet" , Icon: LuPawPrint },
+  { name: "LuPartyPopper", label: "Festa", keywords: "evento celebração bar restaurante" , Icon: LuPartyPopper },
+  { name: "LuPhone", label: "Telefone", keywords: "contacto chamada" , Icon: LuPhone },
+  { name: "LuPizza", label: "Pizza", keywords: "comida restaurante" , Icon: LuPizza },
+  { name: "LuPlane", label: "Avião", keywords: "viagem transporte" , Icon: LuPlane },
+  { name: "LuRefrigerator", label: "Frigorífico", keywords: "cozinha minibar bebidas hotel" , Icon: LuRefrigerator },
+  { name: "LuSalad", label: "Salada", keywords: "comida legumes restaurante refeição" , Icon: LuSalad },
+  { name: "LuSandwich", label: "Sanduíche", keywords: "comida refeição" , Icon: LuSandwich },
+  { name: "LuScissors", label: "Tesoura", keywords: "cabeleireiro serviço" , Icon: LuScissors },
+  { name: "LuShowerHead", label: "Duche", keywords: "banho casa de banho hotel spa" , Icon: LuShowerHead },
+  { name: "LuShip", label: "Barco", keywords: "viagem transporte" , Icon: LuShip },
+  { name: "LuShoppingBag", label: "Saco de compras", keywords: "loja compras" , Icon: LuShoppingBag },
+  { name: "LuShoppingCart", label: "Carrinho", keywords: "compras loja" , Icon: LuShoppingCart },
+  { name: "LuShirt", label: "Vestuário", keywords: "roupa lavandaria" , Icon: LuShirt },
+  { name: "LuSofa", label: "Sofá", keywords: "sala lounge lobby hotel conforto" , Icon: LuSofa },
+  { name: "LuSoup", label: "Sopa", keywords: "comida refeição restaurante" , Icon: LuSoup },
+  { name: "LuSparkles", label: "Brilhos", keywords: "limpeza especial" , Icon: LuSparkles },
+  { name: "LuStar", label: "Estrela", keywords: "avaliação favorito" , Icon: LuStar },
+  { name: "LuSun", label: "Sol", keywords: "dia exterior" , Icon: LuSun },
+  { name: "LuTicket", label: "Bilhete", keywords: "evento reserva" , Icon: LuTicket },
+  { name: "LuTrees", label: "Árvores", keywords: "natureza jardim" , Icon: LuTrees },
+  { name: "LuTv", label: "Televisão", keywords: "quarto entretenimento" , Icon: LuTv },
+  { name: "LuUmbrella", label: "Guarda-chuva", keywords: "chuva exterior" , Icon: LuUmbrella },
+  { name: "LuUtensils", label: "Talheres", keywords: "comida restaurante refeição" , Icon: LuUtensils },
+  { name: "LuWallet", label: "Carteira", keywords: "dinheiro pagamento" , Icon: LuWallet },
+  { name: "LuWashingMachine", label: "Máquina de lavar", keywords: "lavandaria roupa limpeza hotel" , Icon: LuWashingMachine },
+  { name: "LuWaves", label: "Ondas", keywords: "praia piscina mar" , Icon: LuWaves },
+  { name: "LuWifi", label: "Wi-Fi", keywords: "internet" , Icon: LuWifi },
+  { name: "LuWine", label: "Vinho", keywords: "bebida bar" , Icon: LuWine },
+];
 
 export default function ItemsPage() {
   const [products, setProducts] = useState([]);
@@ -25,10 +217,13 @@ export default function ItemsPage() {
 
   const [showModal, setShowModal] = useState(false);
   const [showImageLibrary, setShowImageLibrary] = useState(false);
+  const [showIconLibrary, setShowIconLibrary] = useState(false);
+  const [iconLibrarySearch, setIconLibrarySearch] = useState("");
   const [imageLibrary, setImageLibrary] = useState([]);
   const [imageLibrarySearch, setImageLibrarySearch] = useState("");
   const [isLoadingImageLibrary, setIsLoadingImageLibrary] = useState(false);
   const [imageLibraryError, setImageLibraryError] = useState("");
+  const [imageUploadError, setImageUploadError] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [activeTab, setActiveTab] = useState("base");
   const [showProductTypeError, setShowProductTypeError] = useState(false);
@@ -56,6 +251,11 @@ export default function ItemsPage() {
     (image.key.split("/").pop() || image.key)
       .toLowerCase()
       .includes(imageLibrarySearch.trim().toLowerCase())
+  );
+  const filteredProductIcons = PRODUCT_ICONS.filter((icon) =>
+    `${icon.name} ${icon.label} ${icon.keywords}`
+      .toLowerCase()
+      .includes(iconLibrarySearch.trim().toLowerCase())
   );
 
   async function fetchProducts() {
@@ -147,23 +347,35 @@ export default function ItemsPage() {
   }
 
   async function uploadImage(file) {
-    if (!file) return;
+    if (!file) return false;
 
-    const formData = new FormData();
-    formData.append("file", file);
+    setImageUploadError("");
 
-    const res = await fetch("/api/upload", {
-      method: "POST",
-      body: formData,
-    });
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
 
-    const data = await res.json();
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
 
-    if (data.url) {
+      if (!res.ok || !data.url) {
+        throw new Error(data.error || "Não foi possível carregar a imagem.");
+      }
+
       setForm((prev) => ({
         ...prev,
         item_image_url: data.url,
       }));
+      return true;
+    } catch (error) {
+      console.error(error);
+      setImageUploadError(
+        error.message || "Não foi possível carregar a imagem."
+      );
+      return false;
     }
   }
 
@@ -201,7 +413,23 @@ export default function ItemsPage() {
     setShowImageLibrary(false);
   }
 
+  async function selectLibraryIcon(event) {
+    const svg = event.currentTarget.querySelector("svg").cloneNode(true);
+    svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    svg.setAttribute("width", "128");
+    svg.setAttribute("height", "128");
+    svg.setAttribute("color", "#dc2626");
+    const iconFile = new File([svg.outerHTML], "product-icon.svg", {
+      type: "image/svg+xml",
+    });
+
+    if (await uploadImage(iconFile)) {
+      setShowIconLibrary(false);
+    }
+  }
+
   function removeImage() {
+    setImageUploadError("");
     setForm((prev) => ({
       ...prev,
       item_image_url: "",
@@ -711,9 +939,14 @@ export default function ItemsPage() {
                       <p className="text-sm font-semibold text-gray-600 mb-3">Imagem do Item</p>
                       <ImageUpload
                         value={form.item_image_url}
+                        error={imageUploadError}
                         onUpload={uploadImage}
                         onRemove={removeImage}
                         onChooseFromLibrary={openImageLibrary}
+                        onChooseIcon={() => {
+                          setIconLibrarySearch("");
+                          setShowIconLibrary(true);
+                        }}
                       />
                     </div>
 
@@ -843,12 +1076,88 @@ export default function ItemsPage() {
         </div>
       )}
 
+      {showIconLibrary && showModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="product-icon-library-title"
+            className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+          >
+            <header className="flex items-center justify-between gap-4 border-b border-gray-200 px-5 py-4">
+              <div>
+                <h2
+                  id="product-icon-library-title"
+                  className="text-lg font-semibold text-gray-900"
+                >
+                  Escolher um ícone
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Pesquise pelo nome ou tema do ícone.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowIconLibrary(false)}
+                aria-label="Fechar biblioteca de ícones"
+                className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
+              >
+                <LuX aria-hidden="true" className="h-5 w-5" />
+              </button>
+            </header>
+
+            <div className="min-h-0 overflow-y-auto p-5">
+              <input
+                type="search"
+                value={iconLibrarySearch}
+                onChange={(event) => setIconLibrarySearch(event.target.value)}
+                placeholder="Pesquisar ícones..."
+                aria-label="Pesquisar ícones"
+                className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500"
+              />
+              {imageUploadError && (
+                <p role="alert" className="mb-4 text-sm text-red-600">
+                  {imageUploadError}
+                </p>
+              )}
+              {filteredProductIcons.length === 0 ? (
+                <p className="py-12 text-center text-sm text-gray-500">
+                  Nenhum ícone corresponde à pesquisa.
+                </p>
+              ) : (
+                <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
+                  {filteredProductIcons.map(({ name, label, Icon }) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={selectLibraryIcon}
+                      title={`${label} (${name})`}
+                      className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white p-3 text-center text-sm text-gray-700 transition hover:border-red-400 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-400"
+                    >
+                      <Icon aria-hidden="true" size={30} />
+                      <span className="line-clamp-2">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
       {/* IMAGE UPLOAD COMPONENT */}
     </div>
   );
 }
 
-function ImageUpload({ value, onUpload, onRemove, onChooseFromLibrary }) {
+function ImageUpload({
+  value,
+  error,
+  onUpload,
+  onRemove,
+  onChooseFromLibrary,
+  onChooseIcon,
+}) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
@@ -882,10 +1191,23 @@ function ImageUpload({ value, onUpload, onRemove, onChooseFromLibrary }) {
           <LuImage aria-hidden="true" className="h-4 w-4" />
           Escolher do arquivo
         </button>
+        <button
+          type="button"
+          onClick={onChooseIcon}
+          className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50"
+        >
+          <LuSparkles aria-hidden="true" className="h-4 w-4" />
+          Escolher ícone
+        </button>
       </div>
       <p className="text-xs text-gray-500">
-        PNG, JPG, JPEG ou WEBP. Upload até 850 KB.
+        Imagem PNG, JPG, JPEG ou WEBP até 850 KB, ou escolha um ícone.
       </p>
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {error}
+        </p>
+      )}
 
       {value && (
         <div
@@ -938,7 +1260,7 @@ function ImageUpload({ value, onUpload, onRemove, onChooseFromLibrary }) {
               px-3 py-2
             "
           >
-            Imagem carregada
+            Imagem ou ícone selecionado
           </div>
         </div>
       )}
