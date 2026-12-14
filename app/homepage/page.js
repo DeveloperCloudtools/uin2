@@ -160,7 +160,17 @@ export default function Homepage() {
   }, [notificationsOpen]);
 
   function openTableReservation(outletId) {
-    router.push(`/table-reservation?outlet_id=${outletId}`);
+    const outlet = outlets.find(
+      (item) => Number(item.outlet_id) === Number(outletId)
+    );
+    const params = new URLSearchParams({
+      outlet_id: String(outletId),
+      return_to:
+        outlet?.area_id == null
+          ? "/homepage"
+          : `/homepage?area_id=${encodeURIComponent(outlet.area_id)}`,
+    });
+    router.push(`/table-reservation?${params}`);
   }
 
   useEffect(() => {

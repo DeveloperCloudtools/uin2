@@ -9,6 +9,9 @@ export default async function ServiceReservationPage({ searchParams }) {
       outletItemId={params?.outlet_item_id || ""}
       itemId={params?.item_id || ""}
       authCheck={params?.auth_check || ""}
+      returnTo={
+        typeof params?.return_to === "string" ? params.return_to : ""
+      }
     />
   );
 }

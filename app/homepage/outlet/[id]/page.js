@@ -417,6 +417,10 @@ export default function OutletPage() {
     const params = new URLSearchParams({
       outlet_id: String(serviceReservationStateRef.current.outletId),
       [sourceItemId == null ? "item_id" : "outlet_item_id"]: String(productId),
+      return_to:
+        activeOutlet?.area_id == null
+          ? "/homepage"
+          : `/homepage?area_id=${encodeURIComponent(activeOutlet.area_id)}`,
     });
     const reservationPath = `/service-reservation?${params}`;
     router.push(reservationPath);

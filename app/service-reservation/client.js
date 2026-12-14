@@ -37,6 +37,7 @@ export default function ServiceReservationClient({
   outletItemId,
   itemId,
   authCheck,
+  returnTo,
 }) {
   const router = useRouter();
   const [date, setDate] = useState(() => getLocalDateString());
@@ -343,6 +344,20 @@ export default function ServiceReservationClient({
           style: "currency",
           currency: "EUR",
         }).format(Number(service.item.item_price));
+  function navigateBackToHomepage() {
+    try {
+      const target = new URL(returnTo || "/homepage", window.location.origin);
+      router.push(
+        target.origin === window.location.origin &&
+          target.pathname === "/homepage"
+          ? `${target.pathname}${target.search}`
+          : "/homepage"
+      );
+    } catch (navigationError) {
+      console.error("O destino de regresso da reserva é inválido.", navigationError);
+      router.push("/homepage");
+    }
+  }
 
   return (
     <main className="flex min-h-screen bg-white text-gray-900">
@@ -351,7 +366,7 @@ export default function ServiceReservationClient({
           <div className="relative flex min-h-10 items-center justify-center">
             <button
               type="button"
-              onClick={() => window.history.back()}
+              onClick={navigateBackToHomepage}
               className="absolute left-0 rounded-lg bg-white p-2 text-sm hover:bg-gray-100"
               aria-label="Voltar"
             >

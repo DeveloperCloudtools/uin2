@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { isReservationTimeInPast } from "@/lib/tableReservation";
 import { PiForkKnifeLight } from "react-icons/pi";
 import { CiCalendar } from "react-icons/ci";
@@ -67,6 +68,7 @@ function getOutletName(outlet) {
 }
 
 export default function TableReservationClient() {
+  const router = useRouter();
   const [outletId, setOutletId] = useState("");
   const [outletName, setOutletName] = useState("");
   const [outletImage, setOutletImage] = useState("");
@@ -321,9 +323,27 @@ export default function TableReservationClient() {
   function redirectToReservationAfterSignIn() {
     const params = new URLSearchParams({
       opensigninmodal: "",
-      service_reservation_return: `/table-reservation?outlet_id=${encodeURIComponent(outletId)}`,
+      service_reservation_return: `${window.location.pathname}?${new URLSearchParams(
+        window.location.search
+      )}`,
     });
     window.location.assign(`/homepage?${params}`);
+  }
+
+  function navigateBackToHomepage() {
+    const returnTo = new URLSearchParams(window.location.search).get("return_to");
+    try {
+      const target = new URL(returnTo || "/homepage", window.location.origin);
+      router.push(
+        target.origin === window.location.origin &&
+          target.pathname === "/homepage"
+          ? `${target.pathname}${target.search}`
+          : "/homepage"
+      );
+    } catch (navigationError) {
+      console.error("O destino de regresso da reserva é inválido.", navigationError);
+      router.push("/homepage");
+    }
   }
 
   async function chooseReservationSlot(slot) {
@@ -496,7 +516,7 @@ export default function TableReservationClient() {
           <div className="relative flex min-h-10 items-center justify-center">
             <button
               type="button"
-              onClick={() => window.history.back()}
+              onClick={navigateBackToHomepage}
               className="absolute left-0 rounded-lg bg-white p-2 text-sm hover:bg-gray-100"
               aria-label="Voltar"
             >
