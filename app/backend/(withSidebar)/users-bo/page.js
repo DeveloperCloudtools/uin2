@@ -27,7 +27,7 @@ async function getErrorMessage(response, fallback) {
 }
 
 function formatDate(value) {
-  return value ? new Date(value).toLocaleString("pt-PT") : "—";
+  return value ? new Date(value).toLocaleDateString("pt-PT") : "—";
 }
 
 function getPasswordFieldErrors(message) {
