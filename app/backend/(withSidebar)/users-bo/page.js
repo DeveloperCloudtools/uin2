@@ -453,7 +453,7 @@ export default function UsersBOPage() {
             <tr>
               <th className="p-4">Utilizador</th>
               <th className="p-4">Role</th>
-              <th className="p-4">Estado</th>
+              <th className="p-4">Ativo</th>
               <th className="p-4">Último acesso</th>
               <th className="p-4 text-right">Ações</th>
             </tr>

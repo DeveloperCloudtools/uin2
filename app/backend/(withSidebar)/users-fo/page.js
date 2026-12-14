@@ -83,7 +83,7 @@ export default function UsersFOPage() {
               <th className="p-4">Hóspede</th>
               <th className="p-4">Criado</th>
               <th className="p-4">Expira</th>
-              <th className="p-4">Estado</th>
+              <th className="p-4">Ativo</th>
             </tr>
           </thead>
           <tbody>
