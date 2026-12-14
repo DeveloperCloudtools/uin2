@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma";
-import { getFoSessionUser } from "@/lib/foSession";
 import { findRoomTableCombination } from "@/lib/tableAvailability";
 import {
   formatReservationTime,
@@ -60,18 +59,9 @@ export async function GET(request) {
         is_reservation_item: true,
         shift_index: { not: null },
       },
-      select: { shift_index: true, item_duration: true, checkin: true },
+      select: { shift_index: true, item_duration: true },
     });
 
-    if (
-      items.some((item) => item.checkin === "1") &&
-      !(await getFoSessionUser())
-    ) {
-      return Response.json(
-        { error: "Inicie sessão para consultar esta reserva." },
-        { status: 401 }
-      );
-    }
     if (!outlet.schedule_id) {
       return Response.json({ slots: [], time_options: [] });
     }

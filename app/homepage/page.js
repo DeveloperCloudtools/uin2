@@ -160,24 +160,6 @@ export default function Homepage() {
   }, [notificationsOpen]);
 
   function openTableReservation(outletId) {
-    const outlet = outlets.find(
-      (item) => Number(item.outlet_id) === Number(outletId)
-    );
-    const requiresLogin = outlet?.OutletItems?.some((item) =>
-      isActive(item.checkin)
-    );
-
-    if (requiresLogin && checkingSession) return;
-
-    if (requiresLogin && !isLoggedIn) {
-      setPendingReservationOutletId(Number(outletId));
-      setSignInStep("method");
-      setSignInError("");
-      setSignInMessage("");
-      setShowSignInModal(true);
-      return;
-    }
-
     router.push(`/table-reservation?outlet_id=${outletId}`);
   }
 
@@ -203,7 +185,9 @@ export default function Homepage() {
         const returnUrl = new URL(requestedReturnPath, window.location.origin);
         if (
           returnUrl.origin === window.location.origin &&
-          returnUrl.pathname === "/service-reservation"
+          ["/service-reservation", "/table-reservation"].includes(
+            returnUrl.pathname
+          )
         ) {
           setPendingPostLoginPath(`${returnUrl.pathname}${returnUrl.search}`);
         }

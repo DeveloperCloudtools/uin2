@@ -181,14 +181,6 @@ export async function GET(request) {
   }
 
   try {
-    const user = await getFoSessionUser();
-    if (!user) {
-      return Response.json(
-        { error: "Inicie sessão para reservar este serviço." },
-        { status: 401 }
-      );
-    }
-
     const context = await getServiceContext(outletId, outletItemId, itemId);
     if (context.error) {
       return Response.json(

@@ -6,8 +6,6 @@ import {
   FiCalendar,
   FiCheckCircle,
   FiClock,
-  FiLock,
-  FiLogIn,
 } from "react-icons/fi";
 import { FaArrowLeft } from "react-icons/fa6";
 
@@ -60,11 +58,11 @@ export default function ServiceReservationClient({
   const [reservationId, setReservationId] = useState(null);
   const [reservationEmailSent, setReservationEmailSent] = useState(false);
   const [reservationEmailWarning, setReservationEmailWarning] = useState("");
+  const [reservationDraft, setReservationDraft] = useState(null);
 
   useEffect(() => {
     let active = true;
 
-    setSessionStatus("checking");
     setLoading(true);
     setError("");
 
@@ -77,11 +75,9 @@ export default function ServiceReservationClient({
       })
       .then((session) => {
         if (!active) return;
+        setSessionStatus(session?.authenticated ? "authenticated" : "unauthenticated");
         if (session?.authenticated && session.user?.email) {
           setUserEmail(session.user.email);
-          setSessionStatus("authenticated");
-        } else {
-          setSessionStatus("unauthenticated");
         }
       })
       .catch((sessionError) => {
@@ -98,11 +94,36 @@ export default function ServiceReservationClient({
   }, [authCheck]);
 
   useEffect(() => {
-    if (sessionStatus === "checking" || sessionStatus === "error") return;
-    if (sessionStatus === "unauthenticated") {
-      setLoading(false);
-      return;
+    if (!authCheck) return;
+
+    try {
+      const savedDraft = sessionStorage.getItem("service-reservation-draft");
+      if (!savedDraft) return;
+
+      const draft = JSON.parse(savedDraft);
+      if (
+        Number(draft.outletId) !== Number(outletId) ||
+        Number(draft.outletItemId || 0) !== Number(outletItemId || 0) ||
+        Number(draft.itemId || 0) !== Number(itemId || 0) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(draft.date) ||
+        typeof draft.selectedTime !== "string" ||
+        typeof draft.customerName !== "string" ||
+        typeof draft.customerSurname !== "string"
+      ) {
+        return;
+      }
+
+      setReservationDraft(draft);
+      setDate(draft.date);
+      setCustomerName(draft.customerName || "");
+      setCustomerSurname(draft.customerSurname || "");
+    } catch (draftError) {
+      console.error("Não foi possível recuperar a reserva do serviço.", draftError);
+      setError("Não foi possível recuperar os dados da sua reserva.");
     }
+  }, [authCheck, itemId, outletId, outletItemId]);
+
+  useEffect(() => {
     if (!outletId || (!outletItemId && !itemId) || !date) {
       setLoading(false);
       setError("O serviço solicitado é inválido.");
@@ -148,10 +169,6 @@ export default function ServiceReservationClient({
       .catch((fetchError) => {
         if (fetchError.name !== "AbortError") {
           console.error("Não foi possível carregar o serviço.", fetchError);
-          if (fetchError.message === "Inicie sessão para reservar este serviço.") {
-            setSessionStatus("unauthenticated");
-            return;
-          }
           setService(null);
           setTimeOptions([]);
           setError(fetchError.message || "Não foi possível carregar os horários.");
@@ -162,7 +179,28 @@ export default function ServiceReservationClient({
       });
 
     return () => controller.abort();
-  }, [date, itemId, outletId, outletItemId, sessionStatus]);
+  }, [date, itemId, outletId, outletItemId]);
+
+  useEffect(() => {
+    if (
+      !reservationDraft ||
+      reservationDraft.date !== date ||
+      loading ||
+      !service
+    ) {
+      return;
+    }
+
+    sessionStorage.removeItem("service-reservation-draft");
+    setReservationDraft(null);
+    if (!timeOptions.includes(reservationDraft.selectedTime)) {
+      setError("O horário escolhido já não está disponível. Escolha outro.");
+      return;
+    }
+
+    setSelectedTime(reservationDraft.selectedTime);
+    setIsConfirmationOpen(true);
+  }, [date, loading, reservationDraft, service, timeOptions]);
 
   async function submitReservation(event) {
     event.preventDefault();
@@ -193,7 +231,20 @@ export default function ServiceReservationClient({
       const result = await response.json();
       if (!response.ok) {
         if (response.status === 401) {
-          setSessionStatus("unauthenticated");
+          sessionStorage.setItem(
+            "service-reservation-draft",
+            JSON.stringify({
+              outletId: Number(outletId),
+              outletItemId: outletItemId ? Number(outletItemId) : null,
+              itemId: itemId ? Number(itemId) : null,
+              date,
+              selectedTime,
+              customerName,
+              customerSurname,
+            })
+          );
+          openSignIn();
+          return;
         }
         throw new Error(result.error || "Não foi possível confirmar a reserva.");
       }
@@ -225,6 +276,56 @@ export default function ServiceReservationClient({
       service_reservation_return: `${returnUrl.pathname}${returnUrl.search}`,
     });
     router.push(`/homepage?${params}`);
+  }
+
+  async function chooseReservationTime(time) {
+    let currentSessionStatus = sessionStatus;
+    if (currentSessionStatus === "checking") {
+      try {
+        const response = await fetch("/api/session", { cache: "no-store" });
+        if (!response.ok) throw new Error("Não foi possível verificar a sessão.");
+        const session = await response.json();
+        currentSessionStatus = session?.authenticated
+          ? "authenticated"
+          : "unauthenticated";
+        setSessionStatus(currentSessionStatus);
+        if (session?.authenticated && session.user?.email) {
+          setUserEmail(session.user.email);
+        }
+      } catch (sessionError) {
+        console.error("Não foi possível verificar a sessão.", sessionError);
+        setSessionStatus("error");
+        setError(sessionError.message || "Não foi possível verificar a sessão.");
+        return;
+      }
+    }
+
+    if (currentSessionStatus === "error") {
+      setError("Não foi possível verificar a sessão.");
+      return;
+    }
+    if (currentSessionStatus === "unauthenticated") {
+      sessionStorage.setItem(
+        "service-reservation-draft",
+        JSON.stringify({
+          outletId: Number(outletId),
+          outletItemId: outletItemId ? Number(outletItemId) : null,
+          itemId: itemId ? Number(itemId) : null,
+          date,
+          selectedTime: time,
+          customerName,
+          customerSurname,
+        })
+      );
+      openSignIn();
+      return;
+    }
+
+    setSelectedTime(time);
+    setIsConfirmationOpen(true);
+    setIsSuccessOpen(false);
+    setReservationId(null);
+    setError("");
   }
 
   const today = getLocalDateString();
@@ -266,38 +367,7 @@ export default function ServiceReservationClient({
             </p>
           )}
 
-          {sessionStatus === "checking" ? (
-            <p className="mt-6 text-sm text-gray-500" role="status">
-              A verificar a sessão...
-            </p>
-          ) : sessionStatus === "unauthenticated" ? (
-            <section className="mt-8 rounded-2xl border border-gray-200 p-6 text-center">
-              <FiLock
-                aria-hidden="true"
-                className="mx-auto text-red-600"
-                size={28}
-              />
-              <h2 className="mt-4 text-lg font-semibold">
-                Inicie sessão para continuar
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-gray-600">
-                A sua reserva ficará associada à conta. Depois de iniciar
-                sessão, voltará a esta marcação.
-              </p>
-              <button
-                type="button"
-                onClick={openSignIn}
-                className="mt-5 inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-red-700"
-              >
-                <FiLogIn aria-hidden="true" />
-                Iniciar sessão
-              </button>
-            </section>
-          ) : sessionStatus === "error" ? (
-            <p className="mt-6 text-sm text-red-600" role="alert">
-              {error}
-            </p>
-          ) : loading ? (
+          {loading ? (
             <p className="mt-6 text-sm text-gray-500" role="status">
               A carregar os horários...
             </p>
@@ -404,13 +474,7 @@ export default function ServiceReservationClient({
                       <button
                         type="button"
                         key={time}
-                        onClick={() => {
-                          setSelectedTime(time);
-                          setIsConfirmationOpen(true);
-                          setIsSuccessOpen(false);
-                          setReservationId(null);
-                          setError("");
-                        }}
+                        onClick={() => chooseReservationTime(time)}
                         aria-pressed={selectedTime === time}
                         className={`rounded-lg border border-gray-300 px-3 py-3 text-center text-sm font-medium transition ${
                           selectedTime === time
@@ -447,8 +511,7 @@ export default function ServiceReservationClient({
 
       {isConfirmationOpen &&
         selectedTime &&
-        service &&
-        sessionStatus === "authenticated" && (
+        service && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
             onMouseDown={(event) => {
@@ -522,7 +585,7 @@ export default function ServiceReservationClient({
                     <div className="col-span-2">
                       <span className="text-sm font-medium">Email da conta</span>
                       <p className="mt-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-600">
-                        {userEmail}
+                        {userEmail || "Associado após iniciar sessão"}
                       </p>
                     </div>
                   </div>

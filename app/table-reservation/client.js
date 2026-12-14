@@ -87,6 +87,7 @@ export default function TableReservationClient() {
   const [customerName, setCustomerName] = useState("");
   const [customerSurname, setCustomerSurname] = useState("");
   const [userEmail, setUserEmail] = useState("");
+  const [sessionStatus, setSessionStatus] = useState("checking");
   const [contactDraft, setContactDraft] = useState({
     name: "",
     surname: "",
@@ -98,6 +99,7 @@ export default function TableReservationClient() {
   const [error, setError] = useState("");
   const [isBooking, setIsBooking] = useState(false);
   const [availabilityVersion, setAvailabilityVersion] = useState(0);
+  const [reservationDraft, setReservationDraft] = useState(null);
 
   useEffect(() => {
     const interval = setInterval(() => setNow(new Date()), 15_000);
@@ -115,11 +117,19 @@ export default function TableReservationClient() {
         return response.json();
       })
       .then((session) => {
-        if (active) setUserEmail(session?.authenticated ? session.user?.email || "" : "");
+        if (active) {
+          setSessionStatus(session?.authenticated ? "authenticated" : "unauthenticated");
+          if (session?.authenticated && session.user?.email) {
+            setUserEmail((currentEmail) => currentEmail || session.user.email);
+          }
+        }
       })
       .catch((sessionError) => {
         console.error(sessionError);
-        if (active) setSessionError(sessionError.message);
+        if (active) {
+          setSessionStatus("error");
+          setSessionError(sessionError.message);
+        }
       });
     return () => {
       active = false;
@@ -150,6 +160,43 @@ export default function TableReservationClient() {
     );
     if (requestedOutletId) setOutletId(requestedOutletId);
   }, []);
+
+  useEffect(() => {
+    if (!outletId) return;
+
+    try {
+      const savedDraft = sessionStorage.getItem("table-reservation-draft");
+      if (!savedDraft) return;
+
+      const draft = JSON.parse(savedDraft);
+      if (
+        Number(draft.outletId) !== Number(outletId) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(draft.date) ||
+        !Number.isInteger(draft.people) ||
+        draft.people < 2 ||
+        draft.people > 20 ||
+        typeof draft.customerName !== "string" ||
+        typeof draft.customerSurname !== "string" ||
+        typeof draft.userEmail !== "string" ||
+        !draft.selectedSlot ||
+        typeof draft.selectedSlot.start_time !== "string" ||
+        typeof draft.selectedSlot.end_time !== "string"
+      ) {
+        return;
+      }
+
+      setReservationDraft(draft);
+      setDate(draft.date);
+      setPeople(draft.people);
+      setStartingTime(draft.startingTime || "");
+      setCustomerName(draft.customerName || "");
+      setCustomerSurname(draft.customerSurname || "");
+      setUserEmail(draft.userEmail || "");
+    } catch (draftError) {
+      console.error("Não foi possível recuperar a reserva de mesa.", draftError);
+      setError("Não foi possível recuperar os dados da sua reserva.");
+    }
+  }, [outletId]);
 
   useEffect(() => {
     if (!outletId) return;
@@ -232,6 +279,33 @@ export default function TableReservationClient() {
     return () => controller.abort();
   }, [date, outletId, people, availabilityVersion]);
 
+  useEffect(() => {
+    if (
+      !reservationDraft ||
+      reservationDraft.date !== date ||
+      reservationDraft.people !== people ||
+      loading
+    ) {
+      return;
+    }
+
+    const restoredSlot = slots.find(
+      (slot) =>
+        slot.start_time === reservationDraft.selectedSlot.start_time &&
+        slot.end_time === reservationDraft.selectedSlot.end_time
+    );
+    sessionStorage.removeItem("table-reservation-draft");
+    setReservationDraft(null);
+
+    if (!restoredSlot) {
+      setError("O horário escolhido já não está disponível. Escolha outro.");
+      return;
+    }
+
+    setSelectedSlot(restoredSlot);
+    setIsConfirmationOpen(true);
+  }, [date, loading, people, reservationDraft, slots]);
+
   const today = getLocalDateString();
   const timeZone = getLocalTimeZone();
   const selectableTimeOptions = timeOptions.filter(
@@ -243,6 +317,63 @@ export default function TableReservationClient() {
   const hasCustomerNameAndSurname = Boolean(
     customerName.trim() && customerSurname.trim()
   );
+
+  function redirectToReservationAfterSignIn() {
+    const params = new URLSearchParams({
+      opensigninmodal: "",
+      service_reservation_return: `/table-reservation?outlet_id=${encodeURIComponent(outletId)}`,
+    });
+    window.location.assign(`/homepage?${params}`);
+  }
+
+  async function chooseReservationSlot(slot) {
+    let currentSessionStatus = sessionStatus;
+    if (currentSessionStatus === "checking") {
+      try {
+        const response = await fetch("/api/session", { cache: "no-store" });
+        if (!response.ok) throw new Error("Não foi possível verificar a sessão.");
+        const session = await response.json();
+        currentSessionStatus = session?.authenticated
+          ? "authenticated"
+          : "unauthenticated";
+        setSessionStatus(currentSessionStatus);
+        if (session?.authenticated && session.user?.email) {
+          setUserEmail((currentEmail) => currentEmail || session.user.email);
+        }
+      } catch (sessionCheckError) {
+        console.error(sessionCheckError);
+        setSessionStatus("error");
+        setSessionError(sessionCheckError.message);
+        setError(sessionCheckError.message);
+        return;
+      }
+    }
+    if (currentSessionStatus === "error") {
+      setError(sessionError || "Não foi possível verificar a sessão.");
+      return;
+    }
+    if (currentSessionStatus === "unauthenticated") {
+      sessionStorage.setItem(
+        "table-reservation-draft",
+        JSON.stringify({
+          outletId: Number(outletId),
+          people,
+          date,
+          startingTime: selectedStartingTime,
+          selectedSlot: slot,
+          customerName,
+          customerSurname,
+          userEmail,
+        })
+      );
+      redirectToReservationAfterSignIn();
+      return;
+    }
+
+    setSelectedSlot(slot);
+    setError("");
+    setIsConfirmationOpen(true);
+  }
 
   async function confirmReservation() {
     if (
@@ -286,6 +417,23 @@ export default function TableReservationClient() {
       });
       const result = await response.json();
       if (!response.ok) {
+        if (response.status === 401) {
+          sessionStorage.setItem(
+            "table-reservation-draft",
+            JSON.stringify({
+              outletId: Number(outletId),
+              people,
+              date,
+              startingTime: selectedStartingTime,
+              selectedSlot,
+              customerName,
+              customerSurname,
+              userEmail,
+            })
+          );
+          redirectToReservationAfterSignIn();
+          return;
+        }
         throw new Error(result.error || "Não foi possível confirmar a reserva.");
       }
 
@@ -478,11 +626,7 @@ export default function TableReservationClient() {
                     <button
                       type="button"
                       key={`${slot.start_time}-${slot.end_time}`}
-                      onClick={() => {
-                        setSelectedSlot(slot);
-                        setError("");
-                        setIsConfirmationOpen(true);
-                      }}
+                      onClick={() => chooseReservationSlot(slot)}
                       aria-pressed={isSelected}
                       className="rounded-lg border border-gray-300 px-2 py-3 text-center text-sm font-medium text-black transition sm:px-4"
                       style={{
