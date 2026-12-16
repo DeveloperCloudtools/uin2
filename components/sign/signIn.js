@@ -10,6 +10,8 @@ function PasswordInput({
   style,
   ...inputProps
 }) {
+  const t = useTranslations();
+
   return (
     <div className={`relative ${wrapperClassName || ""}`}>
       <input
@@ -21,7 +23,7 @@ function PasswordInput({
       <button
         type="button"
         onClick={onToggle}
-        aria-label={visible ? "Ocultar palavra-passe" : "Mostrar palavra-passe"}
+        aria-label={visible ? t.geral.signValues.hidePassword : t.geral.signValues.showPassword}
         aria-pressed={visible}
         className="absolute inset-y-0 right-0 flex items-center px-4 opacity-70 hover:opacity-100"
       >
@@ -267,7 +269,7 @@ function SignInModal({
                   color: "#fff",
                 }}
               >
-                {signingIn ? "A entrar..." : "Entrar"}
+                {signingIn ? t.signIn.signingIn : t.signIn.enter}
               </button>
             </div>
           </>
@@ -534,7 +536,7 @@ function SignInModal({
             </h2>
 
             <p className="text-sm opacity-70 mb-6">
-              Este código está incompleto. Introduza o email e defina a password para continuar.
+              {t.signIn.incompleteCodeSetup}
             </p>
 
             <input

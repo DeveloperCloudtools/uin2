@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export default function CreateOutletAccessPointModal({
   existingTypologies,
@@ -8,6 +9,8 @@ export default function CreateOutletAccessPointModal({
   onClose,
   onCreate,
 }) {
+  const t = useTranslations();
+  const ma = t.backend.accessPointModal;
   const [name, setName] = useState("");
   const [typologyChoice, setTypologyChoice] = useState(() =>
     existingTypologies.length
@@ -25,14 +28,14 @@ export default function CreateOutletAccessPointModal({
     event.preventDefault();
 
     if (!name.trim()) {
-      setError("Indique o nome do ponto de acesso.");
+      setError(ma.errors.name);
       return;
     }
 
     if (isNewTypology) {
       const seatCount = Number(seats);
       if (!typologyName.trim() || !Number.isSafeInteger(seatCount) || seatCount <= 0) {
-        setError("Indique o nome da tipologia e um número de lugares válido.");
+        setError(ma.errors.newTypology);
         return;
       }
 
@@ -50,7 +53,7 @@ export default function CreateOutletAccessPointModal({
     if (type === "existing") {
       const typologyId = Number(value);
       if (!Number.isSafeInteger(typologyId) || typologyId <= 0) {
-        setError("Selecione uma tipologia válida.");
+        setError(ma.errors.invalidTypology);
         return;
       }
       onCreate({
@@ -68,7 +71,7 @@ export default function CreateOutletAccessPointModal({
       return;
     }
 
-    setError("Selecione uma tipologia ou crie uma nova.");
+    setError(ma.errors.selectTypology);
   }
 
   return (
@@ -86,11 +89,11 @@ export default function CreateOutletAccessPointModal({
           id="create-outlet-access-point-title"
           className="text-lg font-semibold"
         >
-          Criar ponto de acesso
+          {ma.title}
         </h2>
 
         <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-          Nome do ponto
+          {ma.name}
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -101,14 +104,14 @@ export default function CreateOutletAccessPointModal({
         </label>
 
         <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-          Tipologia
+          {ma.typology}
           <select
             value={typologyChoice}
             onChange={(event) => setTypologyChoice(event.target.value)}
             className="h-10 rounded-lg border border-gray-300 bg-white px-3 font-normal outline-none focus:border-red-500"
           >
             {existingTypologies.length > 0 && (
-              <optgroup label="Tipologias deste outlet">
+              <optgroup label={ma.outletTypologies}>
                 {existingTypologies.map((typology) => (
                   <option
                     key={typology.typology_id}
@@ -120,7 +123,7 @@ export default function CreateOutletAccessPointModal({
               </optgroup>
             )}
             {draftTypologies.length > 0 && (
-              <optgroup label="Novas tipologias deste modal">
+              <optgroup label={ma.newTypologies}>
                 {draftTypologies.map((typology) => (
                   <option
                     key={typology.client_id}
@@ -131,14 +134,14 @@ export default function CreateOutletAccessPointModal({
                 ))}
               </optgroup>
             )}
-            <option value="new">+ Criar nova tipologia</option>
+            <option value="new">+ {ma.createTypology}</option>
           </select>
         </label>
 
         {isNewTypology && (
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-              Nome da tipologia
+              {ma.typologyName}
               <input
                 value={typologyName}
                 onChange={(event) => setTypologyName(event.target.value)}
@@ -148,7 +151,7 @@ export default function CreateOutletAccessPointModal({
               />
             </label>
             <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-              Lugares
+              {ma.seats}
               <input
                 type="number"
                 min="1"
@@ -174,13 +177,13 @@ export default function CreateOutletAccessPointModal({
             onClick={onClose}
             className="rounded-lg bg-gray-200 px-4 py-2 hover:bg-gray-300"
           >
-            Cancelar
+            {t.geral.buttons.cancel}
           </button>
           <button
             type="submit"
             className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600"
           >
-            Adicionar
+            {t.backend.outlets.add}
           </button>
         </div>
       </form>

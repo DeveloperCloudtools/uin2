@@ -4,17 +4,20 @@ import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
 import { FaCheck } from "react-icons/fa";
 import { MdClose } from "react-icons/md";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 async function getErrorMessage(response, fallback) {
   const result = await response.json().catch(() => null);
   return result?.error || fallback;
 }
 
-function formatDate(value) {
-  return value ? new Date(value).toLocaleDateString("pt-PT") : "—";
+function formatDate(value, locale) {
+  return value ? new Date(value).toLocaleDateString(locale) : "—";
 }
 
 export default function UsersFOPage() {
+  const t = useTranslations();
+  const u = t.backend.usersFo;
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
@@ -25,7 +28,7 @@ export default function UsersFOPage() {
     fetch("/api/users/fo")
       .then(async (response) => {
         if (!response.ok) {
-          throw new Error(await getErrorMessage(response, "Não foi possível carregar utilizadores FO."));
+          throw new Error(await getErrorMessage(response, u.loadError));
         }
         setUsers(await response.json());
       })
@@ -51,25 +54,25 @@ export default function UsersFOPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Utilizadores FO" />
+        <Topbar title={t.sidebar.usersFo} />
       </div>
 
       <div className="my-6 flex flex-wrap items-center gap-3">
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Pesquisar email ou ID..."
+          placeholder={u.search}
           className="h-11 min-w-64 flex-1 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
         />
         <select
           value={status}
           onChange={(event) => setStatus(event.target.value)}
           className="h-11 rounded-lg border border-gray-300 bg-white px-3"
-          aria-label="Filtrar por estado"
+          aria-label={u.filterStatus}
         >
-          <option value="all">Todos os estados</option>
-          <option value="active">Ativos</option>
-          <option value="expired">Expirados</option>
+          <option value="all">{u.allStatuses}</option>
+          <option value="active">{u.active}</option>
+          <option value="expired">{u.expired}</option>
         </select>
       </div>
 
@@ -79,22 +82,22 @@ export default function UsersFOPage() {
         <table className="w-full text-sm">
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
-              <th className="p-4">Email</th>
-              <th className="p-4">Hóspede</th>
-              <th className="p-4">Criado</th>
-              <th className="p-4">Expira</th>
-              <th className="p-4">Ativo</th>
+              <th className="p-4">{t.geral.signValues.email}</th>
+              <th className="p-4">{u.guest}</th>
+              <th className="p-4">{u.created}</th>
+              <th className="p-4">{u.expires}</th>
+              <th className="p-4">{t.geral.crud.active}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={4} className="p-6 text-center text-gray-500">A carregar utilizadores FO...</td></tr>
+              <tr><td colSpan={4} className="p-6 text-center text-gray-500">{u.loading}</td></tr>
             ) : filteredUsers.length === 0 ? (
-              <tr><td colSpan={4} className="p-6 text-center text-gray-500">Nenhum utilizador encontrado.</td></tr>
+              <tr><td colSpan={4} className="p-6 text-center text-gray-500">{u.empty}</td></tr>
             ) : filteredUsers.map((user) => (
               <tr key={user.id} className="border-t border-gray-100">
                 <td className="p-4">
-                  <span className="block font-medium text-gray-900">{user.email || "Sem email"}</span>
+                  <span className="block font-medium text-gray-900">{user.email || u.noEmail}</span>
                   <span className="text-xs text-gray-500">ID {user.id}</span>
                 </td>
                 <td className="p-4 text-gray-600">
@@ -112,8 +115,8 @@ export default function UsersFOPage() {
   ) : null}
 </span>
                 </td>
-                <td className="p-4 text-gray-600">{formatDate(user.created_at)}</td>
-                <td className="p-4 text-gray-600">{formatDate(user.expires_at)}</td>
+                <td className="p-4 text-gray-600">{formatDate(user.created_at, t.geral.dateLocale)}</td>
+                <td className="p-4 text-gray-600">{formatDate(user.expires_at, t.geral.dateLocale)}</td>
                 <td className="p-4">
         
                   <span

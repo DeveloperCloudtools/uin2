@@ -8,6 +8,7 @@ import {
   FiClock,
 } from "react-icons/fi";
 import { FaArrowLeft } from "react-icons/fa6";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 function getLocalDateString(date = new Date()) {
   const year = date.getFullYear();
@@ -20,11 +21,11 @@ function getLocalTimeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Lisbon";
 }
 
-function formatReservationDate(value, options = {}) {
+function formatReservationDate(value, options = {}, locale = "pt-PT") {
   const parsedDate = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(parsedDate.getTime())) return value;
 
-  return new Intl.DateTimeFormat("pt-PT", {
+  return new Intl.DateTimeFormat(locale, {
     timeZone: "UTC",
     weekday: options.long ? "long" : "short",
     day: "2-digit",
@@ -40,6 +41,8 @@ export default function ServiceReservationClient({
   returnTo,
 }) {
   const router = useRouter();
+  const t = useTranslations();
+  const sr = t.serviceReservation;
   const [date, setDate] = useState(() => getLocalDateString());
   const dateInputRef = useRef(null);
   const [service, setService] = useState(null);
@@ -70,7 +73,7 @@ export default function ServiceReservationClient({
     fetch("/api/session", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) {
-          throw new Error("Não foi possível verificar a sessão.");
+          throw new Error(t.geral.errors.verifySession);
         }
         return response.json();
       })
@@ -85,7 +88,7 @@ export default function ServiceReservationClient({
         console.error("Não foi possível carregar os dados da sessão.", sessionError);
         if (active) {
           setSessionStatus("error");
-          setError(sessionError.message || "Não foi possível verificar a sessão.");
+          setError(sessionError.message || t.geral.errors.verifySession);
         }
       });
 
@@ -120,14 +123,14 @@ export default function ServiceReservationClient({
       setCustomerSurname(draft.customerSurname || "");
     } catch (draftError) {
       console.error("Não foi possível recuperar a reserva do serviço.", draftError);
-      setError("Não foi possível recuperar os dados da sua reserva.");
+      setError(t.tableReservation.errors.restoreDraft);
     }
   }, [authCheck, itemId, outletId, outletItemId]);
 
   useEffect(() => {
     if (!outletId || (!outletItemId && !itemId) || !date) {
       setLoading(false);
-      setError("O serviço solicitado é inválido.");
+      setError(sr.errors.invalidService);
       return;
     }
 
@@ -150,14 +153,14 @@ export default function ServiceReservationClient({
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) {
-          throw new Error(result.error || "Não foi possível carregar os horários.");
+          throw new Error(result.error || t.tableReservation.errors.loadTimes);
         }
         if (
           !result?.item ||
           !Array.isArray(result.time_options) ||
           typeof result.outlet_name !== "string"
         ) {
-          throw new TypeError("A API devolveu dados de serviço inválidos.");
+          throw new TypeError(sr.errors.invalidServiceData);
         }
 
         if (!controller.signal.aborted) {
@@ -172,7 +175,7 @@ export default function ServiceReservationClient({
           console.error("Não foi possível carregar o serviço.", fetchError);
           setService(null);
           setTimeOptions([]);
-          setError(fetchError.message || "Não foi possível carregar os horários.");
+          setError(fetchError.message || t.tableReservation.errors.loadTimes);
         }
       })
       .finally(() => {
@@ -195,7 +198,7 @@ export default function ServiceReservationClient({
     sessionStorage.removeItem("service-reservation-draft");
     setReservationDraft(null);
     if (!timeOptions.includes(reservationDraft.selectedTime)) {
-      setError("O horário escolhido já não está disponível. Escolha outro.");
+      setError(t.tableReservation.errors.slotUnavailable);
       return;
     }
 
@@ -247,7 +250,7 @@ export default function ServiceReservationClient({
           openSignIn();
           return;
         }
-        throw new Error(result.error || "Não foi possível confirmar a reserva.");
+        throw new Error(result.error || t.tableReservation.errors.confirm);
       }
 
       setReservationId(result.reservation_service_id);
@@ -260,7 +263,7 @@ export default function ServiceReservationClient({
       setIsSuccessOpen(true);
     } catch (bookingError) {
       console.error("Não foi possível confirmar a reserva do serviço.", bookingError);
-      setError(bookingError.message || "Não foi possível confirmar a reserva.");
+      setError(bookingError.message || t.tableReservation.errors.confirm);
     } finally {
       setIsBooking(false);
     }
@@ -284,7 +287,7 @@ export default function ServiceReservationClient({
     if (currentSessionStatus === "checking") {
       try {
         const response = await fetch("/api/session", { cache: "no-store" });
-        if (!response.ok) throw new Error("Não foi possível verificar a sessão.");
+        if (!response.ok) throw new Error(t.geral.errors.verifySession);
         const session = await response.json();
         currentSessionStatus = session?.authenticated
           ? "authenticated"
@@ -294,15 +297,15 @@ export default function ServiceReservationClient({
           setUserEmail(session.user.email);
         }
       } catch (sessionError) {
-        console.error("Não foi possível verificar a sessão.", sessionError);
+        console.error(t.geral.errors.verifySession, sessionError);
         setSessionStatus("error");
-        setError(sessionError.message || "Não foi possível verificar a sessão.");
+        setError(sessionError.message || t.geral.errors.verifySession);
         return;
       }
     }
 
     if (currentSessionStatus === "error") {
-      setError("Não foi possível verificar a sessão.");
+      setError(t.geral.errors.verifySession);
       return;
     }
     if (currentSessionStatus === "unauthenticated") {
@@ -336,7 +339,9 @@ export default function ServiceReservationClient({
   const selectableTimeOptions = timeOptions.filter(
     (time) => time >= selectedStartingTime
   );
-  const formattedDate = date ? formatReservationDate(date) : "";
+  const formattedDate = date
+    ? formatReservationDate(date, {}, t.geral.dateLocale)
+    : "";
   const formattedPrice =
     service?.item.item_price == null
       ? null
@@ -368,12 +373,12 @@ export default function ServiceReservationClient({
               type="button"
               onClick={navigateBackToHomepage}
               className="absolute left-0 rounded-lg bg-white p-2 text-sm hover:bg-gray-100"
-              aria-label="Voltar"
+              aria-label={t.geral.buttons.back}
             >
               <FaArrowLeft aria-hidden="true" size={20} />
             </button>
             <h1 className="text-center text-2xl font-semibold">
-              Reserve o seu serviço
+              {sr.title}
             </h1>
           </div>
           {service?.outlet_name && (
@@ -384,7 +389,7 @@ export default function ServiceReservationClient({
 
           {loading ? (
             <p className="mt-6 text-sm text-gray-500" role="status">
-              A carregar os horários...
+              {t.tableReservation.loadingTimes}
             </p>
           ) : error && !service ? (
             <p className="mt-6 text-sm text-red-600" role="alert">
@@ -399,13 +404,13 @@ export default function ServiceReservationClient({
                 <div className="mt-3 flex items-center justify-between gap-3 text-sm">
                   <span className="flex items-center gap-2 text-gray-600">
                     <FiClock aria-hidden="true" />
-                    Duração
+                    {sr.duration}
                   </span>
-                  <strong>{service.item.item_duration} minutos</strong>
+                  <strong>{service.item.item_duration} {sr.minutes}</strong>
                 </div>
                 {formattedPrice && (
                   <div className="mt-3 flex items-center justify-between gap-3 text-sm">
-                    <span className="text-gray-600">Preço</span>
+                    <span className="text-gray-600">{sr.price}</span>
                     <strong>{formattedPrice}</strong>
                   </div>
                 )}
@@ -413,7 +418,7 @@ export default function ServiceReservationClient({
 
               <div className="mt-6 grid grid-cols-2 gap-3">
                 <div className="flex min-w-0 flex-col gap-2 text-sm font-medium">
-                  <span>Data</span>
+                  <span>{t.tableReservation.date}</span>
                   <div className="relative">
                     <button
                       type="button"
@@ -426,7 +431,7 @@ export default function ServiceReservationClient({
                         }
                       }}
                       className="relative flex h-11 w-full items-center rounded-lg border border-gray-300 bg-white px-3 pr-7 text-left font-normal outline-none focus:border-red-500"
-                      aria-label={`Selecionar data, ${formattedDate}`}
+                      aria-label={`${t.tableReservation.selectDate}, ${formattedDate}`}
                     >
                       <span aria-hidden="true">{formattedDate}</span>
                       <FiCalendar
@@ -448,7 +453,7 @@ export default function ServiceReservationClient({
                         setReservationId(null);
                         setError("");
                       }}
-                      aria-label="Data da reserva"
+                      aria-label={t.tableReservation.reservationDate}
                       tabIndex={-1}
                       className="pointer-events-none absolute h-px w-px opacity-0"
                     />
@@ -456,7 +461,7 @@ export default function ServiceReservationClient({
                 </div>
 
                 <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
-                  A partir das
+                  {sr.from}
                   <select
                     value={selectedStartingTime}
                     onChange={(event) => setStartingTime(event.target.value)}
@@ -469,7 +474,7 @@ export default function ServiceReservationClient({
                         </option>
                       ))
                     ) : (
-                      <option value="">Sem horários</option>
+                      <option value="">{t.tableReservation.noTimes}</option>
                     )}
                   </select>
                 </label>
@@ -478,10 +483,10 @@ export default function ServiceReservationClient({
               <div className="mt-8">
                 <hr className="border-gray-300" />
                 <h3 className="mt-4 text-sm font-semibold">
-                  Horários disponíveis
+                  {sr.availableTimes}
                 </h3>
                 <p className="mt-1 text-sm text-gray-500">
-                  {formatReservationDate(date, { long: true })}
+                  {formatReservationDate(date, { long: true }, t.geral.dateLocale)}
                 </p>
                 {selectableTimeOptions.length ? (
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -504,7 +509,7 @@ export default function ServiceReservationClient({
                 ) : (
                   <p className="mt-4 flex items-center gap-2 text-sm text-gray-500">
                     <FiCalendar aria-hidden="true" size={20} />
-                    Não existem horários disponíveis para esta data.
+                    {t.tableReservation.noTimesForDate}
                   </p>
                 )}
               </div>
@@ -515,7 +520,7 @@ export default function ServiceReservationClient({
 
       <div
         role={outletImage ? "img" : undefined}
-        aria-label={outletImage ? `${service?.outlet_name || "Outlet"} image` : undefined}
+        aria-label={outletImage ? `${t.tableReservation.imageOf} ${service?.outlet_name || "Outlet"}` : undefined}
         className="sticky top-0 hidden h-screen min-w-0 flex-1 bg-gray-100 bg-cover bg-center lg:block"
         style={
           outletImage
@@ -544,7 +549,7 @@ export default function ServiceReservationClient({
               className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
             >
               <h2 id="service-confirmation-title" className="text-xl font-semibold">
-                Confirme a sua reserva
+                {sr.confirmTitle}
               </h2>
               <dl className="mt-5 space-y-3 text-sm">
                 <div className="flex items-start gap-3">
@@ -552,18 +557,18 @@ export default function ServiceReservationClient({
                   <div>
                     <p className="font-semibold">{service.item.item_name1}</p>
                     <p className="mt-1 text-gray-500">
-                      {formatReservationDate(date, { long: true })} às{" "}
+                      {formatReservationDate(date, { long: true }, t.geral.dateLocale)} {sr.at}{" "}
                       {selectedTime}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center justify-between border-t border-gray-200 pt-3">
-                  <span className="text-gray-600">Duração</span>
-                  <strong>{service.item.item_duration} minutos</strong>
+                  <span className="text-gray-600">{sr.duration}</span>
+                  <strong>{service.item.item_duration} {sr.minutes}</strong>
                 </div>
                 {formattedPrice && (
                   <div className="flex items-center justify-between border-t border-gray-200 pt-3">
-                    <span className="text-gray-600">Preço</span>
+                    <span className="text-gray-600">{sr.price}</span>
                     <strong>{formattedPrice}</strong>
                   </div>
                 )}
@@ -571,10 +576,10 @@ export default function ServiceReservationClient({
 
               <form onSubmit={submitReservation}>
                 <div className="mt-5 border-t border-gray-200 pt-4">
-                  <h3 className="font-semibold">Dados de contacto</h3>
+                  <h3 className="font-semibold">{t.geral.contact.title}</h3>
                   <div className="mt-3 grid grid-cols-2 gap-3">
                     <label className="grid min-w-0 gap-1 text-sm font-medium">
-                      Nome
+                      {t.geral.contact.firstName}
                       <input
                         value={customerName}
                         onChange={(event) => setCustomerName(event.target.value)}
@@ -585,7 +590,7 @@ export default function ServiceReservationClient({
                       />
                     </label>
                     <label className="grid min-w-0 gap-1 text-sm font-medium">
-                      Apelido
+                      {t.geral.contact.surname}
                       <input
                         value={customerSurname}
                         onChange={(event) =>
@@ -598,9 +603,9 @@ export default function ServiceReservationClient({
                       />
                     </label>
                     <div className="col-span-2">
-                      <span className="text-sm font-medium">Email da conta</span>
+                      <span className="text-sm font-medium">{sr.accountEmail}</span>
                       <p className="mt-1 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-600">
-                        {userEmail || "Associado após iniciar sessão"}
+                        {userEmail || sr.emailAfterSignIn}
                       </p>
                     </div>
                   </div>
@@ -621,14 +626,14 @@ export default function ServiceReservationClient({
                     disabled={isBooking}
                     className="flex-1 rounded-lg border border-gray-300 px-4 py-3 font-semibold disabled:opacity-50"
                   >
-                    Cancelar
+                    {t.geral.buttons.cancel}
                   </button>
                   <button
                     type="submit"
                     disabled={isBooking}
                     className="flex-1 rounded-lg bg-red-600 px-4 py-3 font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:bg-gray-300"
                   >
-                    {isBooking ? "A confirmar..." : "Confirmar"}
+                    {isBooking ? t.geral.buttons.confirming : t.geral.buttons.confirm}
                   </button>
                 </div>
               </form>
@@ -653,12 +658,11 @@ export default function ServiceReservationClient({
               id="service-success-title"
               className="mt-3 text-lg font-semibold"
             >
-              Reserva enviada com sucesso
+              {sr.successTitle}
             </h2>
             {reservationId && (
               <p className="mt-2 text-sm text-gray-600">
-                Referência #{reservationId}. Pode acompanhar o estado nas
-                notificações da sua conta.
+                {sr.reference} #{reservationId}. {sr.trackStatus}
               </p>
             )}
             <p
@@ -669,15 +673,15 @@ export default function ServiceReservationClient({
             >
               {reservationEmailWarning ||
                 (reservationEmailSent
-                  ? `Foi enviado um email para ${userEmail}.`
-                  : "A reserva foi criada, mas o email não foi enviado.")}
+                  ? `${sr.emailSentTo} ${userEmail}.`
+                  : sr.emailNotSent)}
             </p>
             <button
               type="button"
               onClick={() => setIsSuccessOpen(false)}
               className="mt-6 ml-auto block rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
             >
-              OK
+              {t.geral.buttons.ok}
             </button>
           </section>
         </div>

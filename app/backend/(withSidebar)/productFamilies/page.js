@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export default function ItemFamiliesPage() {
+  const t = useTranslations();
+  const p = t.backend.productFamilies;
   const [families, setFamilies] = useState([]);
   const [groups, setGroups] = useState([]);
 
@@ -98,7 +101,7 @@ export default function ItemFamiliesPage() {
       await fetchFamilies();
     } catch (err) {
       console.error(err);
-      alert("Erro ao eliminar família de item");
+      alert(p.deleteError);
     } finally {
       setDeletingId(null);
     }
@@ -113,7 +116,7 @@ export default function ItemFamiliesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Famílias de Itens" />
+        <Topbar title={t.sidebar.productFamilies} />
       </div>
 
       {/* HEADER */}
@@ -121,7 +124,7 @@ export default function ItemFamiliesPage() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Pesquisar família..."
+          placeholder={p.search}
           className="h-11 w-72 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
         />
 
@@ -130,7 +133,7 @@ export default function ItemFamiliesPage() {
           disabled={showModal || isSaving}
           className={`h-11 px-5 rounded-lg ${showModal || isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
         >
-          + Criar Família
+          {`+ ${p.create}`}
         </button>
       </div>
 
@@ -140,9 +143,9 @@ export default function ItemFamiliesPage() {
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
               <th className="p-4">ID</th>
-              <th className="p-4">Nome</th>
-              <th className="p-4">Grupo</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{t.geral.crud.name}</th>
+              <th className="p-4">{t.backend.preparation.group}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
 
@@ -174,7 +177,7 @@ export default function ItemFamiliesPage() {
                       onClick={() => openEdit(family)}
                       className="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded-lg text-sm"
                     >
-                      Editar
+                      {t.geral.crud.edit}
                     </button>
 
                     <button
@@ -182,7 +185,7 @@ export default function ItemFamiliesPage() {
                       disabled={deletingId === family.item_family_id}
                       className={`px-3 py-1 rounded-lg text-sm ${deletingId === family.item_family_id ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
                     >
-                      {deletingId === family.item_family_id ? "Eliminar" : "Eliminar"}
+                      {deletingId === family.item_family_id ? t.geral.crud.deleting : t.geral.crud.delete}
                     </button>
                   </td>
                 </tr>
@@ -197,7 +200,7 @@ export default function ItemFamiliesPage() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[380px]">
             <h2 className="text-lg font-semibold mb-4">
-              {editingId ? "Editar Família" : "Criar Família"}
+              {editingId ? p.edit : p.create}
             </h2>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -205,7 +208,7 @@ export default function ItemFamiliesPage() {
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Nome da família"
+                placeholder={p.namePlaceholder}
                 className="h-11 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
               />
 
@@ -215,7 +218,7 @@ export default function ItemFamiliesPage() {
                 onChange={(e) => setItemGroupId(e.target.value)}
                 className="h-11 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none bg-white"
               >
-                <option value="">Sem grupo</option>
+                <option value="">{t.backend.preparation.noGroup}</option>
 
                 {groups.map((g) => (
                   <option
@@ -234,7 +237,7 @@ export default function ItemFamiliesPage() {
                   disabled={isSaving}
                   className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-gray-200 hover:bg-gray-300"}`}
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
 
                 <button
@@ -242,7 +245,7 @@ export default function ItemFamiliesPage() {
                   disabled={isSaving}
                   className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
                 >
-                  {isSaving ? (editingId ? "Guardar" : "Criar") : editingId ? "Guardar" : "Criar"}
+                  {isSaving ? (editingId ? t.geral.buttons.saving : t.geral.crud.creating) : editingId ? t.geral.crud.save : t.geral.crud.create}
                 </button>
               </div>
             </form>

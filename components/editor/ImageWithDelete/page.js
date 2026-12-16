@@ -102,11 +102,24 @@ export const Underline = Mark.create({
   },
 });
 
+// Textos por omissão (pt-PT); o editor passa os traduzidos através de getLabels
+const DEFAULT_IMAGE_LABELS = {
+  edit: "Editar",
+  editDimensions: "Editar dimensões da imagem",
+  delete: "Eliminar imagem",
+  resize: "Redimensionar imagem",
+  dragToResize: "Arraste para redimensionar",
+};
+
 const ImageWithDelete = ContentImage.extend({
   addNodeView() {
     const options = this.options;
 
     return ({ node, editor, getPos }) => {
+      const labels = {
+        ...DEFAULT_IMAGE_LABELS,
+        ...(options.getLabels?.() || {}),
+      };
       const dom = document.createElement("div");
       dom.style.position = "relative";
       dom.style.maxWidth = "100%";
@@ -126,8 +139,8 @@ const ImageWithDelete = ContentImage.extend({
       const editButton = document.createElement("button");
       editButton.type = "button";
       editButton.className = "editor-image-edit";
-      editButton.textContent = "Editar";
-      editButton.setAttribute("aria-label", "Editar dimensões da imagem");
+      editButton.textContent = labels.edit;
+      editButton.setAttribute("aria-label", labels.editDimensions);
       editButton.onclick = (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -146,7 +159,7 @@ const ImageWithDelete = ContentImage.extend({
       const btn = document.createElement("button");
       btn.innerHTML = "✕";
       btn.type = "button";
-      btn.setAttribute("aria-label", "Eliminar imagem");
+      btn.setAttribute("aria-label", labels.delete);
       btn.className = "editor-image-delete";
 
       btn.onclick = (event) => {
@@ -162,8 +175,8 @@ const ImageWithDelete = ContentImage.extend({
       const resizeHandle = document.createElement("button");
       resizeHandle.type = "button";
       resizeHandle.className = "editor-image-resize";
-      resizeHandle.setAttribute("aria-label", "Redimensionar imagem");
-      resizeHandle.title = "Arraste para redimensionar";
+      resizeHandle.setAttribute("aria-label", labels.resize);
+      resizeHandle.title = labels.dragToResize;
 
       let resizeState = null;
       resizeHandle.addEventListener("pointerdown", (event) => {
@@ -283,6 +296,7 @@ const ImageWithDelete = ContentImage.extend({
     return {
       ...this.parent?.(),
       onImageEdit: null,
+      getLabels: null,
     };
   },
 });

@@ -4,14 +4,16 @@ import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import Topbar from "@/components/layout/Topbar";
 import { isSuperAdminRoleName } from "@/lib/backendAccess.mjs";
-import { FaPencilAlt, FaTrashAlt } from "react-icons/fa";
+import { FaPencilAlt, FaTrashAlt} from "react-icons/fa";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 const emptyForm = { userName: "", userDesc: "", permissions: [] };
 const permissionActions = [
-  ["view", "Ver"],
-  ["insert", "Inserir"],
-  ["edit", "Editar"],
-  ["delete", "Apagar"],
+  // O segundo valor é a chave da tradução em t.backend.roles.actions
+  ["view", "view"],
+  ["insert", "insert"],
+  ["edit", "edit"],
+  ["delete", "delete"],
 ];
 
 async function getErrorMessage(response, fallback) {
@@ -20,6 +22,8 @@ async function getErrorMessage(response, fallback) {
 }
 
 export default function RolesPage() {
+  const t = useTranslations();
+  const ro = t.backend.roles;
   const { data: session } = useSession();
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
@@ -42,16 +46,16 @@ export default function RolesPage() {
         fetch("/api/plans/current"),
       ]);
     if (!rolesResponse.ok) {
-      throw new Error(await getErrorMessage(rolesResponse, "Não foi possível carregar os perfis."));
+      throw new Error(await getErrorMessage(rolesResponse, ro.loadError));
     }
     if (!permissionsResponse.ok) {
-      throw new Error(await getErrorMessage(permissionsResponse, "Não foi possível carregar as permissões."));
+      throw new Error(await getErrorMessage(permissionsResponse, t.backend.permissions.loadError));
     }
     if (!planPermissionsResponse.ok) {
       throw new Error(
         await getErrorMessage(
           planPermissionsResponse,
-          "Não foi possível carregar as permissões do plano."
+          ro.planPermissionsError
         )
       );
     }
@@ -191,7 +195,7 @@ export default function RolesPage() {
     event.preventDefault();
     if (!form.userName.trim()) {
       setModalTab("details");
-      setError("O nome do perfil é obrigatório.");
+      setError(ro.nameRequired);
       return;
     }
     setSaving(true);
@@ -207,7 +211,7 @@ export default function RolesPage() {
         }
       );
       if (!response.ok) {
-        throw new Error(await getErrorMessage(response, "Não foi possível guardar o perfil."));
+        throw new Error(await getErrorMessage(response, ro.saveError));
       }
       await loadData();
       setShowModal(false);
@@ -220,14 +224,14 @@ export default function RolesPage() {
   }
 
   async function deleteRole(role) {
-    if (!window.confirm(`Eliminar o perfil "${role.userName}"?`)) return;
+    if (!window.confirm(ro.confirmDelete.replace("{name}", role.userName))) return;
     setError("");
     try {
       const response = await fetch(`/api/roles/${role.userBOTypeID}`, {
         method: "DELETE",
       });
       if (!response.ok) {
-        throw new Error(await getErrorMessage(response, "Não foi possível eliminar o perfil."));
+        throw new Error(await getErrorMessage(response, ro.deleteError));
       }
       await loadData();
     } catch (deleteError) {
@@ -260,14 +264,14 @@ export default function RolesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Grupo de Utilizadores" />
+        <Topbar title={t.sidebar.roles} />
       </div>
 
       <div className="my-6 flex flex-wrap items-center justify-between gap-4">
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Pesquisar perfil..."
+          placeholder={ro.search}
           className="h-11 w-80 max-w-full rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
         />
         <button
@@ -275,7 +279,7 @@ export default function RolesPage() {
           onClick={openCreate}
           className="h-11 rounded-lg bg-red-500 px-5 text-white hover:bg-red-600"
         >
-          + Criar perfil
+          {`+ ${ro.create}`}
         </button>
       </div>
 
@@ -289,18 +293,18 @@ export default function RolesPage() {
         <table className="w-full text-sm">
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
-              <th className="p-4">Perfil</th>
-              <th className="p-4">Descrição</th>
-              <th className="p-4">Utilizadores</th>
-              <th className="p-4">Permissões</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{ro.role}</th>
+              <th className="p-4">{t.geral.crud.description}</th>
+              <th className="p-4">{ro.users}</th>
+              <th className="p-4">{t.sidebar.permissions}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={5} className="p-6 text-center text-gray-500">A carregar perfis...</td></tr>
+              <tr><td colSpan={5} className="p-6 text-center text-gray-500">{ro.loading}</td></tr>
             ) : filteredRoles.length === 0 ? (
-              <tr><td colSpan={5} className="p-6 text-center text-gray-500">Nenhum perfil encontrado.</td></tr>
+              <tr><td colSpan={5} className="p-6 text-center text-gray-500">{ro.empty}</td></tr>
             ) : filteredRoles.map((role) => (
               <tr key={role.userBOTypeID} className="border-t border-gray-100">
                 <td className="p-4 font-medium text-gray-900">{role.userName || "—"}</td>
@@ -336,13 +340,13 @@ export default function RolesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <h2 className="mb-4 text-lg font-semibold">
-              {editingId ? "Editar perfil" : "Criar perfil"}
+              {editingId ? ro.edit : ro.create}
             </h2>
             <form onSubmit={submitRole} className="flex flex-col gap-4">
-              <div role="tablist" aria-label="Dados do perfil" className="flex border-b border-gray-200">
+              <div role="tablist" aria-label={ro.roleData} className="flex border-b border-gray-200">
                 {[
-                  ["details", "Detalhes"],
-                  ["permissions", "Permissões"],
+                  ["details", ro.details],
+                  ["permissions", t.sidebar.permissions],
                 ].map(([tab, label]) => (
                   <button
                     key={tab}
@@ -370,7 +374,7 @@ export default function RolesPage() {
                 className="flex flex-col gap-4"
               >
                 <label className="flex flex-col gap-1 text-sm font-medium">
-                  Nome
+                  {t.geral.crud.name}
                   <input
                     value={form.userName}
                     onChange={(event) => setForm((current) => ({ ...current, userName: event.target.value }))}
@@ -380,7 +384,7 @@ export default function RolesPage() {
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm font-medium">
-                  Descrição
+                  {t.geral.crud.description}
                   <input
                     value={form.userDesc}
                     onChange={(event) => setForm((current) => ({ ...current, userDesc: event.target.value }))}
@@ -396,8 +400,6 @@ export default function RolesPage() {
                 aria-labelledby="role-tab-permissions"
                 hidden={modalTab !== "permissions"}
               >
-                <h3 className="mb-3 text-sm font-semibold">Permissões do perfil</h3>
-
                 <input
                   type="text"
                   value={permissionSearch}
@@ -406,17 +408,14 @@ export default function RolesPage() {
                   className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
                 />
 
+                <h3 className="mb-3 text-sm font-semibold">{ro.rolePermissions}</h3>
                 {session?.user?.isSuperAdmin !== true && (
                   <p className="mb-3 text-xs text-gray-500">
-                    As permissões desativadas não estão disponíveis no plano atual.
+                    {ro.disabledByPlan}
                   </p>
                 )}
                 {filteredPermissionGroups.length === 0 ? (
-                  <p className="text-sm text-gray-500">
-                    {permissionSearch.trim()
-                      ? "Nenhuma permissão encontrada."
-                      : "Não existem permissões disponíveis."}
-                  </p>
+                  <p className="text-sm text-gray-500">{ro.noPermissions}</p>
                 ) : (
                   <div className="flex flex-col gap-2">
                     {filteredPermissionGroups.map(([module, group]) => {
@@ -431,17 +430,17 @@ export default function RolesPage() {
                           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 font-medium marker:content-none">
                             <span>{module}</span>
                             <span className="text-xs font-normal text-gray-500">
-                              {enabledCount} de {group.length} selecionadas
+                              {ro.selectedCount.replace("{count}", enabledCount).replace("{total}", group.length)}
                             </span>
                           </summary>
                           <div className="overflow-x-auto border-t border-gray-100">
                             <table className="w-full min-w-[36rem] text-sm">
                               <thead className="bg-gray-50 text-left text-xs text-gray-600">
                                 <tr>
-                                  <th scope="col" className="px-3 py-2 font-medium">Permissão</th>
+                                  <th scope="col" className="px-3 py-2 font-medium">{ro.permission}</th>
                                   {permissionActions.map(([, label]) => (
                                     <th key={label} scope="col" className="px-3 py-2 text-center font-medium">
-                                      {label}
+                                      {ro.actions[label]}
                                     </th>
                                   ))}
                                 </tr>
@@ -459,7 +458,7 @@ export default function RolesPage() {
                                       <td key={action} className="px-3 py-3 text-center">
                                         <input
                                           type="checkbox"
-                                          aria-label={`${label}: ${permission.name}`}
+                                          aria-label={`${ro.actions[label]}: ${permission.name}`}
                                           checked={isPermissionEnabled(permission.Id, action)}
                                           disabled={
                                             !isPlanPermissionEnabled(
@@ -474,7 +473,7 @@ export default function RolesPage() {
                                               action
                                             )
                                               ? undefined
-                                              : "Não disponível no plano atual"
+                                              : ro.notInPlan
                                           }
                                           className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                                         />
@@ -499,10 +498,10 @@ export default function RolesPage() {
               )}
               <div className="flex justify-end gap-2">
                 <button type="button" onClick={() => setShowModal(false)} disabled={saving} className="rounded-lg bg-gray-200 px-4 py-2">
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
                 <button type="submit" disabled={saving} className="rounded-lg bg-red-500 px-4 py-2 text-white disabled:bg-red-300">
-                  {saving ? "A guardar..." : "Guardar"}
+                  {saving ? t.geral.buttons.saving : t.geral.crud.save}
                 </button>
               </div>
             </form>

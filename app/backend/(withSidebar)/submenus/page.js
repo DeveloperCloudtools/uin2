@@ -16,8 +16,12 @@ import {
   LuUpload,
   LuX,
 } from "react-icons/lu";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export default function SubmenusPage() {
+  const t = useTranslations();
+  const sm = t.backend.submenus;
+  const ip = t.backend.imagePicker;
   const [submenus, setSubmenus] = useState([]);
   const [menus, setMenus] = useState([]);
   const [outlets, setOutlets] = useState([]);
@@ -181,7 +185,7 @@ export default function SubmenusPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Erro ao carregar conteúdo do submenu.");
+        throw new Error(data.error || sm.contentLoadError);
       }
 
       setEditorContent(
@@ -195,7 +199,7 @@ export default function SubmenusPage() {
       );
     } catch (error) {
       console.error(error);
-      setContentError(error.message || "Erro ao carregar conteúdo do submenu.");
+      setContentError(error.message || sm.contentLoadError);
     } finally {
       setIsLoadingContent(false);
     }
@@ -205,7 +209,7 @@ export default function SubmenusPage() {
     if (!selectedSubmenu || isSavingContent) return;
 
     if (hasUnconfiguredProducts(editorContent)) {
-      alert("Abra o lápis vermelho de cada produto, configure-o e guarde antes de guardar o conteúdo.");
+      alert(t.backend.content.configureProducts);
       return;
     }
 
@@ -226,13 +230,13 @@ export default function SubmenusPage() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || "Erro ao guardar conteúdo do submenu.");
+        throw new Error(result.error || sm.contentSaveError);
       }
 
       setShowContentModal(false);
     } catch (error) {
       console.error(error);
-      alert(error.message || "Erro ao guardar conteúdo do submenu.");
+      alert(error.message || sm.contentSaveError);
     } finally {
       setIsSavingContent(false);
     }
@@ -270,7 +274,7 @@ export default function SubmenusPage() {
 
       if (!response.ok) {
         throw new Error(
-          data.error || "Não foi possível carregar o arquivo de imagens."
+          data.error || ip.loadError
         );
       }
 
@@ -278,7 +282,7 @@ export default function SubmenusPage() {
     } catch (error) {
       console.error(error);
       setImageLibraryError(
-        error.message || "Não foi possível carregar o arquivo de imagens."
+        error.message || ip.loadError
       );
     } finally {
       setIsLoadingImageLibrary(false);
@@ -297,7 +301,7 @@ export default function SubmenusPage() {
     if (!file) return;
 
     if (file.size > 850 * 1024) {
-      alert("A imagem não pode exceder 850 KB.");
+      alert(ip.tooLarge);
       return;
     }
 
@@ -356,7 +360,7 @@ export default function SubmenusPage() {
       resetImageSelection();
     } catch (err) {
       console.error(err);
-      alert("Error saving submenu");
+      alert(sm.saveError);
     } finally {
       setIsSaving(false);
     }
@@ -375,7 +379,7 @@ export default function SubmenusPage() {
       await fetchSubmenus();
     } catch (err) {
       console.error(err);
-      alert("Error deleting submenu");
+      alert(sm.deleteError);
     } finally {
       setDeletingId(null);
     }
@@ -397,7 +401,7 @@ export default function SubmenusPage() {
         setPlanLimitMessage(result.error);
         return;
       }
-      alert(result?.error || "Erro ao atualizar estado do submenu.");
+      alert(result?.error || sm.visibilityError);
       return;
     }
 
@@ -464,7 +468,7 @@ export default function SubmenusPage() {
     <div className="min-h-screen bg-gray-50">
 
       <div className="-mx-6 -mt-6">
-        <Topbar title="Submenus" />
+        <Topbar title={t.sidebar.submenus} />
       </div>
 
       {/* HEADER */}
@@ -473,7 +477,7 @@ export default function SubmenusPage() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Pesquisar submenus..."
+          placeholder={sm.search}
           className="h-11 w-80 border rounded-lg px-3"
         />
 
@@ -481,17 +485,17 @@ export default function SubmenusPage() {
           onClick={openCreate}
           className="h-11 px-5 bg-red-500 text-white rounded-lg"
         >
-          + Criar Submenu
+          {`+ ${sm.create}`}
         </button>
 
       </div>
 
       <p className="mb-3 text-sm text-gray-500">
         {search.trim()
-          ? "Limpe a pesquisa para reordenar."
+          ? t.geral.reorder.clearSearch
           : isSavingOrder
-            ? "A guardar a ordenação..."
-            : "Arraste pelo ícone para alterar a ordem."}
+            ? t.geral.reorder.saving
+            : t.geral.reorder.hint}
       </p>
 
       {/* TABLE (unchanged) */}
@@ -499,9 +503,9 @@ export default function SubmenusPage() {
         <table className="w-full text-sm">
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
-              <th className="w-10 p-4" aria-label="Ordenar" />
+              <th className="w-10 p-4" aria-label={t.geral.reorder.label} />
               <th className="p-4">ID</th>
-              <th className="p-4">Menu</th>
+              <th className="p-4">{sm.menu}</th>
 
               {languages.map((lang) => (
                 <th key={lang.lang_id} className="p-4">
@@ -509,8 +513,8 @@ export default function SubmenusPage() {
                 </th>
               ))}
 
-              <th className="p-4">Ativo</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{t.geral.crud.active}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
 
@@ -550,7 +554,7 @@ export default function SubmenusPage() {
                         : "bg-red-600 hover:bg-red-700"
                     }`}
                   >
-                    {submenu.visible ? "Sim" : "Não"}
+                    {submenu.visible ? t.geral.crud.yes : t.geral.crud.no}
                   </button>
                 </td>
 
@@ -568,14 +572,14 @@ export default function SubmenusPage() {
                     onClick={() => openContent(submenu)}
                     className="px-3 py-1 bg-blue-500 text-white rounded-lg"
                   >
-                    Conteúdo
+                    {t.backend.content.title}
                   </button>
 
                   <button
                     onClick={() => openEdit(submenu)}
                     className="px-3 py-1 bg-gray-200 rounded-lg"
                   >
-                    Editar
+                    {t.geral.crud.edit}
                   </button>
 
                   <button
@@ -583,7 +587,7 @@ export default function SubmenusPage() {
                     disabled={deletingId === submenu.submenu_id}
                     className={`px-3 py-1 rounded-lg ${deletingId === submenu.submenu_id ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 text-white"}`}
                   >
-                    {deletingId === submenu.submenu_id ? "Eliminar" : "Eliminar"}
+                    {deletingId === submenu.submenu_id ? t.geral.crud.deleting : t.geral.crud.delete}
                   </button>
                 </td>
               </tr>
@@ -602,7 +606,7 @@ export default function SubmenusPage() {
           >
 
             <h2 className="text-lg font-semibold">
-              {editingId ? "Editar" : "Criar"}
+              {editingId ? sm.edit : sm.create}
             </h2>
 
             {languages.map((lang) => {
@@ -626,7 +630,7 @@ export default function SubmenusPage() {
               onChange={handleChange}
               className="h-10 border rounded-lg px-3"
             >
-              <option value="">Sem menu associado</option>
+              <option value="">{sm.noMenu}</option>
               {menusWithSubmenus.map((menu) => (
                 <option key={menu.menu_id} value={menu.menu_id}>
                   {getMenuName(menu)}
@@ -636,12 +640,12 @@ export default function SubmenusPage() {
 
             <div className="flex flex-col gap-3">
               <p className="text-sm font-medium text-gray-700">
-                Imagem do submenu
+                {sm.image}
               </p>
               <div className="flex flex-wrap gap-2">
                 <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50">
                   <LuUpload aria-hidden="true" className="h-4 w-4" />
-                  Carregar imagem
+                  {ip.upload}
                   <input
                     type="file"
                     accept=".png,.jpg,.jpeg,.webp,image/*"
@@ -658,18 +662,18 @@ export default function SubmenusPage() {
                   className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50"
                 >
                   <LuImage aria-hidden="true" className="h-4 w-4" />
-                  Escolher do arquivo
+                  {ip.chooseFromLibrary}
                 </button>
               </div>
               <p className="text-xs text-gray-500">
-                PNG, JPG, JPEG ou WEBP. Upload até 850 KB.
+                {ip.formats}
               </p>
 
               {imagePreview && (
                 <div className="relative overflow-hidden rounded-xl border bg-gray-50">
                   <Image
                     src={imagePreview}
-                    alt="Pré-visualização da imagem do submenu"
+                    alt={sm.imagePreview}
                     width={800}
                     height={450}
                     unoptimized
@@ -678,13 +682,13 @@ export default function SubmenusPage() {
                   <button
                     type="button"
                     onClick={resetImageSelection}
-                    aria-label="Remover imagem selecionada"
+                    aria-label={ip.removeSelected}
                     className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition hover:bg-red-700"
                   >
                     ✕
                   </button>
                   <div className="absolute bottom-0 left-0 right-0 bg-black/50 px-3 py-2 text-xs text-white">
-                    Imagem selecionada
+                    {ip.selected}
                   </div>
                 </div>
               )}
@@ -697,7 +701,7 @@ export default function SubmenusPage() {
                 disabled={isSaving}
                 className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-gray-200"}`}
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
 
               <button
@@ -705,7 +709,7 @@ export default function SubmenusPage() {
                 disabled={isSaving}
                 className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 text-white"}`}
               >
-                {isSaving ? "Guardar" : "Guardar"}
+                {isSaving ? t.geral.buttons.saving : t.geral.crud.save}
               </button>
             </div>
 
@@ -728,10 +732,10 @@ export default function SubmenusPage() {
                   id="submenu-image-library-title"
                   className="text-lg font-semibold text-gray-900"
                 >
-                  Escolher do arquivo de imagens
+                  {ip.title}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Selecione a imagem que pretende usar neste submenu.
+                  {sm.pickerHint}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -739,7 +743,7 @@ export default function SubmenusPage() {
                   type="button"
                   onClick={openImageLibrary}
                   disabled={isLoadingImageLibrary}
-                  aria-label="Atualizar arquivo de imagens"
+                  aria-label={ip.refresh}
                   className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 disabled:opacity-50"
                 >
                   <LuRefreshCw
@@ -750,7 +754,7 @@ export default function SubmenusPage() {
                 <button
                   type="button"
                   onClick={() => setShowImageLibrary(false)}
-                  aria-label="Fechar arquivo de imagens"
+                  aria-label={ip.close}
                   className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
                 >
                   <LuX aria-hidden="true" className="h-5 w-5" />
@@ -763,7 +767,7 @@ export default function SubmenusPage() {
                 type="search"
                 value={imageLibrarySearch}
                 onChange={(event) => setImageLibrarySearch(event.target.value)}
-                placeholder="Pesquisar imagens..."
+                placeholder={ip.search}
                 className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500"
               />
 
@@ -773,15 +777,15 @@ export default function SubmenusPage() {
                 </p>
               ) : isLoadingImageLibrary ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  A carregar imagens...
+                  {t.backend.imageLibrary.loading}
                 </p>
               ) : imageLibrary.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Não existem imagens no arquivo.
+                  {ip.empty}
                 </p>
               ) : filteredLibraryImages.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Nenhuma imagem corresponde à pesquisa.
+                  {ip.noMatch}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
@@ -818,13 +822,13 @@ export default function SubmenusPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="flex h-[85vh] w-[90vw] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
             <h2 className="shrink-0 border-b border-gray-200 px-6 py-4 text-lg font-semibold">
-              Conteúdo - {selectedSubmenu?.submenu_name1}
+              {t.backend.content.title} - {selectedSubmenu?.submenu_name1}
             </h2>
 
             <div className="min-h-0 flex-1 overflow-hidden">
               {isLoadingContent ? (
                 <div className="flex h-full items-center justify-center text-gray-500">
-                  A carregar conteúdo...
+                  {t.backend.content.loading}
                 </div>
               ) : contentError ? (
                 <div className="flex h-full items-center justify-center text-red-600">
@@ -889,7 +893,7 @@ export default function SubmenusPage() {
                 onClick={() => setShowContentModal(false)}
                 className="rounded-lg border border-gray-300 bg-gray-100 px-5 py-2 text-sm text-gray-800 hover:bg-gray-200"
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
 
               <button
@@ -902,7 +906,7 @@ export default function SubmenusPage() {
                     : "bg-red-700 text-white hover:bg-red-800"
                 }`}
               >
-                {isSavingContent ? "A guardar..." : "Guardar"}
+                {isSavingContent ? t.geral.buttons.saving : t.geral.crud.save}
               </button>
             </div>
           </div>
@@ -934,14 +938,14 @@ export default function SubmenusPage() {
                 onClick={() => setQrSubmenu(null)}
                 className="rounded-lg bg-gray-200 px-4 py-2"
               >
-                Fechar
+                {t.geral.buttons.close}
               </button>
               <button
                 type="button"
                 onClick={downloadSubmenuQr}
                 className="rounded-lg bg-red-500 px-4 py-2 text-white"
               >
-                Descarregar QR
+                {t.backend.content.downloadQr}
               </button>
             </div>
           </div>

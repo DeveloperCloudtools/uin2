@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export default function ItemSubfamiliesPage() {
+  const t = useTranslations();
+  const c = t.backend.productCategories;
   const [categories, setCategories] = useState([]);
   const [families, setFamilies] = useState([]);
   const [languages, setLanguages] = useState([]);
@@ -134,7 +137,7 @@ export default function ItemSubfamiliesPage() {
       await fetchCategories();
     } catch (err) {
       console.error(err);
-      alert("Erro ao eliminar categoria de item");
+      alert(c.deleteError);
     } finally {
       setDeletingId(null);
     }
@@ -155,7 +158,7 @@ export default function ItemSubfamiliesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Categorias de Itens" />
+        <Topbar title={t.sidebar.productCategories} />
       </div>
 
       {/* HEADER */}
@@ -163,7 +166,7 @@ export default function ItemSubfamiliesPage() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Pesquisar categorias..."
+          placeholder={c.search}
           className="h-11 w-72 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
         />
 
@@ -172,7 +175,7 @@ export default function ItemSubfamiliesPage() {
           disabled={showModal || isSaving}
           className={`h-11 px-5 rounded-lg ${showModal || isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
         >
-          + Criar Categoria
+          {`+ ${c.create}`}
         </button>
       </div>
 
@@ -189,10 +192,10 @@ export default function ItemSubfamiliesPage() {
                   </th>
                 ))
               ) : (
-                <th className="p-4">Nome</th>
+                <th className="p-4">{t.geral.crud.name}</th>
               )}
-              <th className="p-4">Família</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{c.family}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
 
@@ -235,7 +238,7 @@ export default function ItemSubfamiliesPage() {
                       onClick={() => openEdit(category)}
                       className="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded-lg text-sm"
                     >
-                      Editar
+                      {t.geral.crud.edit}
                     </button>
 
                     <button
@@ -243,7 +246,7 @@ export default function ItemSubfamiliesPage() {
                       disabled={deletingId === category.item_subfamily_id}
                       className={`px-3 py-1 rounded-lg text-sm ${deletingId === category.item_subfamily_id ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
                     >
-                      {deletingId === category.item_subfamily_id ? "Eliminar" : "Eliminar"}
+                      {deletingId === category.item_subfamily_id ? t.geral.crud.deleting : t.geral.crud.delete}
                     </button>
                   </td>
                 </tr>
@@ -258,7 +261,7 @@ export default function ItemSubfamiliesPage() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[360px] max-w-[90vw]">
             <h2 className="text-lg font-semibold mb-4">
-              {editingId ? "Editar Categoria" : "Criar Categoria"}
+              {editingId ? c.edit : c.create}
             </h2>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -271,7 +274,7 @@ export default function ItemSubfamiliesPage() {
                       name={field}
                       value={form[field] || ""}
                       onChange={handleChange}
-                      placeholder={`Nome (${language.lang_name})`}
+                      placeholder={`${t.geral.crud.name} (${language.lang_name})`}
                       className="h-11 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
                     />
                   );
@@ -281,7 +284,7 @@ export default function ItemSubfamiliesPage() {
                   name="category_name1"
                   value={form.category_name1}
                   onChange={handleChange}
-                  placeholder="Nome da categoria"
+                  placeholder={c.namePlaceholder}
                   className="h-11 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
                 />
               )}
@@ -291,7 +294,7 @@ export default function ItemSubfamiliesPage() {
                 onChange={(e) => setItemFamilyId(e.target.value)}
                 className="h-11 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none bg-white"
               >
-                <option value="">Selecionar família</option>
+                <option value="">{c.selectFamily}</option>
                 {families.map((family) => (
                   <option
                     key={family.item_family_id}
@@ -309,7 +312,7 @@ export default function ItemSubfamiliesPage() {
                   disabled={isSaving}
                   className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-gray-200 hover:bg-gray-300"}`}
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
 
                 <button
@@ -317,7 +320,7 @@ export default function ItemSubfamiliesPage() {
                   disabled={isSaving}
                   className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
                 >
-                  {isSaving ? (editingId ? "Guardar" : "Criar") : editingId ? "Guardar" : "Criar"}
+                  {isSaving ? (editingId ? t.geral.buttons.saving : t.geral.crud.creating) : editingId ? t.geral.crud.save : t.geral.crud.create}
                 </button>
               </div>
             </form>

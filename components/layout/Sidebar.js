@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
 import { hasAnyPermission } from "@/lib/backendAccess.mjs";
+import { useTranslations } from "@/app/hooks/useTranslations";
 import {
   LuChefHat,
   LuChevronDown,
@@ -19,23 +20,24 @@ import {
 } from "react-icons/lu";
 
 const dashboardItem = {
-  name: "Dashboard",
+  name: "dashboard",
   path: "/backend",
   icon: LuLayoutDashboard,
 };
 
+// "name" é a chave da tradução em t.sidebar e identifica o grupo aberto
 const sidebarSections = [
   {
-    name: "Operações",
+    name: "operations",
     items: [
       {
-        name: "Pedidos e reservas",
+        name: "ordersAndReservations",
         icon: LuClipboardList,
         children: [
-          { name: "Pedidos", path: "/backend/orders" },
-          { name: "Reservas de mesa", path: "/backend/reservations" },
+          { name: "orders", path: "/backend/orders" },
+          { name: "tableReservations", path: "/backend/reservations" },
           {
-            name: "Reservas de serviços",
+            name: "serviceReservations",
             path: "/backend/service-reservations",
           },
         ],
@@ -43,76 +45,76 @@ const sidebarSections = [
     ],
   },
   {
-    name: "Definições",
+    name: "settings",
     items: [
       {
-        name: "Estabelecimento",
+        name: "establishment",
         icon: LuStore,
         children: [
-          { name: "Áreas", path: "/backend/areas" },
-          { name: "Outlets", path: "/backend/outlets" },
-          { name: "Horários", path: "/backend/schedules" },
-          { name: "Tipologias", path: "/backend/typologies" },
+          { name: "areas", path: "/backend/areas" },
+          { name: "outlets", path: "/backend/outlets" },
+          { name: "schedules", path: "/backend/schedules" },
+          { name: "typologies", path: "/backend/typologies" },
         ],
       },
       {
-        name: "Gestão de itens",
+        name: "itemManagement",
         icon: LuUtensils,
         children: [
-          { name: "Grupos de itens", path: "/backend/productGroups" },
-          { name: "Famílias de itens", path: "/backend/productFamilies" },
-          { name: "Categorias de itens", path: "/backend/productCategories" },
-          { name: "Itens", path: "/backend/products" },
-          { name: "Taxas de IVA", path: "/backend/ivaRates" },
+          { name: "productGroups", path: "/backend/productGroups" },
+          { name: "productFamilies", path: "/backend/productFamilies" },
+          { name: "productCategories", path: "/backend/productCategories" },
+          { name: "products", path: "/backend/products" },
+          { name: "ivaRates", path: "/backend/ivaRates" },
         ],
       },
       {
-        name: "Preparação",
+        name: "preparationGroup",
         icon: LuChefHat,
         children: [
-          { name: "Grupos de preparação", path: "/backend/preparationGroups" },
-          { name: "Preparações", path: "/backend/preparation" },
+          { name: "preparationGroups", path: "/backend/preparationGroups" },
+          { name: "preparations", path: "/backend/preparation" },
         ],
       },
       {
-        name: "Pontos de acesso",
+        name: "accessPointsGroup",
         icon: LuMapPin,
         children: [
           {
-            name: "Grupos de pontos de acesso",
+            name: "accessPointGroups",
             path: "/backend/accessPointGroups",
           },
-          { name: "Pontos de acesso", path: "/backend/accessPoints" },
+          { name: "accessPoints", path: "/backend/accessPoints" },
         ],
       },
       {
-        name: "Menus",
+        name: "menusGroup",
         icon: LuPanelsTopLeft,
         children: [
-          { name: "Menus", path: "/backend/menus" },
-          { name: "Submenus", path: "/backend/submenus" },
+          { name: "menus", path: "/backend/menus" },
+          { name: "submenus", path: "/backend/submenus" },
         ],
       },
       {
-        name: "Sistema",
+        name: "system",
         icon: LuSettings,
         children: [
-          { name: "Utilizadores BO", path: "/backend/users-bo" },
-          { name: "Utilizadores FO", path: "/backend/users-fo" },
-          { name: "Grupo de Utilizadores", path: "/backend/roles" },
-          { name: "Propriedade", path: "/backend/properties" },
-          { name: "Personalização", path: "/backend/personalize" },
-          { name: "Linguagens", path: "/backend/languages" },
-          { name: "Permissões", path: "/backend/permissions" },
-          { name: "Planos", path: "/backend/plans" },
+          { name: "usersBo", path: "/backend/users-bo" },
+          { name: "usersFo", path: "/backend/users-fo" },
+          { name: "roles", path: "/backend/roles" },
+          { name: "properties", path: "/backend/properties" },
+          { name: "personalize", path: "/backend/personalize" },
+          { name: "languages", path: "/backend/languages" },
+          { name: "permissions", path: "/backend/permissions" },
+          { name: "plans", path: "/backend/plans" },
           {
-            name: "Configurações",
+            name: "advancedConfigurations",
             path: "/backend/advancedConfigurations",
           },
         ],
       },
       {
-        name: "Arquivo de imagens",
+        name: "imageLibrary",
         path: "/backend/image-library",
         icon: LuImage,
       },
@@ -138,6 +140,26 @@ const pagePermissions = {
 export default function Sidebar({ collapsed, setCollapsed }) {
   const router = useRouter();
   const pathname = usePathname();
+  const t = useTranslations();
+  const label = (name) => t.sidebar[name] ?? name;
+  const [backendLang, setBackendLang] = useState(1);
+
+  useEffect(() => {
+    function syncLanguage() {
+      const storedLang = localStorage.getItem("lang");
+      setBackendLang(storedLang == null || Number(storedLang) === 1 ? 1 : 2);
+    }
+
+    syncLanguage();
+    window.addEventListener("languageChanged", syncLanguage);
+    return () => window.removeEventListener("languageChanged", syncLanguage);
+  }, []);
+
+  // Partilha a chave "lang" com o frontoffice (1 = português, 2 = inglês)
+  function changeLanguage(lang) {
+    localStorage.setItem("lang", String(lang));
+    window.dispatchEvent(new Event("languageChanged"));
+  }
 
   const { data: session, status } = useSession();
 
@@ -237,14 +259,14 @@ export default function Sidebar({ collapsed, setCollapsed }) {
       <div className="flex h-17 min-h-17 shrink-0 items-center justify-between border-b border-gray-200 bg-white px-4">
         {!collapsed && (
           <span className="text-lg font-semibold tracking-tight text-gray-800">
-            Backend
+            {t.sidebar.backend}
           </span>
         )}
 
         <button
           type="button"
           onClick={() => setCollapsed(!collapsed)}
-          aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
+          aria-label={collapsed ? t.sidebar.expandMenu : t.sidebar.collapseMenu}
           className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition hover:bg-red-50 hover:text-red-600"
         >
           <span aria-hidden="true">☰</span>
@@ -252,7 +274,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
       </div>
 
       <nav
-        aria-label="Navegação principal"
+        aria-label={t.sidebar.mainNavigation}
         className={`min-h-0 flex-1 overflow-x-hidden p-3 ${
           pathname === "/backend/personalize"
             ? "overflow-y-hidden"
@@ -267,7 +289,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
             aria-current={
               dashboardItem.path === pathname ? "page" : undefined
             }
-            title={collapsed ? dashboardItem.name : undefined}
+            title={collapsed ? label(dashboardItem.name) : undefined}
             className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${
               dashboardItem.path === pathname
                 ? "bg-red-50 text-red-600 shadow-sm"
@@ -285,7 +307,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
 
             {!collapsed && (
               <span className="text-sm font-medium">
-                {dashboardItem.name}
+                {label(dashboardItem.name)}
               </span>
             )}
           </button>
@@ -295,7 +317,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
             <section key={section.name}>
               {!collapsed && (
                 <h2 className="px-3 pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  {section.name}
+                  {label(section.name)}
                 </h2>
               )}
 
@@ -318,7 +340,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
                       type="button"
                       onClick={() => navigate(item.path)}
                       aria-current={isPageActive ? "page" : undefined}
-                      title={collapsed ? item.name : undefined}
+                      title={collapsed ? label(item.name) : undefined}
                       className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${
                         isPageActive
                           ? "bg-red-50 text-red-600 shadow-sm"
@@ -336,7 +358,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
 
                       {!collapsed && (
                         <span className="text-sm font-medium">
-                          {item.name}
+                          {label(item.name)}
                         </span>
                       )}
                     </button>
@@ -350,7 +372,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
                       type="button"
                       onClick={() => toggleGroup(item.name)}
                       aria-expanded={!collapsed && isExpanded}
-                      title={collapsed ? item.name : undefined}
+                      title={collapsed ? label(item.name) : undefined}
                       className={`group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${
                         isGroupActive
                           ? "bg-red-50 text-red-600"
@@ -369,7 +391,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
                       {!collapsed && (
                         <>
                           <span className="min-w-0 flex-1 text-sm font-medium">
-                            {item.name}
+                            {label(item.name)}
                           </span>
 
                           <LuChevronDown
@@ -401,7 +423,7 @@ export default function Sidebar({ collapsed, setCollapsed }) {
                                   : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
                               }`}
                             >
-                              {child.name}
+                              {label(child.name)}
                             </button>
                           );
                         })}
@@ -414,6 +436,33 @@ export default function Sidebar({ collapsed, setCollapsed }) {
           ))}
         </div>
       </nav>
+
+      <div
+        role="group"
+        aria-label={t.sidebar.language}
+        className={`flex shrink-0 gap-1 border-t border-gray-200 p-3 ${
+          collapsed ? "flex-col" : "flex-row"
+        }`}
+      >
+        {[
+          [1, "PT"],
+          [2, "EN"],
+        ].map(([lang, code]) => (
+          <button
+            key={lang}
+            type="button"
+            onClick={() => changeLanguage(lang)}
+            aria-pressed={backendLang === lang}
+            className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition ${
+              backendLang === lang
+                ? "bg-red-50 text-red-600"
+                : "text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+            }`}
+          >
+            {code}
+          </button>
+        ))}
+      </div>
     </aside>
   );
 }

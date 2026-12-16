@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 async function readResponse(response, fallbackMessage) {
   const data = await response.json().catch(() => null);
@@ -12,6 +13,8 @@ async function readResponse(response, fallbackMessage) {
 }
 
 export default function TypologiesPage() {
+  const t = useTranslations();
+  const ty = t.backend.typologies;
   const [typologies, setTypologies] = useState([]);
   const [outlets, setOutlets] = useState([]);
   const [search, setSearch] = useState("");
@@ -33,15 +36,15 @@ export default function TypologiesPage() {
         fetch("/api/outlets"),
       ]);
       const [typologiesData, outletsData] = await Promise.all([
-        readResponse(typologiesResponse, "Não foi possível carregar as tipologias."),
-        readResponse(outletsResponse, "Não foi possível carregar os outlets."),
+        readResponse(typologiesResponse, ty.loadError),
+        readResponse(outletsResponse, t.geral.errors.loadOutlets),
       ]);
 
       setTypologies(typologiesData);
       setOutlets(outletsData);
     } catch (fetchError) {
       console.error(fetchError);
-      setError(fetchError.message || "Erro ao carregar os dados.");
+      setError(fetchError.message || t.geral.errors.loadData);
     } finally {
       setIsLoading(false);
     }
@@ -103,8 +106,8 @@ export default function TypologiesPage() {
       const result = await readResponse(
         response,
         editingId
-          ? "Não foi possível guardar a tipologia."
-          : "Não foi possível criar a tipologia."
+          ? ty.saveError
+          : ty.createError
       );
 
       setTypologies((current) =>
@@ -122,7 +125,7 @@ export default function TypologiesPage() {
       setForm({ name: "", outlet_id: "", seats: "" });
     } catch (saveError) {
       console.error(saveError);
-      setFormError(saveError.message || "Erro ao criar a tipologia.");
+      setFormError(saveError.message || ty.createError);
     } finally {
       setIsSaving(false);
     }
@@ -131,15 +134,15 @@ export default function TypologiesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Tipologias" />
+        <Topbar title={t.sidebar.typologies} />
       </div>
 
       <div className="my-6 flex items-center justify-between gap-4">
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Pesquisar tipologias..."
-          aria-label="Pesquisar tipologias"
+          placeholder={ty.search}
+          aria-label={ty.search}
           className="h-11 w-80 max-w-full rounded-lg border border-gray-300 bg-white px-3 outline-none focus:border-red-500"
         />
 
@@ -153,7 +156,7 @@ export default function TypologiesPage() {
               : "bg-red-500 text-white hover:bg-red-600"
           }`}
         >
-          + Criar Tipologia
+          {`+ ${ty.create}`}
         </button>
       </div>
 
@@ -168,14 +171,14 @@ export default function TypologiesPage() {
             onClick={fetchData}
             className="font-semibold underline"
           >
-            Tentar novamente
+            {t.geral.buttons.retry}
           </button>
         </div>
       )}
 
       {outlets.length === 0 && !isLoading && !error && (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Crie um outlet antes de adicionar tipologias.
+          {ty.needOutlet}
         </p>
       )}
 
@@ -185,17 +188,17 @@ export default function TypologiesPage() {
             <thead className="bg-gray-100 text-gray-600">
               <tr>
                 <th className="p-4">ID</th>
-                <th className="p-4">Tipologia</th>
-                <th className="p-4">Lugares</th>
-                <th className="p-4">Outlet</th>
-                <th className="p-4 text-right">Ações</th>
+                <th className="p-4">{ty.typology}</th>
+                <th className="p-4">{ty.seats}</th>
+                <th className="p-4">{t.geral.outlet}</th>
+                <th className="p-4 text-right">{t.geral.crud.actions}</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
                 <tr>
                   <td className="p-4 text-center text-gray-500" colSpan={5}>
-                    A carregar tipologias...
+                    {ty.loading}
                   </td>
                 </tr>
               ) : filteredTypologies.length ? (
@@ -203,7 +206,7 @@ export default function TypologiesPage() {
                   <tr key={typology.typology_id} className="border-t">
                     <td className="p-4">{typology.typology_id}</td>
                     <td className="p-4">{typology.name}</td>
-                    <td className="p-4">{typology.seats ?? "Por definir"}</td>
+                    <td className="p-4">{typology.seats ?? ty.undefinedSeats}</td>
                     <td className="p-4">
                       {typology.outlet_name || `Outlet ${typology.outlet_id}`}
                     </td>
@@ -213,7 +216,7 @@ export default function TypologiesPage() {
                         onClick={() => openEdit(typology)}
                         className="rounded-lg bg-gray-200 px-3 py-1 hover:bg-gray-300"
                       >
-                        Editar
+                        {t.geral.crud.edit}
                       </button>
                     </td>
                   </tr>
@@ -222,8 +225,8 @@ export default function TypologiesPage() {
                 <tr>
                   <td className="p-4 text-center text-gray-500" colSpan={5}>
                     {search
-                      ? "Nenhuma tipologia corresponde à pesquisa."
-                      : "Ainda não existem tipologias."}
+                      ? ty.notFound
+                      : ty.empty}
                   </td>
                 </tr>
               )}
@@ -239,7 +242,7 @@ export default function TypologiesPage() {
             className="flex max-h-[90vh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-2xl bg-white p-6"
           >
             <h2 className="text-lg font-semibold">
-              {editingId ? "Editar Tipologia" : "Criar Tipologia"}
+              {editingId ? ty.edit : ty.create}
             </h2>
 
             {formError && (
@@ -250,7 +253,7 @@ export default function TypologiesPage() {
 
             <div className="flex flex-col gap-1">
               <label htmlFor="typology-name" className="text-xs font-bold text-gray-500">
-                Nome
+                {t.geral.crud.name}
               </label>
               <input
                 id="typology-name"
@@ -266,7 +269,7 @@ export default function TypologiesPage() {
 
             <div className="flex flex-col gap-1">
               <label htmlFor="typology-seats" className="text-xs font-bold text-gray-500">
-                Número de lugares
+                {ty.seatCount}
               </label>
               <input
                 id="typology-seats"
@@ -284,7 +287,7 @@ export default function TypologiesPage() {
 
             <div className="flex flex-col gap-1">
               <label htmlFor="typology-outlet" className="text-xs font-bold text-gray-500">
-                Outlet
+                {t.geral.outlet}
               </label>
               <select
                 id="typology-outlet"
@@ -299,7 +302,7 @@ export default function TypologiesPage() {
                 required
                 className="h-10 rounded-lg border px-2"
               >
-                <option value="">Selecionar outlet</option>
+                <option value="">{t.geral.selectOutlet}</option>
                 {outlets.map((outlet) => (
                   <option key={outlet.outlet_id} value={outlet.outlet_id}>
                     {outlet.outlet_name1 || `Outlet ${outlet.outlet_id}`}
@@ -315,14 +318,14 @@ export default function TypologiesPage() {
                 disabled={isSaving}
                 className="rounded-lg bg-gray-200 px-4 py-2 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
               <button
                 type="submit"
                 disabled={isSaving}
                 className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-300"
               >
-                {isSaving ? "A guardar..." : "Guardar"}
+                {isSaving ? t.geral.buttons.saving : t.geral.crud.save}
               </button>
             </div>
           </form>

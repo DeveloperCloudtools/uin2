@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export default function AccessPointSubGroupsPage() {
+  const t = useTranslations();
+  const a = t.backend.accessPointSubGroups;
     const [subGroups, setSubGroups] = useState([]);
     const [groups, setGroups] = useState([]);
     const [search, setSearch] = useState("");
@@ -96,7 +99,7 @@ export default function AccessPointSubGroupsPage() {
             await fetchData();
         } catch (error) {
             console.error(error);
-            alert("Erro ao eliminar subgrupo de pontos de acesso");
+            alert(a.deleteError);
         } finally {
             setDeletingId(null);
         }
@@ -111,14 +114,14 @@ export default function AccessPointSubGroupsPage() {
     return (
         <div className="min-h-screen bg-gray-50">
             <div className="-mx-6 -mt-6">
-                <Topbar title="Subgrupos de pontos de acesso" />
+                <Topbar title={a.title} />
             </div>
 
             <div className="flex items-center justify-between my-6">
                 <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Pesquisar subgrupo..."
+                    placeholder={a.search}
                     className="h-11 w-72 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
                 />
 
@@ -131,7 +134,7 @@ export default function AccessPointSubGroupsPage() {
                             : "bg-red-500 hover:bg-red-600 text-white"
                     }`}
                 >
-                    + Criar Subgrupo
+                    {`+ ${a.create}`}
                 </button>
             </div>
 
@@ -140,9 +143,9 @@ export default function AccessPointSubGroupsPage() {
                     <thead className="bg-gray-100 text-left text-gray-600">
                         <tr>
                             <th className="p-4">ID</th>
-                            <th className="p-4">Nome</th>
-                            <th className="p-4">Grupo</th>
-                            <th className="p-4 text-right">Ações</th>
+                            <th className="p-4">{t.geral.crud.name}</th>
+                            <th className="p-4">{t.backend.preparation.group}</th>
+                            <th className="p-4 text-right">{t.geral.crud.actions}</th>
                         </tr>
                     </thead>
 
@@ -181,7 +184,7 @@ export default function AccessPointSubGroupsPage() {
                                                 }
                                                 className="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded-lg"
                                             >
-                                                Editar
+                                                {t.geral.crud.edit}
                                             </button>
 
                                             <button
@@ -198,8 +201,8 @@ export default function AccessPointSubGroupsPage() {
                                             >
                                                 {deletingId ===
                                                 subGroup.access_point_sub_group_id
-                                                    ? "Eliminando..."
-                                                    : "Eliminar"}
+                                                    ? t.geral.crud.deleting
+                                                    : t.geral.crud.delete}
                                             </button>
                                         </div>
                                     </td>
@@ -215,8 +218,8 @@ export default function AccessPointSubGroupsPage() {
                     <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm">
                         <h2 className="text-lg font-semibold mb-4">
                             {editingId
-                                ? "Editar Subgrupo"
-                                : "Criar Subgrupo"}
+                                ? a.edit
+                                : a.create}
                         </h2>
 
                         <form
@@ -228,7 +231,7 @@ export default function AccessPointSubGroupsPage() {
                                 onChange={(event) =>
                                     setName(event.target.value)
                                 }
-                                placeholder="Nome do subgrupo"
+                                placeholder={a.namePlaceholder}
                                 required
                                 className="h-11 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
                             />
@@ -242,7 +245,7 @@ export default function AccessPointSubGroupsPage() {
                                 className="h-11 border border-gray-300 rounded-lg px-3 bg-white focus:border-red-500 outline-none"
                             >
                                 <option value="">
-                                    Selecionar grupo
+                                    {a.selectGroup}
                                 </option>
 
                                 {groups.map((group) => (
@@ -262,7 +265,7 @@ export default function AccessPointSubGroupsPage() {
                                     disabled={isSaving}
                                     className="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300"
                                 >
-                                    Cancelar
+                                    {t.geral.buttons.cancel}
                                 </button>
 
                                 <button
@@ -271,10 +274,10 @@ export default function AccessPointSubGroupsPage() {
                                     className="px-4 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white disabled:bg-gray-300 disabled:text-gray-500"
                                 >
                                     {isSaving
-                                        ? "A guardar..."
+                                        ? t.geral.buttons.saving
                                         : editingId
-                                            ? "Guardar"
-                                            : "Criar"}
+                                            ? t.geral.crud.save
+                                            : t.geral.crud.create}
                                 </button>
                             </div>
                         </form>

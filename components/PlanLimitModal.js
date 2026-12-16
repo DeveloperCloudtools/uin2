@@ -1,6 +1,10 @@
 "use client";
 
+import { useTranslations } from "@/app/hooks/useTranslations";
+
 export default function PlanLimitModal({ message, onClose }) {
+  const t = useTranslations();
+
   if (!message) return null;
 
   return (
@@ -18,7 +22,7 @@ export default function PlanLimitModal({ message, onClose }) {
         className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
       >
         <h2 id="plan-limit-title" className="text-lg font-semibold text-gray-900">
-          Limite do plano atingido
+          {t.backend.planLimit.title}
         </h2>
         <p className="mt-3 text-sm leading-6 text-gray-600">{message}</p>
         <div className="mt-6 flex justify-end">
@@ -28,7 +32,7 @@ export default function PlanLimitModal({ message, onClose }) {
             autoFocus
             className="rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white hover:bg-red-600"
           >
-            OK
+            {t.geral.buttons.ok}
           </button>
         </div>
       </section>

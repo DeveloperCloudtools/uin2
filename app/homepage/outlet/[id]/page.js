@@ -20,6 +20,7 @@ import {
 
 import "./content.css";
 import "../../loading.css";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 function isActive(value) {
   return value === true || value === 1 || value === "1";
@@ -108,6 +109,9 @@ function enrichProductNodes(value, productsById) {
 export default function OutletPage() {
   const params = useParams();
   const router = useRouter();
+  const t = useTranslations();
+  const productNodeLabelsRef = useRef(t.productNode);
+  productNodeLabelsRef.current = t.productNode;
   const routeMatch = String(params.id || "").match(/^(menu|submenu)-(\d+)$/);
   const contentType = routeMatch?.[1] || null;
   const contentId = routeMatch ? Number(routeMatch[2]) : null;
@@ -153,7 +157,7 @@ export default function OutletPage() {
 
     try {
       if (!contentType || !contentId) {
-        throw new Error("O conteúdo solicitado é inválido.");
+        throw new Error(t.outletPage.errors.invalidContent);
       }
 
       const contentUrl =
@@ -174,7 +178,7 @@ export default function OutletPage() {
 
       const contentData = await contentResponse.json();
       if (!contentResponse.ok) {
-        throw new Error(contentData.error || "Erro ao carregar o conteúdo.");
+        throw new Error(contentData.error || t.outletPage.errors.loadContent);
       }
 
       if (
@@ -193,7 +197,7 @@ export default function OutletPage() {
       const itemIdField = contentType === "menu" ? "menu_id" : "submenu_id";
       const item = itemList.find((entry) => Number(entry[itemIdField]) === contentId);
       if (!item) {
-        throw new Error("O menu ou submenu solicitado não foi encontrado.");
+        throw new Error(t.outletPage.errors.menuNotFound);
       }
 
       const parentMenu =
@@ -203,7 +207,7 @@ export default function OutletPage() {
             )
           : item;
       if (!parentMenu || (contentType === "submenu" && !isActive(parentMenu.has_submenus))) {
-        throw new Error("O submenu não pertence a um menu com submenus ativos.");
+        throw new Error(t.outletPage.errors.submenuWithoutMenu);
       }
 
       const productReferences = collectProductReferences(contentData.content);
@@ -253,7 +257,7 @@ export default function OutletPage() {
       setSelectedLang(savedLang);
     } catch (error) {
       console.error(error);
-      setContentError(error.message || "Erro ao carregar o conteúdo.");
+      setContentError(error.message || t.outletPage.errors.loadContent);
     } finally {
       setLoading(false);
     }
@@ -368,6 +372,7 @@ export default function OutletPage() {
         onProductOrder: openOrderConfirmation,
         onServiceReservation: openServiceReservation,
         canReserveService: () => serviceReservationStateRef.current.enabled,
+        getLabels: () => productNodeLabelsRef.current,
       }),
     ],
 
@@ -393,7 +398,7 @@ export default function OutletPage() {
           ? `/api/products/${productId}`
           : `/api/outlet-items/${productId}`;
       const response = await fetch(endpoint);
-      if (!response.ok) throw new Error("Produto não encontrado");
+      if (!response.ok) throw new Error(t.outletPage.errors.productNotFound);
 
       const product = await response.json();
       setSelectedProduct(product);
@@ -463,16 +468,16 @@ export default function OutletPage() {
           router.push("/homepage?opensigninmodal");
           return;
         }
-        throw new Error(result?.error || "Falha ao enviar pedido");
+        throw new Error(result?.error || t.outletPage.order.sendFailed);
       }
 
       setOrderSucceeded(true);
       setOrderMessage(
-        `Pedido efetuado com sucesso.${result?.notificationWarning || ""}`
+        `${t.outletPage.order.success}${result?.notificationWarning || ""}`
       );
     } catch (error) {
       console.error("Não foi possível enviar o pedido", error);
-      setOrderMessage(error.message || "Não foi possível enviar o pedido.");
+      setOrderMessage(error.message || t.outletPage.order.sendError);
     } finally {
       setIsOrdering(false);
     }
@@ -487,7 +492,8 @@ export default function OutletPage() {
         : content;
 
     editor.commands.setContent(editorContent);
-  }, [editor, content]);
+    // t nas dependências recria os nós de produto com os textos no idioma atual
+  }, [editor, content, t]);
 
   const itemDetailsPrice = getProductPrice(itemDetailsProduct);
 
@@ -496,7 +502,7 @@ export default function OutletPage() {
   if (loading) {
     return (
       <div className="w-screen h-screen flex items-center justify-center">
-        A carregar...
+        {t.geral.loading}
       </div>
     );
   }
@@ -529,7 +535,7 @@ export default function OutletPage() {
             type="button"
             className="outlet-back-button"
             onClick={() => router.push(getHomepageReturnPath())}
-            aria-label="Voltar à homepage"
+            aria-label={t.header.backToHomepage}
           >
             <FiArrowLeft aria-hidden="true" size={24} />
           </button>
@@ -539,17 +545,17 @@ export default function OutletPage() {
             onClick={() => setSidebarOpen((open) => !open)}
             aria-expanded={sidebarOpen}
             aria-controls="outlet-navigation"
-            aria-label={sidebarOpen ? "Fechar navegação" : "Abrir navegação"}
+            aria-label={sidebarOpen ? t.outletPage.closeNavigation : t.outletPage.openNavigation}
           >
             <FiMenu aria-hidden="true" size={24} />
           </button>
         </div>
         <div className="outlet-layout">
-          <aside className="outlet-sidebar" aria-label="Navegação do outlet">
+          <aside className="outlet-sidebar" aria-label={t.outletPage.outletNavigation}>
             <div className="outlet-sidebar-heading">
               <div>
-                <span className="outlet-sidebar-eyebrow">Explorar</span>
-                <h2>{getName(activeOutlet, "outlet_name") || "Menus"}</h2>
+                <span className="outlet-sidebar-eyebrow">{t.outletPage.explore}</span>
+                <h2>{getName(activeOutlet, "outlet_name") || t.outletPage.menus}</h2>
               </div>
             </div>
 
@@ -558,7 +564,7 @@ export default function OutletPage() {
               id="outlet-navigation"
             >
               {outletMenus.length > 0 ? (
-                <nav className="outlet-navigation" aria-label="Menus e submenus">
+                <nav className="outlet-navigation" aria-label={t.outletPage.menusAndSubmenus}>
                   {outletMenus.map((menu) => {
                     const menuId = Number(menu.menu_id);
                     const menuSubmenus = getMenuSubmenus(menuId);
@@ -611,7 +617,7 @@ export default function OutletPage() {
                                 })}
                                 {menuSubmenus.length === 0 && (
                                   <p className="outlet-navigation-empty">
-                                    Sem submenus disponíveis.
+                                    {t.outletPage.noSubmenus}
                                   </p>
                                 )}
                               </div>
@@ -638,7 +644,7 @@ export default function OutletPage() {
                 </nav>
               ) : (
                 <p className="outlet-navigation-empty">
-                  Não existem menus associados a este outlet.
+                  {t.outletPage.noMenus}
                 </p>
               )}
             </div>
@@ -650,7 +656,7 @@ export default function OutletPage() {
                 <div
                   className="outlet-banner-image"
                   role="img"
-                  aria-label={`Banner de ${getName(activeOutlet, "outlet_name") || "outlet"}`}
+                  aria-label={`${t.outletPage.bannerOf} ${getName(activeOutlet, "outlet_name") || "outlet"}`}
                   style={{ backgroundImage: `url("${bannerUrl}")` }}
                 />
               </section>
@@ -691,7 +697,7 @@ export default function OutletPage() {
               type="button"
               className="product-details-close"
               onClick={() => setItemDetailsProduct(null)}
-              aria-label="Fechar detalhes do artigo"
+              aria-label={t.outletPage.closeItemDetails}
             >
               ×
             </button>
@@ -699,14 +705,14 @@ export default function OutletPage() {
               <Image
                 className="product-details-image"
                 src={itemDetailsProduct.imageUrl}
-                alt={itemDetailsProduct.name || "Imagem do artigo"}
+                alt={itemDetailsProduct.name || t.outletPage.itemImage}
                 width={640}
                 height={360}
                 unoptimized
               />
             )}
             <h2 id="product-details-title">
-              {itemDetailsProduct.name || "Artigo sem nome"}
+              {itemDetailsProduct.name || t.outletPage.unnamedItem}
             </h2>
             {itemDetailsProduct.description && (
               <p className="product-details-description">
@@ -717,7 +723,7 @@ export default function OutletPage() {
               <div
                 className="product-details-review-rating"
                 role="group"
-                aria-label={`Avalie ${itemDetailsProduct.name || "este item"} de 1 a 5 estrelas`}
+                aria-label={t.productNode.rateItem.replace("{name}", itemDetailsProduct.name || t.productNode.thisItem)}
               >
                 {Array.from({ length: 5 }, (_, index) => {
                   const value = index + 1;
@@ -728,7 +734,7 @@ export default function OutletPage() {
                       key={value}
                       type="button"
                       className={`product-details-review-star${isSelected ? " is-selected" : ""}`}
-                      aria-label={`Selecionar ${value} ${value === 1 ? "estrela" : "estrelas"}`}
+                      aria-label={(value === 1 ? t.productNode.selectStar : t.productNode.selectStars).replace("{value}", String(value))}
                       aria-pressed={itemDetailsReviewRating === value}
                       onClick={() => setItemDetailsReviewRating(value)}
                     >
@@ -757,7 +763,7 @@ export default function OutletPage() {
                   openOrderConfirmation(productId, sourceItemId);
                 }}
               >
-                Pedir este artigo
+                {t.outletPage.order.orderThisItem}
               </button>
             )}
           </section>
@@ -778,7 +784,7 @@ export default function OutletPage() {
             {orderSucceeded ? (
               <>
                 <p className="text-lg font-semibold text-gray-900" role="status">
-                  Pedido efetuado com sucesso.
+                  {t.outletPage.order.success}
                 </p>
                 <div className="mt-6 flex justify-end">
                   <button
@@ -790,15 +796,15 @@ export default function OutletPage() {
                     }}
                     className="rounded-lg bg-red-500 px-4 py-2 text-sm text-white hover:bg-red-600"
                   >
-                    OK
+                    {t.geral.buttons.ok}
                   </button>
                 </div>
               </>
             ) : (
               <>
                 <h2 className="text-lg font-semibold text-gray-900">
-                  Tem a certeza de que quer pedir{" "}
-                  {selectedProduct.item_name1 || "este artigo"}?
+                  {t.outletPage.order.confirmPrefix}{" "}
+                  {selectedProduct.item_name1 || t.outletPage.order.thisItem}?
                 </h2>
 
                 <div className="mt-5 flex items-center justify-between">
@@ -810,7 +816,7 @@ export default function OutletPage() {
                         setOrderQuantity((quantity) => Math.max(1, quantity - 1))
                       }
                       disabled={isOrdering || orderQuantity <= 1}
-                      aria-label="Diminuir quantidade"
+                      aria-label={t.outletPage.order.decreaseQuantity}
                       className="h-9 w-9 rounded-lg bg-gray-50 text-lg text-black border border-gray-300 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       −
@@ -827,7 +833,7 @@ export default function OutletPage() {
                         setOrderQuantity((quantity) => Math.min(99, quantity + 1))
                       }
                       disabled={isOrdering || orderQuantity >= 99}
-                      aria-label="Aumentar quantidade"
+                      aria-label={t.outletPage.order.increaseQuantity}
                       className="h-9 w-9 rounded-lg bg-gray-50 text-lg text-black border border-gray-300 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       +
@@ -838,7 +844,7 @@ export default function OutletPage() {
                 {getProductPrice(selectedProduct) !== null && (
                   <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4 text-sm">
                     <span className="text-gray-600">
-                      Total 
+                      {t.outletPage.order.total}
                     </span>
                     <strong className="text-gray-900">
                       {new Intl.NumberFormat("pt-PT", {
@@ -865,7 +871,7 @@ export default function OutletPage() {
                     disabled={isOrdering}
                     className="rounded-lg bg-gray-300 px-4 py-2 text-black text-sm hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    Cancel
+                    {t.geral.buttons.cancel}
                   </button>
                   <button
                     type="button"
@@ -877,7 +883,7 @@ export default function OutletPage() {
                     }
                     className="rounded-lg bg-red-500 px-4 py-2 text-sm text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-300"
                   >
-                    Ok
+                    {t.geral.buttons.ok}
                   </button>
                 </div>
               </>

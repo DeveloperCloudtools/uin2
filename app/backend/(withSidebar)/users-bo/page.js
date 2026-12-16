@@ -13,12 +13,15 @@ import { FaPencilAlt } from "react-icons/fa";
 import { FaCheck } from "react-icons/fa";
 import { FiEye, FiEyeOff } from "react-icons/fi";
 import { MdClose } from "react-icons/md";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
+// As mensagens comparadas em getPasswordFieldErrors vêm da API e mantêm-se em português.
+// O segundo valor é a chave da tradução em t.backend.roles.actions
 const permissionActions = [
-  ["view", "Ver"],
-  ["insert", "Inserir"],
-  ["edit", "Editar"],
-  ["delete", "Apagar"],
+  ["view", "view"],
+  ["insert", "insert"],
+  ["edit", "edit"],
+  ["delete", "delete"],
 ];
 
 async function getErrorMessage(response, fallback) {
@@ -26,8 +29,8 @@ async function getErrorMessage(response, fallback) {
   return result?.error || fallback;
 }
 
-function formatDate(value) {
-  return value ? new Date(value).toLocaleDateString("pt-PT") : "—";
+function formatDate(value, locale = "pt-PT") {
+  return value ? new Date(value).toLocaleDateString(locale) : "—";
 }
 
 function getPasswordFieldErrors(message) {
@@ -58,6 +61,8 @@ function getPasswordFieldErrors(message) {
 }
 
 export default function UsersBOPage() {
+  const t = useTranslations();
+  const ub = t.backend.usersBo;
   const { data: session } = useSession();
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
@@ -139,16 +144,16 @@ export default function UsersBOPage() {
       fetch("/api/properties"),
     ]);
     if (!usersResponse.ok) {
-      throw new Error(await getErrorMessage(usersResponse, "Não foi possível carregar utilizadores BO."));
+      throw new Error(await getErrorMessage(usersResponse, ub.loadError));
     }
     if (!rolesResponse.ok) {
-      throw new Error(await getErrorMessage(rolesResponse, "Não foi possível carregar roles."));
+      throw new Error(await getErrorMessage(rolesResponse, t.backend.roles.loadError));
     }
     if (!permissionsResponse.ok) {
-      throw new Error(await getErrorMessage(permissionsResponse, "Não foi possível carregar permissões."));
+      throw new Error(await getErrorMessage(permissionsResponse, t.backend.permissions.loadError));
     }
     if (!propertiesResponse.ok) {
-      throw new Error(await getErrorMessage(propertiesResponse, "Não foi possível carregar a validade do plano."));
+      throw new Error(await getErrorMessage(propertiesResponse, ub.planValidityError));
     }
     const [userData, roleData, permissionData, propertyData] = await Promise.all([
       usersResponse.json(),
@@ -205,10 +210,13 @@ export default function UsersBOPage() {
     (role) => role.userBOTypeID === Number(form.user_type_id)
   );
   const expirationDateHint = planExpirationDate
-    ? `A validade não pode ultrapassar ${new Date(
-      `${planExpirationDate}T00:00:00.000Z`
-    ).toLocaleDateString("pt-PT")}. Deixe vazio para não definir uma data de expiração.`
-    : "Deixe vazio para não definir uma data de expiração.";
+    ? `${ub.expirationLimit.replace(
+      "{date}",
+      new Date(`${planExpirationDate}T00:00:00.000Z`).toLocaleDateString(
+        t.geral.dateLocale
+      )
+    )} ${ub.expirationEmptyHint}`
+    : ub.expirationEmptyHint;
 
   function openCreateUser() {
     setCreateForm({
@@ -271,13 +279,13 @@ export default function UsersBOPage() {
     createForm.expired_at > planExpirationDate
   ) {
     setError(
-      "A data de expiração não pode ultrapassar a validade do plano."
+      ub.expirationAfterPlan
     );
     return;
   }
 
   if (createForm.password !== createForm.confirmPassword) {
-    setError("As palavras-passe não coincidem.");
+    setError(t.geral.signValues.messages.error.passwordsDoNotMatch);
     return;
   }
 
@@ -296,7 +304,7 @@ export default function UsersBOPage() {
 
     if (!response.ok) {
       throw new Error(
-        await getErrorMessage(response, "Não foi possível criar o utilizador.")
+        await getErrorMessage(response, ub.createError)
       );
     }
 
@@ -331,7 +339,7 @@ export default function UsersBOPage() {
         throw new Error(
           await getErrorMessage(
             response,
-            "Não foi possível guardar o utilizador."
+            ub.saveError
           )
         );
       }
@@ -356,14 +364,14 @@ export default function UsersBOPage() {
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
       const message = "As novas palavras-passe não coincidem.";
       setPasswordFieldErrors(getPasswordFieldErrors(message));
-      setError(message);
+      setError(ub.newPasswordsMismatch);
       return;
     }
 
     if (passwordForm.newPassword === passwordForm.currentPassword) {
       const message = "A nova palavra-passe deve ser diferente da atual.";
       setPasswordFieldErrors(getPasswordFieldErrors(message));
-      setError(message);
+      setError(ub.newPasswordSame);
       return;
     }
 
@@ -384,7 +392,7 @@ export default function UsersBOPage() {
         throw new Error(
           await getErrorMessage(
             response,
-            "Não foi possível atualizar a palavra-passe."
+            ub.passwordUpdateError
           )
         );
       }
@@ -396,7 +404,7 @@ export default function UsersBOPage() {
       });
       setPasswordVisibility({ current: false, new: false, confirm: false });
       setPasswordFieldErrors({});
-      setPasswordMessage("Palavra-passe atualizada com sucesso.");
+      setPasswordMessage(ub.passwordUpdated);
     } catch (passwordError) {
       console.error(passwordError);
       setPasswordFieldErrors(
@@ -411,25 +419,25 @@ export default function UsersBOPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Utilizadores BO" />
+        <Topbar title={t.sidebar.usersBo} />
       </div>
 
       <div className="my-6 flex flex-wrap items-center gap-3">
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Pesquisar nome, role ou ID..."
+          placeholder={ub.search}
           className="h-11 min-w-64 flex-1 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
         />
         <select
           value={status}
           onChange={(event) => setStatus(event.target.value)}
           className="h-11 rounded-lg border border-gray-300 bg-white px-3"
-          aria-label="Filtrar por estado"
+          aria-label={t.backend.usersFo.filterStatus}
         >
-          <option value="all">Todos os estados</option>
-          <option value="active">Ativos</option>
-          <option value="inactive">Inativos</option>
+          <option value="all">{t.backend.usersFo.allStatuses}</option>
+          <option value="active">{t.backend.usersFo.active}</option>
+          <option value="inactive">{ub.inactive}</option>
         </select>
         {canCreateUser && (
           <button
@@ -438,7 +446,7 @@ export default function UsersBOPage() {
             disabled={loading || visibleRoles.length === 0}
             className="h-11 shrink-0 rounded-lg bg-red-500 px-5 text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-gray-500"
           >
-            + Adicionar
+            {`+ ${ub.add}`}
           </button>
         )}
       </div>
@@ -451,25 +459,25 @@ export default function UsersBOPage() {
         <table className="w-full text-sm">
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
-              <th className="p-4">Utilizador</th>
-              <th className="p-4">Role</th>
-              <th className="p-4">Ativo</th>
-              <th className="p-4">Último acesso</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{ub.user}</th>
+              <th className="p-4">{ub.role}</th>
+              <th className="p-4">{t.geral.crud.active}</th>
+              <th className="p-4">{ub.lastAccess}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={5} className="p-6 text-center text-gray-500">A carregar utilizadores BO...</td></tr>
+              <tr><td colSpan={5} className="p-6 text-center text-gray-500">{ub.loading}</td></tr>
             ) : filteredUsers.length === 0 ? (
-              <tr><td colSpan={5} className="p-6 text-center text-gray-500">Nenhum utilizador encontrado.</td></tr>
+              <tr><td colSpan={5} className="p-6 text-center text-gray-500">{t.backend.usersFo.empty}</td></tr>
             ) : filteredUsers.map((user) => (
               <tr key={user.user_id} className="border-t border-gray-100">
                 <td className="p-4">
                   <span className="block font-medium text-gray-900">{user.username}</span>
                   <span className="text-xs text-gray-500">ID {user.user_id}</span>
                 </td>
-                <td className="p-4">{user.role?.userName || "Sem role"}</td>
+                <td className="p-4">{user.role?.userName || ub.noRole}</td>
                 <td className="p-4">
                   <span
                     className={`inline-flex items-center justify-center rounded-md px-2 py-1 shadow-md ${user.active
@@ -484,7 +492,7 @@ export default function UsersBOPage() {
                     )}
                   </span>
                 </td>
-                <td className="p-4 text-gray-600">{formatDate(user.last_login)}</td>
+                <td className="p-4 text-gray-600">{formatDate(user.last_login, t.geral.dateLocale)}</td>
                 <td className="p-4 text-right">
                   <button
                     type="button"
@@ -509,11 +517,11 @@ export default function UsersBOPage() {
             className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl"
           >
             <h2 id="create-user-title" className="mb-5 text-lg font-semibold">
-              Adicionar utilizador BO
+              {ub.addTitle}
             </h2>
             <form onSubmit={createUser} className="flex flex-col gap-4">
               <label className="flex flex-col gap-1 text-sm font-medium">
-                Email
+                {t.geral.signValues.email}
                 <input
                   type="text"
                   autoComplete="username"
@@ -531,7 +539,7 @@ export default function UsersBOPage() {
               </label>
 
               <label className="flex flex-col gap-1 text-sm font-medium">
-                Palavra-passe
+                {t.geral.signValues.password}
                 <div className="relative">
                   <input
                     type={showCreatePassword ? "text" : "password"}
@@ -555,8 +563,8 @@ export default function UsersBOPage() {
                     }
                     aria-label={
                       showCreatePassword
-                        ? "Ocultar palavra-passe"
-                        : "Mostrar palavra-passe"
+                        ? t.geral.signValues.hidePassword
+                        : t.geral.signValues.showPassword
                     }
                     aria-pressed={showCreatePassword}
                     className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-gray-700"
@@ -571,7 +579,7 @@ export default function UsersBOPage() {
               </label>
 
               <label className="flex flex-col gap-1 text-sm font-medium">
-                Confirmar palavra-passe
+                {t.geral.signValues.confirmPassword}
                 <div className="relative">
                   <input
                     type={showConfirmCreatePassword ? "text" : "password"}
@@ -595,8 +603,8 @@ export default function UsersBOPage() {
                     }
                     aria-label={
                       showConfirmCreatePassword
-                        ? "Ocultar confirmação da palavra-passe"
-                        : "Mostrar confirmação da palavra-passe"
+                        ? ub.hideConfirmPassword
+                        : ub.showConfirmPassword
                     }
                     aria-pressed={showConfirmCreatePassword}
                     className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-gray-700"
@@ -612,7 +620,7 @@ export default function UsersBOPage() {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="flex flex-col gap-1 text-sm font-medium">
-                  Role
+                  {ub.role}
                   <select
                     required
                     value={createForm.user_type_id}
@@ -624,7 +632,7 @@ export default function UsersBOPage() {
                     }
                     className="h-11 rounded-lg border border-gray-300 bg-white px-3 font-normal"
                   >
-                    <option value="">Selecionar role</option>
+                    <option value="">{ub.selectRole}</option>
                     {visibleRoles.map((role) => (
                       <option
                         key={role.userBOTypeID}
@@ -637,7 +645,7 @@ export default function UsersBOPage() {
                 </label>
 
                 <label className="flex flex-col gap-1 text-sm font-medium">
-                  Data de expiração
+                  {ub.expirationDate}
                   <input
                     type="date"
                     value={createForm.expired_at}
@@ -672,14 +680,14 @@ export default function UsersBOPage() {
                   disabled={saving}
                   className="rounded-lg bg-gray-200 px-4 py-2 disabled:opacity-50"
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="rounded-lg bg-red-500 px-4 py-2 text-white disabled:bg-red-300"
                 >
-                  {saving ? "A criar..." : "Criar utilizador"}
+                  {saving ? t.geral.crud.creating : ub.createUser}
                 </button>
               </div>
             </form>
@@ -691,7 +699,7 @@ export default function UsersBOPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <h2 className="mb-4 text-lg font-semibold">
-              Editar {selectedUser.username}
+              {t.geral.crud.edit} {selectedUser.username}
             </h2>
             <form
               onSubmit={
@@ -701,14 +709,14 @@ export default function UsersBOPage() {
             >
               <div
                 role="tablist"
-                aria-label="Dados do utilizador"
+                aria-label={ub.userData}
                 className="flex border-b border-gray-200"
               >
                 {[
-                  ["details", "Detalhes"],
-                  ["permissions", "Permissões"],
+                  ["details", t.backend.roles.details],
+                  ["permissions", t.sidebar.permissions],
                   ...(canChangeSelectedPassword
-                    ? [["password", "Atualizar password"]]
+                    ? [["password", ub.updatePassword]]
                     : []),
                 ].map(([tab, label]) => (
                   <button
@@ -743,7 +751,7 @@ export default function UsersBOPage() {
               >
                 <div className="grid gap-4 md:grid-cols-3">
                   <label className="flex flex-col gap-1 text-sm font-medium">
-                    Role
+                    {ub.role}
                     <select
                       value={form.user_type_id}
                       onChange={(event) =>
@@ -754,7 +762,7 @@ export default function UsersBOPage() {
                       }
                       className="h-11 rounded-lg border border-gray-300 bg-white px-3 font-normal"
                     >
-                      <option value="">Sem role</option>
+                      <option value="">{ub.noRole}</option>
                       {visibleRoles.map((role) => (
                         <option
                           key={role.userBOTypeID}
@@ -767,7 +775,7 @@ export default function UsersBOPage() {
                   </label>
 
                   <label className="flex flex-col gap-1 text-sm font-medium">
-                    Data de expiração
+                    {ub.expirationDate}
                     <input
                       type="date"
                       value={form.expired_at}
@@ -785,10 +793,10 @@ export default function UsersBOPage() {
                       {canEditExpiration
                         ? expirationDateHint
                         : isSuperAdminUser(selectedUser)
-                          ? "Apenas um SuperAdmin pode alterar a validade deste utilizador."
+                          ? ub.onlySuperAdminExpiration
                           : isEditingOwnAccount
-                            ? "Não pode alterar a própria data de validade."
-                            : "Apenas Admin ou SuperAdmin pode alterar datas de validade."}
+                            ? ub.cannotChangeOwnExpiration
+                            : ub.onlyAdminExpiration}
                     </span>
                   </label>
 
@@ -805,7 +813,7 @@ export default function UsersBOPage() {
                         }
                         className="accent-red-500"
                       />
-                      Utilizador ativo
+                      {ub.activeUser}
                     </label>
                   </div>
                 </div>
@@ -818,16 +826,15 @@ export default function UsersBOPage() {
                 hidden={modalTab !== "permissions"}
               >
                 <h3 className="mb-1 text-sm font-semibold">
-                  Permissões do utilizador
+                  {ub.userPermissions}
                 </h3>
                 <p className="mb-3 text-xs text-gray-500">
-                  As permissões são herdadas da role selecionada e não podem
-                  ser alteradas neste modal.
+                  {ub.inheritedPermissions}
                 </p>
 
                 {Object.entries(permissionGroups).length === 0 ? (
                   <p className="text-sm text-gray-500">
-                    Não existem permissões disponíveis.
+                    {t.backend.roles.noPermissions}
                   </p>
                 ) : (
                   <div className="flex flex-col gap-2">
@@ -846,7 +853,7 @@ export default function UsersBOPage() {
                           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-3 font-medium marker:content-none">
                             <span>{module}</span>
                             <span className="text-xs font-normal text-gray-500">
-                              {enabledCount} de {group.length} selecionadas
+                              {t.backend.roles.selectedCount.replace("{count}", enabledCount).replace("{total}", group.length)}
                             </span>
                           </summary>
                           <div className="overflow-x-auto border-t border-gray-100">
@@ -857,7 +864,7 @@ export default function UsersBOPage() {
                                     scope="col"
                                     className="px-3 py-2 font-medium"
                                   >
-                                    Permissão
+                                    {t.backend.roles.permission}
                                   </th>
                                   {permissionActions.map(([, label]) => (
                                     <th
@@ -865,7 +872,7 @@ export default function UsersBOPage() {
                                       scope="col"
                                       className="px-3 py-2 text-center font-medium"
                                     >
-                                      {label}
+                                      {t.backend.roles.actions[label]}
                                     </th>
                                   ))}
                                 </tr>
@@ -906,7 +913,7 @@ export default function UsersBOPage() {
                                           >
                                             <input
                                               type="checkbox"
-                                              aria-label={`${label}: ${permission.name}`}
+                                              aria-label={`${t.backend.roles.actions[label]}: ${permission.name}`}
                                               checked={checked}
                                               disabled
                                               className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-500"
@@ -936,15 +943,14 @@ export default function UsersBOPage() {
                   className="flex flex-col gap-4"
                 >
                   <p className="text-sm text-gray-600">
-                    Introduza a palavra-passe atual da conta e escolha uma
-                    palavra-passe nova.
+                    {ub.passwordHint}
                   </p>
 
                   <div className="grid grid-cols-1 gap-4">
                     {[
-                      ["current", "Palavra-passe atual", "currentPassword"],
-                      ["new", "Nova palavra-passe", "newPassword"],
-                      ["confirm", "Confirmar nova palavra-passe", "confirmPassword"],
+                      ["current", ub.currentPassword, "currentPassword"],
+                      ["new", ub.newPassword, "newPassword"],
+                      ["confirm", ub.confirmNewPassword, "confirmPassword"],
                     ].map(([field, label, valueKey]) => (
                       <label
                         key={field}
@@ -990,8 +996,8 @@ export default function UsersBOPage() {
                             }
                             aria-label={
                               passwordVisibility[field]
-                                ? `Ocultar ${label.toLowerCase()}`
-                                : `Mostrar ${label.toLowerCase()}`
+                                ? `${ub.hide} ${label.toLowerCase()}`
+                                : `${ub.show} ${label.toLowerCase()}`
                             }
                             aria-pressed={passwordVisibility[field]}
                             className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-gray-700"
@@ -1032,7 +1038,7 @@ export default function UsersBOPage() {
                   disabled={saving}
                   className="rounded-lg bg-gray-200 px-4 py-2"
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
                 <button
                   type="submit"
@@ -1041,11 +1047,11 @@ export default function UsersBOPage() {
                 >
                   {saving
                     ? modalTab === "password"
-                      ? "A atualizar..."
-                      : "A guardar..."
+                      ? t.geral.updating
+                      : t.geral.buttons.saving
                     : modalTab === "password"
-                      ? "Atualizar password"
-                      : "Guardar"}
+                      ? ub.updatePassword
+                      : t.geral.crud.save}
                 </button>
               </div>
             </form>

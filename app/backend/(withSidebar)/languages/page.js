@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export default function LanguagesPage() {
+  const t = useTranslations();
+  const lg = t.backend.languages;
   const [languages, setLanguages] = useState([]);
   const [search, setSearch] = useState("");
 
@@ -24,7 +27,7 @@ export default function LanguagesPage() {
 
   function openCreate() {
     if (languages.length >= 5) {
-      alert("Limite máximo de 5 linguagens atingido.");
+      alert(lg.maxReached);
       return;
     }
 
@@ -47,7 +50,7 @@ export default function LanguagesPage() {
     // CREATE
     if (!editingId) {
       if (languages.length >= 5) {
-        alert("Limite máximo de 5 linguagens atingido.");
+        alert(lg.maxReached);
         return;
       }
 
@@ -86,7 +89,7 @@ export default function LanguagesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
         <div className="-mx-6 -mt-6">
-        <Topbar title="Linguagens" />
+        <Topbar title={t.sidebar.languages} />
       </div>
 
       {/* HEADER */}
@@ -97,7 +100,7 @@ export default function LanguagesPage() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Pesquisar linguagem..."
+          placeholder={lg.search}
           className="h-11 w-72 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
         />
 
@@ -106,7 +109,7 @@ export default function LanguagesPage() {
           onClick={openCreate}
           className="h-11 px-5 bg-red-500 hover:bg-red-600 text-white rounded-lg"
         >
-          + Criar Linguagem
+          {`+ ${lg.create}`}
         </button>
 
       </div>
@@ -118,8 +121,8 @@ export default function LanguagesPage() {
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
               <th className="p-4">ID</th>
-              <th className="p-4">Nome</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{t.geral.crud.name}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
 
@@ -142,7 +145,7 @@ export default function LanguagesPage() {
                     onClick={() => openEdit(lang)}
                     className="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded-lg text-sm"
                   >
-                    Editar
+                    {t.geral.crud.edit}
                   </button>
 
                   {/* DELETE */}
@@ -150,7 +153,7 @@ export default function LanguagesPage() {
                     onClick={() => deleteLanguage(lang.lang_id)}
                     className="px-3 py-1 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm"
                   >
-                    Eliminar
+                    {t.geral.crud.delete}
                   </button>
 
                 </td>
@@ -170,7 +173,7 @@ export default function LanguagesPage() {
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[350px]">
 
             <h2 className="text-lg font-semibold mb-4">
-              {editingId ? "Editar Linguagem" : "Criar Linguagem"}
+              {editingId ? lg.edit : lg.create}
             </h2>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -178,7 +181,7 @@ export default function LanguagesPage() {
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Nome da linguagem"
+                placeholder={lg.namePlaceholder}
                 className="h-11 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
               />
 
@@ -189,14 +192,14 @@ export default function LanguagesPage() {
                   onClick={() => setShowModal(false)}
                   className="px-4 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg"
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
 
                 <button
                   type="submit"
                   className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg"
                 >
-                  {editingId ? "Guardar" : "Criar"}
+                  {editingId ? t.geral.crud.save : t.geral.crud.create}
                 </button>
 
               </div>

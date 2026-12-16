@@ -110,7 +110,9 @@ import {
   TbListDetails,
   TbListNumbers,
 } from "react-icons/tb";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
+// "label" é o nome em português; o texto mostrado vem de t.backend.products.icons
 const PRODUCT_ICONS = [
   { name: "LuAccessibility", label: "Acessibilidade", keywords: "acessível mobilidade" , Icon: LuAccessibility },
   { name: "LuAirVent", label: "Ar condicionado", keywords: "climatização ventilação quarto hotel" , Icon: LuAirVent },
@@ -207,6 +209,10 @@ const PRODUCT_ICONS = [
 ];
 
 export default function ItemsPage() {
+  const t = useTranslations();
+  const pd = t.backend.products;
+  const pg = t.geral.pagination;
+  const ip = t.backend.imagePicker;
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [languages, setLanguages] = useState([]);
@@ -253,7 +259,7 @@ export default function ItemsPage() {
       .includes(imageLibrarySearch.trim().toLowerCase())
   );
   const filteredProductIcons = PRODUCT_ICONS.filter((icon) =>
-    `${icon.name} ${icon.label} ${icon.keywords}`
+    `${icon.name} ${icon.label} ${pd.icons[icon.name] || ""} ${icon.keywords}`
       .toLowerCase()
       .includes(iconLibrarySearch.trim().toLowerCase())
   );
@@ -261,7 +267,7 @@ export default function ItemsPage() {
   async function fetchProducts() {
     const res = await fetch("/api/products");
     if (!res.ok) {
-      throw new Error(`Falha ao carregar itens (${res.status})`);
+      throw new Error(`${pd.loadError} (${res.status})`);
     }
 
     const data = await res.json();
@@ -287,7 +293,7 @@ export default function ItemsPage() {
   useEffect(() => {
     fetchProducts().catch((error) => {
       console.error(error);
-      setItemsError(error.message || "Erro ao carregar itens.");
+      setItemsError(error.message || pd.loadError);
     });
     fetchCategories();
     fetchLanguages();
@@ -362,7 +368,7 @@ export default function ItemsPage() {
       const data = await res.json();
 
       if (!res.ok || !data.url) {
-        throw new Error(data.error || "Não foi possível carregar a imagem.");
+        throw new Error(data.error || ip.uploadError);
       }
 
       setForm((prev) => ({
@@ -373,7 +379,7 @@ export default function ItemsPage() {
     } catch (error) {
       console.error(error);
       setImageUploadError(
-        error.message || "Não foi possível carregar a imagem."
+        error.message || ip.uploadError
       );
       return false;
     }
@@ -390,7 +396,7 @@ export default function ItemsPage() {
 
       if (!response.ok) {
         throw new Error(
-          data.error || "Não foi possível carregar o arquivo de imagens."
+          data.error || ip.loadError
         );
       }
 
@@ -398,7 +404,7 @@ export default function ItemsPage() {
     } catch (error) {
       console.error(error);
       setImageLibraryError(
-        error.message || "Não foi possível carregar o arquivo de imagens."
+        error.message || ip.loadError
       );
     } finally {
       setIsLoadingImageLibrary(false);
@@ -471,14 +477,14 @@ export default function ItemsPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!response.ok) throw new Error("Não foi possível guardar o item.");
+        if (!response.ok) throw new Error(pd.saveError);
       } else {
         const response = await fetch(`/api/products/${editingId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        if (!response.ok) throw new Error("Não foi possível guardar o item.");
+        if (!response.ok) throw new Error(pd.saveError);
       }
 
       setShowModal(false);
@@ -486,7 +492,7 @@ export default function ItemsPage() {
       await fetchProducts();
     } catch (error) {
       console.error(error);
-      alert(error.message || "Erro ao guardar item");
+      alert(error.message || pd.saveError);
     } finally {
       setIsSaving(false);
     }
@@ -503,7 +509,7 @@ export default function ItemsPage() {
       await fetchProducts();
     } catch (err) {
       console.error(err);
-      alert("Erro ao eliminar item");
+      alert(pd.deleteError);
     } finally {
       setDeletingId(null);
     }
@@ -543,7 +549,7 @@ export default function ItemsPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Itens" />
+        <Topbar title={t.sidebar.products} />
       </div>
 
       {/* HEADER */}
@@ -551,7 +557,7 @@ export default function ItemsPage() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Pesquisar item..."
+          placeholder={pd.search}
           className="h-11 w-72 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
         />
 
@@ -560,7 +566,7 @@ export default function ItemsPage() {
           disabled={showModal || isSaving}
           className={`h-11 px-5 rounded-lg ${showModal || isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
         >
-          + Criar Item
+          {`+ ${pd.create}`}
         </button>
       </div>
 
@@ -583,11 +589,11 @@ export default function ItemsPage() {
                   </th>
                 ))
               ) : (
-                <th className="p-4">Nome</th>
+                <th className="p-4">{t.geral.crud.name}</th>
               )}
 
-              <th className="p-4">Categoria</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{pd.category}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
 
@@ -628,7 +634,7 @@ export default function ItemsPage() {
                       onClick={() => openEdit(product)}
                       className="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded-lg text-sm"
                     >
-                      Editar
+                      {t.geral.crud.edit}
                     </button>
 
                     <button
@@ -636,7 +642,7 @@ export default function ItemsPage() {
                       disabled={deletingId === product.item_id}
                       className={`px-3 py-1 rounded-lg text-sm ${deletingId === product.item_id ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
                     >
-                      {deletingId === product.item_id ? "Eliminar" : "Eliminar"}
+                      {deletingId === product.item_id ? t.geral.crud.deleting : t.geral.crud.delete}
                     </button>
                   </td>
                 </tr>
@@ -648,7 +654,7 @@ export default function ItemsPage() {
                   colSpan={Math.max(languages.length, 1) + 3}
                   className="border-t border-gray-100 p-6 text-center text-gray-500"
                 >
-                  Nenhum item encontrado.
+                  {pd.empty}
                 </td>
               </tr>
             )}
@@ -663,11 +669,11 @@ export default function ItemsPage() {
             />
             <span aria-live="polite">
               {filtered.length === 0
-                ? "A mostrar 0 itens"
-                : `A mostrar ${(currentPage - 1) * pageSize + 1}-${Math.min(
-                    currentPage * pageSize,
-                    filtered.length
-                  )} de ${filtered.length} itens`}
+                ? pd.showingNone
+                : pd.showing
+                    .replace("{from}", (currentPage - 1) * pageSize + 1)
+                    .replace("{to}", Math.min(currentPage * pageSize, filtered.length))
+                    .replace("{total}", filtered.length)}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -680,7 +686,7 @@ export default function ItemsPage() {
                 size={17}
                 className="text-gray-500"
               />
-              Por página
+              {pg.perPage}
             </label>
             <select
               id="products-page-size"
@@ -698,15 +704,15 @@ export default function ItemsPage() {
               ))}
             </select>
             <span className="mx-1 hidden text-sm text-gray-500 sm:inline">
-              Página {currentPage} de {pageCount}
+              {pg.pageOf.replace("{page}", currentPage).replace("{count}", pageCount)}
             </span>
-            <div className="flex items-center gap-1" aria-label="Paginação">
+            <div className="flex items-center gap-1" aria-label={pg.label}>
               <button
                 type="button"
                 onClick={() => setPage(1)}
                 disabled={currentPage === 1}
-                aria-label="Primeira página"
-                title="Primeira página"
+                aria-label={pg.first}
+                title={pg.first}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TbChevronsLeft aria-hidden="true" size={18} />
@@ -715,8 +721,8 @@ export default function ItemsPage() {
                 type="button"
                 onClick={() => setPage((currentPage) => currentPage - 1)}
                 disabled={currentPage === 1}
-                aria-label="Página anterior"
-                title="Página anterior"
+                aria-label={pg.previous}
+                title={pg.previous}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TbChevronLeft aria-hidden="true" size={18} />
@@ -726,7 +732,7 @@ export default function ItemsPage() {
                   key={pageNumber}
                   type="button"
                   onClick={() => setPage(pageNumber)}
-                  aria-label={`Página ${pageNumber}`}
+                  aria-label={`${pg.page} ${pageNumber}`}
                   aria-current={currentPage === pageNumber ? "page" : undefined}
                   className={`inline-flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-sm font-medium ${
                     currentPage === pageNumber
@@ -741,8 +747,8 @@ export default function ItemsPage() {
                 type="button"
                 onClick={() => setPage((currentPage) => currentPage + 1)}
                 disabled={currentPage === pageCount}
-                aria-label="Página seguinte"
-                title="Página seguinte"
+                aria-label={pg.next}
+                title={pg.next}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TbChevronRight aria-hidden="true" size={18} />
@@ -751,8 +757,8 @@ export default function ItemsPage() {
                 type="button"
                 onClick={() => setPage(pageCount)}
                 disabled={currentPage === pageCount}
-                aria-label="Última página"
-                title="Última página"
+                aria-label={pg.last}
+                title={pg.last}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TbChevronsRight aria-hidden="true" size={18} />
@@ -768,7 +774,7 @@ export default function ItemsPage() {
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between border-b p-6">
               <h2 className="text-lg font-semibold">
-                {editingId ? "Editar Item" : "Criar Item"}
+                {editingId ? pd.edit : pd.create}
               </h2>
               <button
                 type="button"
@@ -781,10 +787,10 @@ export default function ItemsPage() {
             </div>
 
             <div className="border-b px-6">
-              <div className="flex gap-6" role="tablist" aria-label="Secções do item">
+              <div className="flex gap-6" role="tablist" aria-label={pd.sections}>
                 {[
-                  ["base", "Nomes e descrições"],
-                  ["settings", "Categoria, tipo e imagem"],
+                  ["base", pd.namesAndDescriptions],
+                  ["settings", pd.categoryTypeImage],
                 ].map(([tab, label]) => (
                   <button
                     key={tab}
@@ -818,7 +824,7 @@ export default function ItemsPage() {
                 {activeTab === "base" ? (
                   <div>
                     <div>
-                      <p className="text-sm font-semibold text-gray-600 mb-3">Nomes</p>
+                      <p className="text-sm font-semibold text-gray-600 mb-3">{t.geral.crud.names}</p>
                       {languages.length > 0 ? (
                         languages.map((language) => {
                           const field = `item_name${language.lang_order}`;
@@ -828,7 +834,7 @@ export default function ItemsPage() {
                               name={field}
                               value={form[field] || ""}
                               onChange={handleChange}
-                              placeholder={`Nome (${language.lang_name})`}
+                              placeholder={`${t.geral.crud.name} (${language.lang_name})`}
                               className="h-11 w-full border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none mb-2"
                             />
                           );
@@ -838,14 +844,14 @@ export default function ItemsPage() {
                           name="item_name1"
                           value={form.item_name1}
                           onChange={handleChange}
-                          placeholder="Nome do item"
+                          placeholder={pd.namePlaceholder}
                           className="h-11 w-full border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
                         />
                       )}
                     </div>
 
                     <div className="mt-6">
-                      <p className="text-sm font-semibold text-gray-600 mb-3">Descrições</p>
+                      <p className="text-sm font-semibold text-gray-600 mb-3">{pd.descriptions}</p>
                       {languages.length > 0 ? (
                         languages.map((language) => {
                           const field = `item_description${language.lang_order}`;
@@ -858,7 +864,7 @@ export default function ItemsPage() {
                                 name={field}
                                 value={form[field] || ""}
                                 onChange={handleChange}
-                                placeholder={`Descrição (${language.lang_name})`}
+                                placeholder={`${t.geral.crud.description} (${language.lang_name})`}
                                 maxLength={150}
                                 className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:border-red-500 outline-none resize-none"
                                 rows="2"
@@ -876,7 +882,7 @@ export default function ItemsPage() {
                             name="item_description1"
                             value={form.item_description1 || ""}
                             onChange={handleChange}
-                            placeholder="Descrição do item"
+                            placeholder={pd.descriptionPlaceholder}
                             maxLength={150}
                             className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:border-red-500 outline-none resize-none"
                             rows="2"
@@ -892,13 +898,13 @@ export default function ItemsPage() {
                 ) : (
                   <>
                     <div>
-                      <p className="text-sm font-semibold text-gray-600 mb-3">Categoria</p>
+                      <p className="text-sm font-semibold text-gray-600 mb-3">{pd.category}</p>
                       <select
                         value={itemSubfamilyId}
                         onChange={(e) => setItemSubfamilyId(e.target.value)}
                         className="w-full h-11 border border-gray-300 rounded-lg px-3 bg-white focus:border-red-500 outline-none"
                       >
-                        <option value="">Selecionar categoria</option>
+                        <option value="">{pd.selectCategory}</option>
                         {categories.map((cat) => (
                           <option key={cat.item_subfamily_id} value={cat.item_subfamily_id}>
                             {cat.category_name1}
@@ -908,7 +914,7 @@ export default function ItemsPage() {
                     </div>
 
                     <div>
-                      <p className="text-sm font-semibold text-gray-600 mb-3">Tipo de item</p>
+                      <p className="text-sm font-semibold text-gray-600 mb-3">{pd.type}</p>
                       <select
                         name="item_type"
                         value={form.item_type}
@@ -920,23 +926,23 @@ export default function ItemsPage() {
                         aria-describedby={showProductTypeError ? "product-type-error" : undefined}
                         className={`w-full h-11 border rounded-lg px-3 bg-white outline-none ${showProductTypeError ? "border-red-500 focus:border-red-500" : "border-gray-300 focus:border-red-500"}`}
                       >
-                        <option value="">Selecionar tipo</option>
-                        <option value="Produto">Produto</option>
-                        <option value="Serviço">Reserva de Serviço</option>
-                        <option value="Review">Review</option>
-                        <option value="Informação">Informação</option>
-                        <option value="Reserva de mesa">Reserva de mesa</option>
-                        <option value="Marcador">Marcador</option>
+                        <option value="">{pd.selectType}</option>
+                        <option value="Produto">{pd.types.product}</option>
+                        <option value="Serviço">{pd.types.service}</option>
+                        <option value="Review">{pd.types.review}</option>
+                        <option value="Informação">{pd.types.information}</option>
+                        <option value="Reserva de mesa">{pd.types.tableReservation}</option>
+                        <option value="Marcador">{pd.types.marker}</option>
                       </select>
                       {showProductTypeError && (
                         <p id="product-type-error" role="alert" className="mt-2 text-sm text-red-600">
-                          Tipo de item é obrigatório.
+                          {pd.typeRequired}
                         </p>
                       )}
                     </div>
 
                     <div>
-                      <p className="text-sm font-semibold text-gray-600 mb-3">Imagem do Item</p>
+                      <p className="text-sm font-semibold text-gray-600 mb-3">{pd.image}</p>
                       <ImageUpload
                         value={form.item_image_url}
                         error={imageUploadError}
@@ -962,7 +968,7 @@ export default function ItemsPage() {
                 disabled={isSaving}
                 className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-gray-200 hover:bg-gray-300"}`}
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
               <button
                 type="submit"
@@ -970,7 +976,7 @@ export default function ItemsPage() {
                 disabled={isSaving}
                 className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
               >
-                {isSaving ? (editingId ? "Guardar" : "Criar") : editingId ? "Guardar" : "Criar"}
+                {isSaving ? (editingId ? t.geral.buttons.saving : t.geral.crud.creating) : editingId ? t.geral.crud.save : t.geral.crud.create}
               </button>
             </div>
           </div>
@@ -991,10 +997,10 @@ export default function ItemsPage() {
                   id="product-image-library-title"
                   className="text-lg font-semibold text-gray-900"
                 >
-                  Escolher do arquivo de imagens
+                  {ip.title}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Selecione a imagem que pretende usar neste item.
+                  {pd.pickerHint}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -1002,7 +1008,7 @@ export default function ItemsPage() {
                   type="button"
                   onClick={openImageLibrary}
                   disabled={isLoadingImageLibrary}
-                  aria-label="Atualizar arquivo de imagens"
+                  aria-label={ip.refresh}
                   className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 disabled:opacity-50"
                 >
                   <LuRefreshCw
@@ -1013,7 +1019,7 @@ export default function ItemsPage() {
                 <button
                   type="button"
                   onClick={() => setShowImageLibrary(false)}
-                  aria-label="Fechar arquivo de imagens"
+                  aria-label={ip.close}
                   className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
                 >
                   <LuX aria-hidden="true" className="h-5 w-5" />
@@ -1026,7 +1032,7 @@ export default function ItemsPage() {
                 type="search"
                 value={imageLibrarySearch}
                 onChange={(event) => setImageLibrarySearch(event.target.value)}
-                placeholder="Pesquisar imagens..."
+                placeholder={ip.search}
                 className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500"
               />
 
@@ -1036,15 +1042,15 @@ export default function ItemsPage() {
                 </p>
               ) : isLoadingImageLibrary ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  A carregar imagens...
+                  {t.backend.imageLibrary.loading}
                 </p>
               ) : imageLibrary.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Não existem imagens no arquivo.
+                  {ip.empty}
                 </p>
               ) : filteredLibraryImages.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Nenhuma imagem corresponde à pesquisa.
+                  {ip.noMatch}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
@@ -1090,16 +1096,16 @@ export default function ItemsPage() {
                   id="product-icon-library-title"
                   className="text-lg font-semibold text-gray-900"
                 >
-                  Escolher um ícone
+                  {pd.iconTitle}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Pesquise pelo nome ou tema do ícone.
+                  {pd.iconHint}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowIconLibrary(false)}
-                aria-label="Fechar biblioteca de ícones"
+                aria-label={pd.closeIcons}
                 className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
               >
                 <LuX aria-hidden="true" className="h-5 w-5" />
@@ -1111,8 +1117,8 @@ export default function ItemsPage() {
                 type="search"
                 value={iconLibrarySearch}
                 onChange={(event) => setIconLibrarySearch(event.target.value)}
-                placeholder="Pesquisar ícones..."
-                aria-label="Pesquisar ícones"
+                placeholder={pd.searchIcons}
+                aria-label={pd.searchIcons}
                 className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500"
               />
               {imageUploadError && (
@@ -1122,7 +1128,7 @@ export default function ItemsPage() {
               )}
               {filteredProductIcons.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Nenhum ícone corresponde à pesquisa.
+                  {pd.noIcons}
                 </p>
               ) : (
                 <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
@@ -1131,11 +1137,11 @@ export default function ItemsPage() {
                       key={name}
                       type="button"
                       onClick={selectLibraryIcon}
-                      title={`${label} (${name})`}
+                      title={`${pd.icons[name] || label} (${name})`}
                       className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white p-3 text-center text-sm text-gray-700 transition hover:border-red-400 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-400"
                     >
                       <Icon aria-hidden="true" size={30} />
-                      <span className="line-clamp-2">{label}</span>
+                      <span className="line-clamp-2">{pd.icons[name] || label}</span>
                     </button>
                   ))}
                 </div>
@@ -1158,12 +1164,15 @@ function ImageUpload({
   onChooseFromLibrary,
   onChooseIcon,
 }) {
+  const t = useTranslations();
+  const pd = t.backend.products;
+  const ip = t.backend.imagePicker;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
         <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50">
           <LuUpload aria-hidden="true" className="h-4 w-4" />
-          Carregar imagem
+          {ip.upload}
           <input
             type="file"
             accept=".png,.jpg,.jpeg,.webp,image/*"
@@ -1173,7 +1182,7 @@ function ImageUpload({
               if (!file) return;
 
               if (file.size > 850 * 1024) {
-                alert("A imagem não pode exceder 850 KB.");
+                alert(ip.tooLarge);
                 event.target.value = "";
                 return;
               }
@@ -1189,7 +1198,7 @@ function ImageUpload({
           className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50"
         >
           <LuImage aria-hidden="true" className="h-4 w-4" />
-          Escolher do arquivo
+          {ip.chooseFromLibrary}
         </button>
         <button
           type="button"
@@ -1197,11 +1206,11 @@ function ImageUpload({
           className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50"
         >
           <LuSparkles aria-hidden="true" className="h-4 w-4" />
-          Escolher ícone
+          {pd.chooseIcon}
         </button>
       </div>
       <p className="text-xs text-gray-500">
-        Imagem PNG, JPG, JPEG ou WEBP até 850 KB, ou escolha um ícone.
+        {pd.imageHint}
       </p>
       {error && (
         <p role="alert" className="text-sm text-red-600">
@@ -1222,7 +1231,7 @@ function ImageUpload({
         >
           <Image
             src={value}
-            alt="Pré-visualização da imagem do item"
+            alt={pd.imagePreview}
             width={400}
             height={240}
             unoptimized
@@ -1260,7 +1269,7 @@ function ImageUpload({
               px-3 py-2
             "
           >
-            Imagem ou ícone selecionado
+            {pd.imageOrIconSelected}
           </div>
         </div>
       )}

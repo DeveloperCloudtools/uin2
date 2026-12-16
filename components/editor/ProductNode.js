@@ -1,5 +1,21 @@
 import { Node } from "@tiptap/core";
 
+// Textos por omissão (pt-PT); as páginas passam os traduzidos através de getLabels
+const DEFAULT_LABELS = {
+  editProduct: "Editar produto",
+  configureRequiredTitle: "Obrigatório: configurar e guardar produto",
+  configureRequiredLabel: "Configurar e guardar produto (obrigatório)",
+  order: "Pedir",
+  orderProduct: "Pedir produto",
+  reserve: "Reservar",
+  reserveService: "Reservar serviço",
+  removeProduct: "Remover produto",
+  rateItem: "Avalie {name} de 1 a 5 estrelas",
+  thisItem: "este item",
+  selectStar: "Selecionar {value} estrela",
+  selectStars: "Selecionar {value} estrelas",
+};
+
 const ProductNode = Node.create({
   name: "product",
   group: "block",
@@ -14,11 +30,16 @@ const ProductNode = Node.create({
       onServiceReservation: null,
       canReserveService: () => false,
       showReviewRating: false,
+      getLabels: null,
     };
   },
 
   addNodeView() {
     const options = this.options;
+    const getLabels = () => ({
+      ...DEFAULT_LABELS,
+      ...(options.getLabels?.() || {}),
+    });
 
     return ({ node: initialNode, editor, getPos }) => {
       let node = initialNode;
@@ -65,8 +86,6 @@ const ProductNode = Node.create({
       editButton.type = "button";
       editButton.className = "product-node-action product-node-edit";
       editButton.disabled = typeof options.onProductEdit !== "function";
-      editButton.setAttribute("aria-label", "Editar produto");
-      editButton.title = "Editar produto";
 
       const editIcon = document.createElementNS(
         "http://www.w3.org/2000/svg",
@@ -90,8 +109,6 @@ const ProductNode = Node.create({
       const orderButton = document.createElement("button");
       orderButton.type = "button";
       orderButton.className = "product-node-order";
-      orderButton.textContent = "Pedir";
-      orderButton.setAttribute("aria-label", "Pedir produto");
       orderButton.onclick = (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -103,8 +120,6 @@ const ProductNode = Node.create({
       const serviceReservationButton = document.createElement("button");
       serviceReservationButton.type = "button";
       serviceReservationButton.className = "product-node-order";
-      serviceReservationButton.textContent = "Reservar";
-      serviceReservationButton.setAttribute("aria-label", "Reservar serviço");
       serviceReservationButton.onclick = (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -116,8 +131,6 @@ const ProductNode = Node.create({
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
       deleteButton.className = "product-node-action product-node-delete";
-      deleteButton.setAttribute("aria-label", "Remover produto");
-      deleteButton.title = "Remover produto";
 
       const deleteIcon = document.createElementNS(
         "http://www.w3.org/2000/svg",
@@ -145,19 +158,26 @@ const ProductNode = Node.create({
       function updateNodeView(updatedNode) {
         node = updatedNode;
         const attrs = node.attrs;
+        const labels = getLabels();
         const requiresConfiguration = attrs.isConfigured === false;
+        orderButton.textContent = labels.order;
+        orderButton.setAttribute("aria-label", labels.orderProduct);
+        serviceReservationButton.textContent = labels.reserve;
+        serviceReservationButton.setAttribute("aria-label", labels.reserveService);
+        deleteButton.setAttribute("aria-label", labels.removeProduct);
+        deleteButton.title = labels.removeProduct;
         editButton.classList.toggle(
           "product-node-edit-required",
           requiresConfiguration
         );
         editButton.title = requiresConfiguration
-          ? "Obrigatório: configurar e guardar produto"
-          : "Editar produto";
+          ? labels.configureRequiredTitle
+          : labels.editProduct;
         editButton.setAttribute(
           "aria-label",
           requiresConfiguration
-            ? "Configurar e guardar produto (obrigatório)"
-            : "Editar produto"
+            ? labels.configureRequiredLabel
+            : labels.editProduct
         );
         content.replaceChildren();
 
@@ -189,7 +209,7 @@ const ProductNode = Node.create({
           rating.setAttribute("role", "group");
           rating.setAttribute(
             "aria-label",
-            `Avalie ${attrs.name || "este item"} de 1 a 5 estrelas`
+            labels.rateItem.replace("{name}", attrs.name || labels.thisItem)
           );
 
           reviewStarButtons = Array.from({ length: 5 }, (_, index) => {
@@ -199,7 +219,10 @@ const ProductNode = Node.create({
             button.className = "product-node-review-star";
             button.setAttribute(
               "aria-label",
-              `Selecionar ${value} ${value === 1 ? "estrela" : "estrelas"}`
+              (value === 1 ? labels.selectStar : labels.selectStars).replace(
+                "{value}",
+                String(value)
+              )
             );
             button.onclick = (event) => {
               event.preventDefault();

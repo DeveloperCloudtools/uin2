@@ -90,12 +90,12 @@ export default function FrontendHeader({
               color: personalize?.foreground_color || "#111",
             }}
             role="img"
-            aria-label="Utilizador autenticado"
-            title="Utilizador autenticado"
+            aria-label={t.header.authenticatedUser}
+            title={t.header.authenticatedUser}
           >
             <CiUser size={22} aria-hidden="true" />
             <span className="hidden max-w-48 truncate text-sm lg:block">
-              {currentUser?.email || "Utilizador autenticado"}
+              {currentUser?.email || t.header.authenticatedUser}
             </span>
           </div>
 
@@ -115,8 +115,8 @@ export default function FrontendHeader({
               borderColor: "rgba(255,255,255,0.3)",
               color: personalize?.icon_color || "#000000",
             }}
-            title="Terminar sessão"
-            aria-label="Terminar sessão"
+            title={t.header.signOut}
+            aria-label={t.header.signOut}
           >
             <IoIosLogOut size={20} />
           </button>
@@ -180,7 +180,7 @@ export default function FrontendHeader({
             type="button"
             onClick={onHomeClick}
             className="text-2xl"
-            aria-label="Voltar para a homepage"
+            aria-label={t.header.backToHomepage}
           >
             <FaHouse size={45} color={personalize?.icon_color || "#000000"} />
           </button>
@@ -195,7 +195,7 @@ export default function FrontendHeader({
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
             className="text-2xl"
-            aria-label="Abrir menu"
+            aria-label={t.header.openMenu}
           >
             <FiMenu size={50} color={personalize?.icon_color || "#000000"} />
           </button>

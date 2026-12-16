@@ -12,6 +12,7 @@ import {
   LuX,
 } from "react-icons/lu";
 import Topbar from "@/components/layout/Topbar";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 const MAX_IMAGE_SIZE = 850 * 1024;
 
@@ -28,6 +29,8 @@ function getFileExtension(key) {
 }
 
 export default function ImageLibraryPage() {
+  const t = useTranslations();
+  const il = t.backend.imageLibrary;
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -50,7 +53,7 @@ export default function ImageLibraryPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível carregar as imagens.");
+        throw new Error(data.error || il.loadError);
       }
 
       setImages(data);
@@ -60,7 +63,7 @@ export default function ImageLibraryPage() {
       );
     } catch (loadError) {
       console.error(loadError);
-      setError(loadError.message || "Não foi possível carregar as imagens.");
+      setError(loadError.message || il.loadError);
     } finally {
       setLoading(false);
     }
@@ -79,7 +82,7 @@ export default function ImageLibraryPage() {
 
     const oversizedFile = files.find((file) => file.size > MAX_IMAGE_SIZE);
     if (oversizedFile) {
-      setActionError(`A imagem "${oversizedFile.name}" excede 850 KB.`);
+      setActionError(il.tooLarge.replace("{name}", oversizedFile.name));
       setActionMessage("");
       return;
     }
@@ -104,13 +107,13 @@ export default function ImageLibraryPage() {
           const data = await response.json();
 
           if (!response.ok || !data.url) {
-            throw new Error(data.error || "Falha no upload.");
+            throw new Error(data.error || il.uploadFailed);
           }
 
           uploadedCount += 1;
         } catch (uploadError) {
           failures.push(
-            `${file.name}: ${uploadError.message || "Falha no upload."}`
+            `${file.name}: ${uploadError.message || il.uploadFailed}`
           );
         }
       }
@@ -121,16 +124,16 @@ export default function ImageLibraryPage() {
 
       if (failures.length > 0) {
         setActionError(
-          `${uploadedCount} de ${files.length} imagens carregadas. ${failures.join(" ")}`
+          `${il.uploadedPartial.replace("{count}", uploadedCount).replace("{total}", files.length)} ${failures.join(" ")}`
         );
       } else {
         setActionMessage(
-          `${uploadedCount} ${uploadedCount === 1 ? "imagem carregada" : "imagens carregadas"} com sucesso.`
+          (uploadedCount === 1 ? il.uploadedOne : il.uploadedMany).replace("{count}", uploadedCount)
         );
       }
     } catch (uploadError) {
       console.error(uploadError);
-      setActionError(uploadError.message || "Não foi possível carregar as imagens.");
+      setActionError(uploadError.message || il.loadError);
     } finally {
       setIsUploading(false);
     }
@@ -140,7 +143,7 @@ export default function ImageLibraryPage() {
     const fileName = image.key.split("/").pop() || image.key;
     if (
       !window.confirm(
-        `Apagar a imagem "${fileName}"? O ficheiro deixará de estar disponível em qualquer página que o utilize.`
+        il.confirmDelete.replace("{name}", fileName)
       )
     ) {
       return;
@@ -159,7 +162,7 @@ export default function ImageLibraryPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível apagar a imagem.");
+        throw new Error(data.error || il.deleteError);
       }
 
       setImages((currentImages) =>
@@ -170,11 +173,11 @@ export default function ImageLibraryPage() {
         nextKeys.delete(image.key);
         return nextKeys;
       });
-      setActionMessage(`A imagem "${fileName}" foi apagada.`);
+      setActionMessage(il.deleted.replace("{name}", fileName));
     } catch (deleteError) {
       console.error(deleteError);
       setActionError(
-        deleteError.message || "Não foi possível apagar a imagem."
+        deleteError.message || il.deleteError
       );
     } finally {
       setDeletingKey(null);
@@ -217,7 +220,7 @@ export default function ImageLibraryPage() {
 
     if (
       !window.confirm(
-        `Apagar ${keys.length} imagens selecionadas? Os ficheiros deixarão de estar disponíveis em qualquer página que os utilize.`
+        il.confirmDeleteMany.replace("{count}", keys.length)
       )
     ) {
       return;
@@ -236,7 +239,7 @@ export default function ImageLibraryPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível apagar as imagens.");
+        throw new Error(data.error || il.deleteManyError);
       }
 
       const deletedKeys = new Set(data.deletedKeys || []);
@@ -253,17 +256,23 @@ export default function ImageLibraryPage() {
           .map(({ key }) => key.split("/").pop() || key)
           .join(", ");
         setActionError(
-          `${deletedKeys.size} imagens apagadas; ${data.failures.length} falharam: ${failedNames}`
+          il.deletedPartial
+            .replace("{count}", deletedKeys.size)
+            .replace("{failed}", data.failures.length)
+            .replace("{names}", failedNames)
         );
       } else {
         setActionMessage(
-          `${deletedKeys.size} ${deletedKeys.size === 1 ? "imagem apagada" : "imagens apagadas"} com sucesso.`
+          (deletedKeys.size === 1 ? il.deletedOne : il.deletedMany).replace(
+            "{count}",
+            deletedKeys.size
+          )
         );
       }
     } catch (deleteError) {
       console.error(deleteError);
       setActionError(
-        deleteError.message || "Não foi possível apagar as imagens."
+        deleteError.message || il.deleteManyError
       );
     } finally {
       setBulkAction(null);
@@ -287,7 +296,7 @@ export default function ImageLibraryPage() {
 
       if (!response.ok) {
         const data = await response.json();
-        throw new Error(data.error || "Não foi possível criar o arquivo ZIP.");
+        throw new Error(data.error || il.zipError);
       }
 
       const archive = await response.blob();
@@ -299,11 +308,11 @@ export default function ImageLibraryPage() {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setActionMessage(`${keys.length} imagens descarregadas em ZIP.`);
+      setActionMessage(il.zipDownloaded.replace("{count}", keys.length));
     } catch (downloadError) {
       console.error(downloadError);
       setActionError(
-        downloadError.message || "Não foi possível descarregar as imagens."
+        downloadError.message || il.downloadError
       );
     } finally {
       setBulkAction(null);
@@ -345,19 +354,21 @@ export default function ImageLibraryPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Arquivo de imagens" />
+        <Topbar title={t.sidebar.imageLibrary} />
       </div>
 
       <div className="my-6 flex items-center justify-between gap-4">
         <p className="text-sm text-gray-600">
           {loading
-            ? "A carregar imagens..."
-            : `${filteredImages.length} de ${images.length} imagens`}
+            ? il.loading
+            : il.count
+                .replace("{count}", filteredImages.length)
+                .replace("{total}", images.length)}
         </p>
         <div className="flex items-center gap-2">
           <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-red-600 px-4 text-sm font-medium text-white transition hover:bg-red-700 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
             <LuUpload aria-hidden="true" className="h-4 w-4" />
-            {isUploading ? "A carregar..." : "Adicionar imagens"}
+            {isUploading ? t.geral.loading : il.add}
             <input
               type="file"
               multiple
@@ -377,7 +388,7 @@ export default function ImageLibraryPage() {
               aria-hidden="true"
               className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
             />
-            Atualizar
+            {il.refresh}
           </button>
         </div>
       </div>
@@ -421,10 +432,10 @@ export default function ImageLibraryPage() {
                   onChange={() => toggleVisibleSelection(visibleKeys)}
                   className="h-4 w-4 rounded border-gray-300 accent-red-600"
                 />
-                Selecionar resultados ({filteredImages.length})
+                {il.selectResults} ({filteredImages.length})
               </label>
               <span className="text-gray-500">
-                {selectedKeys.size} selecionadas
+                {il.selected.replace("{count}", selectedKeys.size)}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -435,7 +446,7 @@ export default function ImageLibraryPage() {
                 className="inline-flex h-9 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <LuArchive aria-hidden="true" className="h-4 w-4" />
-                {bulkAction === "download" ? "A criar ZIP..." : "Descarregar ZIP"}
+                {bulkAction === "download" ? il.creatingZip : il.downloadZip}
               </button>
               <button
                 type="button"
@@ -444,7 +455,7 @@ export default function ImageLibraryPage() {
                 className="inline-flex h-9 items-center gap-2 rounded-lg bg-red-600 px-3 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <LuTrash2 aria-hidden="true" className="h-4 w-4" />
-                {bulkAction === "delete" ? "A apagar..." : "Apagar selecionadas"}
+                {bulkAction === "delete" ? il.deleting : il.deleteSelected}
               </button>
               {selectedKeys.size > 0 && (
                 <button
@@ -454,7 +465,7 @@ export default function ImageLibraryPage() {
                   className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-gray-600 transition hover:bg-gray-100 disabled:opacity-50"
                 >
                   <LuX aria-hidden="true" className="h-4 w-4" />
-                  Limpar seleção
+                  {il.clearSelection}
                 </button>
               )}
             </div>
@@ -464,46 +475,46 @@ export default function ImageLibraryPage() {
       {!loading && !error && images.length > 0 && (
         <div className="mb-6 grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:grid-cols-3">
           <label className="text-sm font-medium text-gray-700">
-            Pesquisar por nome
+            {il.searchByName}
             <input
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Ex.: fotografia"
+              placeholder={il.searchPlaceholder}
               className="mt-1 h-10 w-full rounded-lg border border-gray-300 px-3 font-normal outline-none focus:border-red-500"
             />
           </label>
 
           <label className="text-sm font-medium text-gray-700">
-            Formato
+            {il.format}
             <select
               value={format}
               onChange={(event) => setFormat(event.target.value)}
               className="mt-1 h-10 w-full rounded-lg border border-gray-300 bg-white px-3 font-normal outline-none focus:border-red-500"
             >
-              <option value="all">Todos os formatos</option>
+              <option value="all">{il.allFormats}</option>
               {formats.map((extension) => (
                 <option
                   key={extension || "no-extension"}
                   value={extension || "no-extension"}
                 >
-                  {extension ? extension.slice(1).toUpperCase() : "Sem extensão"}
+                  {extension ? extension.slice(1).toUpperCase() : il.noExtension}
                 </option>
               ))}
             </select>
           </label>
 
           <label className="text-sm font-medium text-gray-700">
-            Ordenar por
+            {il.sortBy}
             <select
               value={sortOrder}
               onChange={(event) => setSortOrder(event.target.value)}
               className="mt-1 h-10 w-full rounded-lg border border-gray-300 bg-white px-3 font-normal outline-none focus:border-red-500"
             >
-              <option value="newest">Mais recentes</option>
-              <option value="oldest">Mais antigas</option>
-              <option value="name">Nome (A-Z)</option>
-              <option value="size">Maior tamanho</option>
+              <option value="newest">{il.newest}</option>
+              <option value="oldest">{il.oldest}</option>
+              <option value="name">{il.nameAz}</option>
+              <option value="size">{il.largest}</option>
             </select>
           </label>
         </div>
@@ -511,19 +522,19 @@ export default function ImageLibraryPage() {
 
       {loading ? (
         <p className="py-12 text-center text-sm text-gray-500">
-          A carregar imagens...
+          {il.loading}
         </p>
       ) : !error && images.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-gray-300 bg-white py-16 text-center">
           <LuImage aria-hidden="true" className="mx-auto h-10 w-10 text-gray-400" />
           <p className="mt-3 text-sm text-gray-600">
-            Ainda não existem imagens armazenadas.
+            {il.empty}
           </p>
         </div>
       ) : !error && filteredImages.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-gray-300 bg-white py-16 text-center">
           <p className="text-sm text-gray-600">
-            Nenhuma imagem corresponde aos filtros selecionados.
+            {il.noMatch}
           </p>
           <button
             type="button"
@@ -534,7 +545,7 @@ export default function ImageLibraryPage() {
             }}
             className="mt-3 text-sm font-medium text-red-600 hover:text-red-700"
           >
-            Limpar filtros
+            {il.clearFilters}
           </button>
         </div>
       ) : (
@@ -562,7 +573,7 @@ export default function ImageLibraryPage() {
                     checked={selectedKeys.has(image.key)}
                     disabled={isBusy}
                     onChange={() => toggleImageSelection(image.key)}
-                    aria-label={`Selecionar ${image.key.split("/").pop() || image.key}`}
+                    aria-label={`${il.select} ${image.key.split("/").pop() || image.key}`}
                     className="h-4 w-4 rounded border-gray-300 accent-red-600"
                   />
                 </label>
@@ -574,7 +585,7 @@ export default function ImageLibraryPage() {
                 <p className="text-xs text-gray-500">
                   {formatFileSize(image.size)}
                   {image.lastModified
-                    ? ` · ${new Intl.DateTimeFormat("pt-PT", {
+                    ? ` · ${new Intl.DateTimeFormat(t.geral.dateLocale, {
                         dateStyle: "short",
                         timeStyle: "short",
                       }).format(new Date(image.lastModified))}`
@@ -586,17 +597,17 @@ export default function ImageLibraryPage() {
                     className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-gray-700 transition hover:bg-gray-100"
                   >
                     <LuDownload aria-hidden="true" className="h-4 w-4" />
-                    Descarregar
+                    {il.download}
                   </a>
                   <button
                     type="button"
                     onClick={() => deleteImage(image)}
                     disabled={isBusy}
-                    aria-label={`Apagar ${image.key.split("/").pop() || image.key}`}
+                    aria-label={`${il.delete} ${image.key.split("/").pop() || image.key}`}
                     className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <LuTrash2 aria-hidden="true" className="h-4 w-4" />
-                    {deletingKey === image.key ? "A apagar..." : "Apagar"}
+                    {deletingKey === image.key ? il.deleting : il.delete}
                   </button>
                 </div>
               </div>

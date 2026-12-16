@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import Topbar from "@/components/layout/Topbar";
 import { hasAnyPermission } from "@/lib/backendAccess.mjs";
 import { FaPencilAlt, FaTrashAlt} from "react-icons/fa";
+import { useTranslations } from "@/app/hooks/useTranslations";
 const emptyForm = {
   property_tag: "",
   property_name: "",
@@ -28,41 +29,42 @@ const emptyForm = {
   plan_expiration_date: "",
 };
 
+// Os rótulos são chaves de t.backend.properties.fields
 const businessFields = [
-  { name: "property_tag", label: "Tag", required: true, maxLength: 100 },
-  { name: "property_name", label: "Nome", required: true, maxLength: 100 },
-  { name: "mpe_hotel", label: "MPE Hotel", type: "number" },
-  { name: "hotel_phone", label: "Telefone", maxLength: 20 },
-  { name: "hotel_email", label: "Email", maxLength: 255 },
-  { name: "hotel_address", label: "Morada", maxLength: 255 },
-  { name: "postal_code", label: "Código postal", maxLength: 255 },
-  { name: "hotel_website", label: "Website", maxLength: 255 },
-  { name: "RNET", label: "RNET", maxLength: 50 },
-  { name: "NIF", label: "NIF", maxLength: 50 },
+  { name: "property_tag", label: "tag", required: true, maxLength: 100 },
+  { name: "property_name", label: "name", required: true, maxLength: 100 },
+  { name: "mpe_hotel", label: "mpeHotel", type: "number" },
+  { name: "hotel_phone", label: "phone", maxLength: 20 },
+  { name: "hotel_email", label: "email", maxLength: 255 },
+  { name: "hotel_address", label: "address", maxLength: 255 },
+  { name: "postal_code", label: "postalCode", maxLength: 255 },
+  { name: "hotel_website", label: "website", maxLength: 255 },
+  { name: "RNET", label: "rnet", maxLength: 50 },
+  { name: "NIF", label: "nif", maxLength: 50 },
 ];
 
 const companyFields = [
-  { name: "company_name", label: "Nome da empresa", maxLength: 100 },
-  { name: "company_phone", label: "Telefone", maxLength: 20 },
-  { name: "company_email", label: "Email", maxLength: 255 },
-  { name: "company_address", label: "Morada", maxLength: 255 },
-  { name: "company_postal_code", label: "Código postal", maxLength: 255 },
-  { name: "company_website", label: "Website", maxLength: 255 },
-  { name: "company_RNET", label: "RNET", maxLength: 50 },
-  { name: "company_NIF", label: "NIF", maxLength: 50 },
+  { name: "company_name", label: "companyName", maxLength: 100 },
+  { name: "company_phone", label: "phone", maxLength: 20 },
+  { name: "company_email", label: "email", maxLength: 255 },
+  { name: "company_address", label: "address", maxLength: 255 },
+  { name: "company_postal_code", label: "postalCode", maxLength: 255 },
+  { name: "company_website", label: "website", maxLength: 255 },
+  { name: "company_RNET", label: "rnet", maxLength: 50 },
+  { name: "company_NIF", label: "nif", maxLength: 50 },
 ];
 
 const tableFields = [
-  ["property_id", "ID"],
-  ["property_tag", "Tag"],
-  ["property_name", "Nome"],
-  ["mpe_hotel", "MPE Hotel"],
-  ["hotel_phone", "Telefone"],
-  ["hotel_email", "Email"],
-  ["hotel_address", "Morada"],
-  ["postal_code", "Código postal"],
-  ["RNET", "RNET"],
-  ["NIF", "NIF"],
+  ["property_id", "id"],
+  ["property_tag", "tag"],
+  ["property_name", "name"],
+  ["mpe_hotel", "mpeHotel"],
+  ["hotel_phone", "phone"],
+  ["hotel_email", "email"],
+  ["hotel_address", "address"],
+  ["postal_code", "postalCode"],
+  ["RNET", "rnet"],
+  ["NIF", "nif"],
 ];
 
 async function getErrorMessage(response, fallback) {
@@ -71,6 +73,8 @@ async function getErrorMessage(response, fallback) {
 }
 
 export default function PropertiesPage() {
+  const t = useTranslations();
+  const pr = t.backend.properties;
   const { data: session } = useSession();
   const [properties, setProperties] = useState([]);
   const [plans, setPlans] = useState([]);
@@ -102,7 +106,7 @@ export default function PropertiesPage() {
     const response = await fetch("/api/properties");
     if (!response.ok) {
       throw new Error(
-        await getErrorMessage(response, "Não foi possível carregar as propriedades.")
+        await getErrorMessage(response, pr.loadError)
       );
     }
     setProperties(await response.json());
@@ -112,7 +116,7 @@ export default function PropertiesPage() {
     const response = await fetch("/api/plans");
     if (!response.ok) {
       throw new Error(
-        await getErrorMessage(response, "Não foi possível carregar os planos.")
+        await getErrorMessage(response, t.backend.plans.loadError)
       );
     }
     setPlans(await response.json());
@@ -176,7 +180,7 @@ export default function PropertiesPage() {
     if (!editingId) return;
     if (!form.property_tag.trim() || !form.property_name.trim()) {
       setModalTab("business");
-      setError("A tag e o nome da propriedade são obrigatórios.");
+      setError(pr.required);
       return;
     }
 
@@ -196,7 +200,7 @@ export default function PropertiesPage() {
       });
       if (!response.ok) {
         throw new Error(
-          await getErrorMessage(response, "Não foi possível guardar a propriedade.")
+          await getErrorMessage(response, pr.saveError)
         );
       }
 
@@ -220,7 +224,9 @@ export default function PropertiesPage() {
   async function removeProperty(property) {
     if (
       !window.confirm(
-        `Tem a certeza de que pretende eliminar "${property.property_name}" (${property.property_tag})?`
+        pr.confirmDelete
+          .replace("{name}", property.property_name)
+          .replace("{tag}", property.property_tag)
       )
     ) {
       return;
@@ -234,7 +240,7 @@ export default function PropertiesPage() {
       });
       if (!response.ok) {
         throw new Error(
-          await getErrorMessage(response, "Não foi possível eliminar a propriedade.")
+          await getErrorMessage(response, pr.deleteError)
         );
       }
 
@@ -252,7 +258,7 @@ export default function PropertiesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Propriedade" />
+        <Topbar title={t.sidebar.properties} />
       </div>
 
       <div className="my-6 flex items-center justify-between gap-4">
@@ -260,7 +266,7 @@ export default function PropertiesPage() {
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Pesquisar propriedades..."
+          placeholder={pr.search}
           className="h-11 w-80 max-w-full rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
         />
       </div>
@@ -276,9 +282,9 @@ export default function PropertiesPage() {
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
               {tableFields.map(([, label]) => (
-                <th key={label} className="p-4">{label}</th>
+                <th key={label} className="p-4">{pr.fields[label]}</th>
               ))}
-              {(canEdit || canDelete) && <th className="p-4 text-right">Ações</th>}
+              {(canEdit || canDelete) && <th className="p-4 text-right">{t.geral.crud.actions}</th>}
             </tr>
           </thead>
           <tbody>
@@ -288,7 +294,7 @@ export default function PropertiesPage() {
                   colSpan={tableFields.length + (canEdit || canDelete ? 1 : 0)}
                   className="p-6 text-center text-gray-500"
                 >
-                  A carregar propriedades...
+                  {pr.loading}
                 </td>
               </tr>
             ) : filteredProperties.length === 0 ? (
@@ -297,7 +303,7 @@ export default function PropertiesPage() {
                   colSpan={tableFields.length + (canEdit || canDelete ? 1 : 0)}
                   className="p-6 text-center text-gray-500"
                 >
-                  {search ? "Nenhuma propriedade encontrada." : "Não existem propriedades."}
+                  {search ? pr.notFound : pr.empty}
                 </td>
               </tr>
             ) : (
@@ -345,16 +351,16 @@ export default function PropertiesPage() {
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 className="mb-4 text-lg font-semibold">Editar propriedade</h2>
+            <h2 className="mb-4 text-lg font-semibold">{pr.edit}</h2>
             <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
               <p className="text-sm text-gray-500 sm:col-span-2">
                 ID: {editingId}
               </p>
-              <div role="tablist" aria-label="Dados da propriedade" className="flex border-b border-gray-200 sm:col-span-2">
+              <div role="tablist" aria-label={pr.data} className="flex border-b border-gray-200 sm:col-span-2">
                 {[
-                  ["business", "Negócio"],
-                  ["company", "Empresa"],
-                  ["plan", "Plano"],
+                  ["business", pr.business],
+                  ["company", pr.company],
+                  ["plan", pr.plan],
                 ].map(([tab, label]) => (
                   <button
                     key={tab}
@@ -389,7 +395,7 @@ export default function PropertiesPage() {
                       field.name === "hotel_address" ? "sm:col-span-2" : ""
                     }`}
                   >
-                    {field.label}
+                    {pr.fields[field.label]}
                     <input
                       type={field.type || "text"}
                       name={field.name}
@@ -411,13 +417,13 @@ export default function PropertiesPage() {
                 className="sm:col-span-2"
               >
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="text-sm font-semibold text-gray-800">Dados da empresa</h3>
+                  <h3 className="text-sm font-semibold text-gray-800">{pr.companyData}</h3>
                   <button
                     type="button"
                     onClick={copyBusinessAddress}
                     className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
                   >
-                    Copiar morada do negócio
+                    {pr.copyAddress}
                   </button>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -428,7 +434,7 @@ export default function PropertiesPage() {
                         field.name === "company_address" ? "sm:col-span-2" : ""
                       }`}
                     >
-                      {field.label}
+                      {pr.fields[field.label]}
                       <input
                         type={field.type || "text"}
                         name={field.name}
@@ -450,7 +456,7 @@ export default function PropertiesPage() {
                 className="grid gap-4 sm:col-span-2 sm:grid-cols-2"
               >
                 <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-                  Plano
+                  {pr.plan}
                   <select
                     name="plan_id"
                     value={form.plan_id}
@@ -465,7 +471,7 @@ export default function PropertiesPage() {
                     }}
                     className="h-10 rounded-lg border border-gray-300 bg-white px-3 font-normal outline-none focus:border-red-500 disabled:cursor-not-allowed disabled:bg-gray-100"
                   >
-                    <option value="">Sem plano</option>
+                    <option value="">{pr.noPlan}</option>
                     {plans.map((plan) => (
                       <option key={plan.plan_id} value={plan.plan_id}>
                         {plan.name}
@@ -475,7 +481,7 @@ export default function PropertiesPage() {
                 </label>
 
                 <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-                  Válido até
+                  {pr.validUntil}
                   <input
                     type="date"
                     name="plan_expiration_date"
@@ -489,7 +495,7 @@ export default function PropertiesPage() {
                 <p className="text-xs text-gray-500 sm:col-span-2">
                   {isSuperAdmin
                     ? ""
-                    : "Não tem permissão para alterar o plano ou a validade"}
+                    : pr.noPlanPermission}
                 </p>
               </section>
 
@@ -506,14 +512,14 @@ export default function PropertiesPage() {
                   disabled={saving}
                   className="rounded-lg bg-gray-200 px-4 py-2 hover:bg-gray-300 disabled:opacity-50"
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-red-300"
                 >
-                  {saving ? "A guardar..." : "Guardar"}
+                  {saving ? t.geral.buttons.saving : t.geral.crud.save}
                 </button>
               </div>
             </form>

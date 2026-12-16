@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export default function BulkReplicateModal({
   days,
   onClose,
   onConfirm,
 }) {
+  const t = useTranslations();
+  const br = t.backend.schedules.bulk;
   const [selectedDayKeys, setSelectedDayKeys] = useState([]);
   const sourceDay = days[0];
 
@@ -36,10 +39,10 @@ export default function BulkReplicateModal({
       >
         <div className="border-b p-5">
           <h2 id="bulk-replicate-title" className="text-lg font-semibold">
-            Replicar horário em massa
+            {br.title}
           </h2>
           <p className="mt-1 text-sm text-gray-500">
-            Selecione os dias que vão receber os horários de{" "}
+            {br.hint}{" "}
             {sourceDay.label}.
           </p>
         </div>
@@ -51,14 +54,14 @@ export default function BulkReplicateModal({
               onClick={selectAll}
               className="rounded-lg bg-gray-100 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-200"
             >
-              Selecionar todos
+              {br.selectAll}
             </button>
             <button
               type="button"
               onClick={clearSelection}
               className="rounded-lg bg-gray-100 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-200"
             >
-              Limpar seleção
+              {t.backend.imageLibrary.clearSelection}
             </button>
           </div>
 
@@ -86,7 +89,7 @@ export default function BulkReplicateModal({
                   {label}
                   {isSource && (
                     <span className="ml-auto text-xs text-gray-400">
-                      Origem
+                      {br.source}
                     </span>
                   )}
                 </label>
@@ -101,7 +104,7 @@ export default function BulkReplicateModal({
             onClick={onClose}
             className="rounded-lg bg-gray-200 px-4 py-2 text-sm text-gray-700 hover:bg-gray-300"
           >
-            Cancelar
+            {t.geral.buttons.cancel}
           </button>
           <button
             type="button"
@@ -109,7 +112,7 @@ export default function BulkReplicateModal({
             disabled={selectedDayKeys.length === 0}
             className="rounded-lg bg-red-500 px-4 py-2 text-sm text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-300"
           >
-            Replicar horários
+            {br.confirm}
           </button>
         </div>
       </section>

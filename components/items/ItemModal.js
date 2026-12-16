@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import CharacterCounter from "@/components/items/CharacterCounter";
+import { translateShiftLabel } from "@/lib/reservationShifts";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 function isEnabled(value) {
   return value === true || value === 1 || value === "1";
 }
 
-function getScheduleName(schedule) {
+function getScheduleName(schedule, scheduleLabel = "Horário") {
   let data = schedule.schedule_json;
   if (typeof data === "string") {
     try {
@@ -17,9 +19,10 @@ function getScheduleName(schedule) {
     }
   }
 
-  return data?.name || `Horário ${schedule.schedule_id}`;
+  return data?.name || `${scheduleLabel} ${schedule.schedule_id}`;
 }
 
+// Rótulos em português; o texto mostrado vem das traduções (campaignFields / conditions)
 const campaignsByItemType = {
   Produto: [
     ["product_accept", "Produto aceite"],
@@ -76,12 +79,17 @@ export default function ItemModal({
   onClose,
   onSaved,
 }) {
+  const t = useTranslations();
+  const im = t.backend.itemModal;
+  const ac = t.backend.advancedConfigurations;
   const isTableReservation = item.item_type === "Reserva de mesa";
   const isProduct = item.item_type === "Produto";
   const isReview = item.item_type === "Review";
   const showDescription = isProduct || isReview;
   const isService = item.item_type === "Serviço";
-  const campaignFields = campaignsByItemType[item.item_type] || [];
+  const campaignFields = (campaignsByItemType[item.item_type] || []).map(
+    ([field, label]) => [field, ac.campaignFields[field] ?? label]
+  );
   const [form, setForm] = useState({
     item_name1: item.item_name1 || "",
     item_description1: item.item_description1 || "",
@@ -130,18 +138,18 @@ export default function ItemModal({
         const data = await response.json();
         if (!response.ok) {
           throw new Error(
-            data.error || "Não foi possível carregar as campanhas Staychat."
+            data.error || ac.errors.loadCampaigns
           );
         }
         if (!Array.isArray(data)) {
-          throw new Error("A lista de campanhas Staychat é inválida.");
+          throw new Error(im.errors.invalidCampaigns);
         }
         if (!cancelled) setStaychatCampaigns(data);
       } catch (loadError) {
         if (!cancelled) {
           setStaychatCampaignsError(
             loadError.message ||
-              "Não foi possível carregar as campanhas Staychat."
+              ac.errors.loadCampaigns
           );
         }
       } finally {
@@ -165,16 +173,16 @@ export default function ItemModal({
         const response = await fetch("/api/schedules");
         const data = await response.json();
         if (!response.ok) {
-          throw new Error(data.error || "Não foi possível carregar os horários.");
+          throw new Error(data.error || im.errors.loadSchedules);
         }
         if (!Array.isArray(data)) {
-          throw new Error("A lista de horários é inválida.");
+          throw new Error(im.errors.invalidSchedules);
         }
         if (!cancelled) setSchedules(data);
       } catch (loadError) {
         if (!cancelled) {
           setSchedulesError(
-            loadError.message || "Não foi possível carregar os horários."
+            loadError.message || im.errors.loadSchedules
           );
         }
       } finally {
@@ -215,7 +223,7 @@ export default function ItemModal({
     setError("");
 
     if (!form.item_name1.trim()) {
-      setError("Indique o nome do item.");
+      setError(im.errors.name);
       return;
     }
 
@@ -225,7 +233,7 @@ export default function ItemModal({
         (!Number.isFinite(Number(form.item_price)) ||
           Number(form.item_price) < 0)
       ) {
-        setError("Indique um preço válido.");
+        setError(im.errors.price);
         return;
       }
 
@@ -235,7 +243,7 @@ export default function ItemModal({
           Number(form.item_vat) < 0 ||
           Number(form.item_vat) > 100)
       ) {
-        setError("Indique uma percentagem de IVA entre 0 e 100.");
+        setError(im.errors.vat);
         return;
       }
     }
@@ -245,7 +253,7 @@ export default function ItemModal({
       (!Number.isSafeInteger(Number(form.item_duration)) ||
         Number(form.item_duration) <= 0)
     ) {
-      setError("Indique uma duração válida em minutos.");
+      setError(im.errors.duration);
       return;
     }
 
@@ -255,7 +263,7 @@ export default function ItemModal({
         (schedule) => schedule.schedule_id === Number(form.schedule_id)
       )
     ) {
-      setError("Selecione um horário válido.");
+      setError(im.errors.schedule);
       return;
     }
 
@@ -266,7 +274,7 @@ export default function ItemModal({
         (shift) => shift.shift_index === Number(form.shift_index)
       )
     ) {
-      setError("Selecione um turno válido no horário do outlet.");
+      setError(im.errors.shift);
       return;
     }
 
@@ -275,7 +283,7 @@ export default function ItemModal({
     );
     if (staychatEnabled && missingCampaign) {
       setError(
-        `Selecione uma campanha Staychat para "${missingCampaign[1]}".`
+        im.errors.campaignFor.replace("{label}", missingCampaign[1])
       );
       return;
     }
@@ -349,7 +357,7 @@ export default function ItemModal({
       );
     } catch (saveError) {
       console.error(saveError);
-      setError(saveError.message || "Não foi possível guardar o item.");
+      setError(saveError.message || t.backend.products.saveError);
     } finally {
       setIsSaving(false);
     }
@@ -368,13 +376,13 @@ export default function ItemModal({
         aria-labelledby="item-modal-title"
       >
         <h2 id="item-modal-title" className="mb-5 text-xl font-semibold">
-          {isNew ? "Criar item" : "Editar item"}
+          {isNew ? t.backend.products.create : t.backend.products.edit}
         </h2>
 
         <div className="min-h-0 flex-1 overflow-y-auto flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <label htmlFor="item-modal-name" className="text-sm font-medium text-gray-700">
-              Nome do item
+              {t.backend.products.namePlaceholder}
             </label>
             <input
               id="item-modal-name"
@@ -394,7 +402,7 @@ export default function ItemModal({
                 htmlFor="item-modal-description"
                 className="text-sm font-medium text-gray-700"
               >
-                Descrição
+                {t.geral.crud.description}
               </label>
               <textarea
                 id="item-modal-description"
@@ -414,7 +422,7 @@ export default function ItemModal({
             <div className={reservationAssignment ? "grid grid-cols-2 gap-3 items-center" : ""}>
               <div className="flex flex-col gap-1">
                 <label htmlFor="item-modal-price" className="text-sm font-medium text-gray-700">
-                  Preço
+                  {im.price}
                 </label>
                 <input
                   id="item-modal-price"
@@ -431,7 +439,7 @@ export default function ItemModal({
 
               <div className="flex flex-col gap-1">
                 <label htmlFor="item-modal-vat" className="text-sm font-medium text-gray-700">
-                  IVA (%)
+                  {im.vat}
                 </label>
                 <input
                   id="item-modal-vat"
@@ -454,7 +462,7 @@ export default function ItemModal({
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
                   <label htmlFor="item-modal-duration" className="text-sm font-medium text-gray-700">
-                    Duração (minutos)
+                    {im.duration}
                   </label>
                   <input
                     id="item-modal-duration"
@@ -472,7 +480,7 @@ export default function ItemModal({
                 {reservationAssignment && (
                   <div className="flex flex-col gap-1">
                     <label htmlFor="item-modal-shift" className="text-sm font-medium text-gray-700">
-                      Turno do horário
+                      {im.shift}
                     </label>
                     <select
                       id="item-modal-shift"
@@ -484,11 +492,11 @@ export default function ItemModal({
                       className="h-10 rounded-lg border px-3 disabled:bg-gray-100"
                     >
                       {shiftOptions.length === 0 ? (
-                        <option value="">Sem turnos configurados</option>
+                        <option value="">{im.noShifts}</option>
                       ) : (
                         shiftOptions.map((shift) => (
                           <option key={shift.shift_index} value={shift.shift_index}>
-                            {shift.label}
+                            {translateShiftLabel(shift.label, t.backend.outlets.shiftN)}
                           </option>
                         ))
                       )}
@@ -498,7 +506,7 @@ export default function ItemModal({
               </div>
               {reservationAssignment && <fieldset className="flex flex-col gap-2">
                 <legend className="text-sm font-bold text-gray-600">
-                  Condições do item
+                  {im.conditions}
                 </legend>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {reservationItemConditions.map(
@@ -516,13 +524,13 @@ export default function ItemModal({
                             disabled={isSaving}
                             className="h-4 w-4 accent-red-500"
                           />
-                          {label}
+                          {im.conditionLabels[name] ?? label}
                         </label>
                         <span
                           role="img"
                           tabIndex={0}
-                          title={description}
-                          aria-label={description}
+                          title={im.conditionDescriptions[name] ?? description}
+                          aria-label={im.conditionDescriptions[name] ?? description}
                           className="inline-flex h-4 w-4 shrink-0 cursor-help items-center justify-center rounded-full border border-gray-400 text-[10px] font-bold leading-none text-gray-500"
                         >
                           i
@@ -540,7 +548,7 @@ export default function ItemModal({
                   htmlFor="item-modal-duration"
                   className="text-sm font-medium text-gray-700"
                 >
-                  Duração (minutos)
+                  {im.duration}
                 </label>
                 <input
                   id="item-modal-duration"
@@ -560,7 +568,7 @@ export default function ItemModal({
                   htmlFor="item-modal-schedule"
                   className="text-sm font-medium text-gray-700"
                 >
-                  Horário associado
+                  {t.backend.outlets.linkedSchedule}
                 </label>
                 <select
                   id="item-modal-schedule"
@@ -573,14 +581,14 @@ export default function ItemModal({
                 >
                   <option value="">
                     {loadingSchedules
-                      ? "A carregar horários..."
+                      ? im.loadingSchedules
                       : schedules.length === 0
-                        ? "Sem horários disponíveis"
-                        : "Selecionar horário"}
+                        ? im.noSchedules
+                        : t.backend.outlets.selectSchedule}
                   </option>
                   {schedules.map((schedule) => (
                     <option key={schedule.schedule_id} value={schedule.schedule_id}>
-                      {getScheduleName(schedule)}
+                      {getScheduleName(schedule, t.backend.outlets.schedule)}
                     </option>
                   ))}
                 </select>
@@ -595,13 +603,13 @@ export default function ItemModal({
           {isProduct && (
             <fieldset className="flex flex-col gap-2">
               <legend className="text-sm font-bold text-gray-600">
-                Condições do item
+                {im.conditions}
               </legend>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {[
-                  ["takeaway_order", "Encomenda"],
-                  ["cart", "Carrinho"],
-                  ["order", "Pedido"],
+                  ["takeaway_order", im.conditionLabels.takeaway_order],
+                  ["cart", im.conditionLabels.cart],
+                  ["order", im.conditionLabels.order],
                   ["checkin", "Check-in"],
                 ].map(([name, label]) => (
                   <label key={name} className="flex items-center gap-2 text-sm text-gray-700">
@@ -631,15 +639,15 @@ export default function ItemModal({
               />
               <span>
                 {isProduct
-                  ? "Enviar notificações de pedidos para o Staychat"
-                  : "Enviar notificações para o Staychat"}
+                  ? im.sendOrderNotifications
+                  : im.sendNotifications}
               </span>
             </label>
           )}
           {staychatEnabled && campaignFields.length > 0 && (
             <fieldset className="flex flex-col gap-2 rounded-lg border border-red-100 bg-red-50/50 p-3">
               <legend className="px-1 text-sm font-bold text-gray-700">
-                Campanhas Staychat
+                {ac.campaigns.title}
               </legend>
               {staychatCampaignsError && (
                 <p role="alert" className="text-sm text-red-700">
@@ -664,7 +672,7 @@ export default function ItemModal({
                   </label>
                   {form[field] && (
                     <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
-                      Campanha associada
+                      {im.linkedCampaign}
                       <select
                         name={`${field}_campaign_id`}
                         value={form[`${field}_campaign_id`]}
@@ -674,8 +682,8 @@ export default function ItemModal({
                       >
                         <option value="">
                           {loadingStaychatCampaigns
-                            ? "A carregar campanhas..."
-                            : "Selecione uma campanha"}
+                            ? im.loadingCampaigns
+                            : ac.selectCampaign}
                         </option>
                         {staychatCampaigns.map((campaign) => (
                           <option
@@ -689,7 +697,7 @@ export default function ItemModal({
                       {!loadingStaychatCampaigns &&
                         staychatCampaigns.length === 0 && (
                           <span className="font-normal text-red-600">
-                            Não existem campanhas registadas.
+                            {im.noCampaigns}
                           </span>
                         )}
                     </label>
@@ -713,14 +721,14 @@ export default function ItemModal({
             disabled={isSaving}
             className="rounded-lg bg-gray-200 px-4 py-2 disabled:opacity-50"
           >
-            Cancelar
+            {t.geral.buttons.cancel}
           </button>
           <button
             type="submit"
             disabled={isSaving}
             className="rounded-lg bg-red-500 px-4 py-2 text-white disabled:opacity-50"
           >
-            {isSaving ? "A guardar..." : "Guardar"}
+            {isSaving ? t.geral.buttons.saving : t.geral.crud.save}
           </button>
         </div>
       </form>

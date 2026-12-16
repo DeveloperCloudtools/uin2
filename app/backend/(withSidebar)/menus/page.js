@@ -16,8 +16,12 @@ import {
   LuUpload,
   LuX,
 } from "react-icons/lu";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export default function MenusPage() {
+  const t = useTranslations();
+  const mn = t.backend.menus;
+  const ip = t.backend.imagePicker;
   const [menus, setMenus] = useState([]);
   const [outlets, setOutlets] = useState([]);
   const [languages, setLanguages] = useState([]);
@@ -179,7 +183,7 @@ export default function MenusPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Erro ao carregar conteúdo do menu.");
+        throw new Error(data.error || mn.contentLoadError);
       }
 
       setEditorContent(
@@ -193,7 +197,7 @@ export default function MenusPage() {
       );
     } catch (error) {
       console.error(error);
-      setContentError(error.message || "Erro ao carregar conteúdo do menu.");
+      setContentError(error.message || mn.contentLoadError);
     } finally {
       setIsLoadingContent(false);
     }
@@ -203,7 +207,7 @@ export default function MenusPage() {
     if (!selectedMenu || isSavingContent) return;
 
     if (hasUnconfiguredProducts(editorContent)) {
-      alert("Abra o lápis vermelho de cada produto, configure-o e guarde antes de guardar o conteúdo.");
+      alert(t.backend.content.configureProducts);
       return;
     }
 
@@ -224,13 +228,13 @@ export default function MenusPage() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || "Erro ao guardar conteúdo do menu.");
+        throw new Error(result.error || mn.contentSaveError);
       }
 
       setShowContentModal(false);
     } catch (error) {
       console.error(error);
-      alert(error.message || "Erro ao guardar conteúdo do menu.");
+      alert(error.message || mn.contentSaveError);
     } finally {
       setIsSavingContent(false);
     }
@@ -277,14 +281,14 @@ export default function MenusPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível carregar o arquivo de imagens.");
+        throw new Error(data.error || ip.loadError);
       }
 
       setImageLibrary(data);
     } catch (error) {
       console.error(error);
       setImageLibraryError(
-        error.message || "Não foi possível carregar o arquivo de imagens."
+        error.message || ip.loadError
       );
     } finally {
       setIsLoadingImageLibrary(false);
@@ -303,7 +307,7 @@ export default function MenusPage() {
     if (!file) return;
 
     if (file.size > 850 * 1024) {
-      alert("A imagem não pode exceder 850 KB.");
+      alert(ip.tooLarge);
       return;
     }
 
@@ -320,7 +324,7 @@ export default function MenusPage() {
 
     const outletId = Number(form.outlet_id);
     if (!Number.isInteger(outletId) || outletId <= 0) {
-      alert("É obrigatório selecionar um outlet.");
+      alert(t.geral.errors.outletRequired);
       return;
     }
 
@@ -361,7 +365,7 @@ export default function MenusPage() {
           setPlanLimitMessage(result.error);
           return;
         }
-        throw new Error(result.error || "Erro ao guardar menu.");
+        throw new Error(result.error || mn.saveError);
       }
 
       setShowModal(false);
@@ -370,7 +374,7 @@ export default function MenusPage() {
       fetchData();
     } catch (err) {
       console.error(err);
-      alert(err.message || "Erro ao guardar menu");
+      alert(err.message || mn.saveError);
     } finally {
       setIsSaving(false);
     }
@@ -389,7 +393,7 @@ export default function MenusPage() {
       await fetchData();
     } catch (err) {
       console.error(err);
-      alert("Erro ao eliminar menu");
+      alert(mn.deleteError);
     } finally {
       setDeletingId(null);
     }
@@ -413,13 +417,13 @@ export default function MenusPage() {
           setPlanLimitMessage(result.error);
           return;
         }
-        throw new Error(result.error || "Erro ao atualizar estado do menu.");
+        throw new Error(result.error || mn.visibilityError);
       }
 
       await fetchData();
     } catch (error) {
       console.error(error);
-      alert(error.message || "Erro ao atualizar estado do menu.");
+      alert(error.message || mn.visibilityError);
     } finally {
       setVisibilityUpdatingId(null);
     }
@@ -475,7 +479,7 @@ export default function MenusPage() {
     <div className="min-h-screen bg-gray-50">
 
       <div className="-mx-6 -mt-6">
-        <Topbar title="Menus" />
+        <Topbar title={t.sidebar.menus} />
       </div>
 
       {/* HEADER */}
@@ -484,7 +488,7 @@ export default function MenusPage() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Pesquisar menus..."
+          placeholder={mn.search}
           className="h-11 w-80 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none bg-white"
         />
 
@@ -493,17 +497,17 @@ export default function MenusPage() {
           disabled={showModal || isSaving}
           className={`h-11 px-5 rounded-lg ${showModal || isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
         >
-          + Criar Menu
+          {`+ ${mn.create}`}
         </button>
 
       </div>
 
       <p className="mb-3 text-sm text-gray-500">
         {search.trim()
-          ? "Limpe a pesquisa para reordenar."
+          ? t.geral.reorder.clearSearch
           : isSavingOrder
-            ? "A guardar a ordenação..."
-            : "Arraste pelo ícone para alterar a ordem."}
+            ? t.geral.reorder.saving
+            : t.geral.reorder.hint}
       </p>
 
       {/* TABLE */}
@@ -513,7 +517,7 @@ export default function MenusPage() {
 
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
-              <th className="w-10 p-4" aria-label="Ordenar" />
+              <th className="w-10 p-4" aria-label={t.geral.reorder.label} />
               <th className="p-4">ID</th>
 
               {languages.map((lang) => (
@@ -522,9 +526,9 @@ export default function MenusPage() {
                 </th>
               ))}
 
-              <th className="p-4">Outlet</th>
-              <th className="p-4">Ativo</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{t.geral.outlet}</th>
+              <th className="p-4">{t.geral.crud.active}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
 
@@ -576,10 +580,10 @@ export default function MenusPage() {
                     }`}
                   >
                     {visibilityUpdatingId === sub.menu_id
-                      ? "A atualizar..."
+                      ? t.geral.updating
                       : sub.visible === false
-                        ? "Não"
-                        : "Sim"}
+                        ? t.geral.crud.no
+                        : t.geral.crud.yes}
                   </button>
                 </td>
 
@@ -599,7 +603,7 @@ export default function MenusPage() {
                       onClick={() => openContent(sub)}
                       className="px-3 py-1 bg-blue-500 text-white rounded-lg"
                     >
-                      Conteúdo
+                      {t.backend.content.title}
                     </button>
                   )}
 
@@ -607,7 +611,7 @@ export default function MenusPage() {
                     onClick={() => openEdit(sub)}
                     className="px-3 py-1 bg-gray-200 rounded-lg"
                   >
-                    Editar
+                    {t.geral.crud.edit}
                   </button>
 
                   <button
@@ -615,7 +619,7 @@ export default function MenusPage() {
                     disabled={deletingId === sub.menu_id}
                     className={`px-3 py-1 rounded-lg ${deletingId === sub.menu_id ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 text-white"}`}
                   >
-                    {deletingId === sub.menu_id ? "Eliminando..." : "Eliminar"}
+                    {deletingId === sub.menu_id ? t.geral.crud.deleting : t.geral.crud.delete}
                   </button>
 
                 </td>
@@ -638,7 +642,7 @@ export default function MenusPage() {
           >
 
             <h2 className="text-lg font-semibold">
-              {editingId ? "Editar" : "Criar"} Menu
+              {editingId ? mn.edit : mn.create}
             </h2>
 
             <select
@@ -648,7 +652,7 @@ export default function MenusPage() {
               className="h-10 border rounded-lg px-2"
               required
             >
-              <option value="">Selecionar outlet</option>
+              <option value="">{t.geral.selectOutlet}</option>
 
               {outlets.map((o) => (
                 <option
@@ -662,7 +666,7 @@ export default function MenusPage() {
 
             {outlets.length === 0 && (
               <p className="text-sm text-red-600">
-                É necessário criar um outlet antes de guardar um menu.
+                {mn.needOutlet}
               </p>
             )}
 
@@ -674,7 +678,7 @@ export default function MenusPage() {
                 onChange={handleChange}
                 className="h-4 w-4 rounded border-gray-300 text-red-500 focus:ring-red-500"
               />
-              Permite submenus
+              {mn.allowSubmenus}
             </label>
 
             {languages.map((lang) => {
@@ -693,11 +697,11 @@ export default function MenusPage() {
             })}
 
             <div className="flex flex-col gap-3">
-              <p className="text-sm font-medium text-gray-700">Imagem do menu</p>
+              <p className="text-sm font-medium text-gray-700">{mn.image}</p>
               <div className="flex flex-wrap gap-2">
                 <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50">
                   <LuUpload aria-hidden="true" className="h-4 w-4" />
-                  Carregar imagem
+                  {ip.upload}
                   <input
                     type="file"
                     accept=".png,.jpg,.jpeg,.webp,image/*"
@@ -714,18 +718,18 @@ export default function MenusPage() {
                   className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50"
                 >
                   <LuImage aria-hidden="true" className="h-4 w-4" />
-                  Escolher do arquivo
+                  {ip.chooseFromLibrary}
                 </button>
               </div>
               <p className="text-xs text-gray-500">
-                PNG, JPG, JPEG ou WEBP. Upload até 850 KB.
+                {ip.formats}
               </p>
 
               {imagePreview && (
                 <div className="relative overflow-hidden rounded-xl border bg-gray-50">
                   <Image
                     src={imagePreview}
-                    alt="Pré-visualização da imagem do menu"
+                    alt={mn.imagePreview}
                     width={800}
                     height={450}
                     unoptimized
@@ -736,13 +740,13 @@ export default function MenusPage() {
                     onClick={() => {
                       resetImageSelection();
                     }}
-                    aria-label="Remover imagem selecionada"
+                    aria-label={ip.removeSelected}
                     className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition hover:bg-red-700"
                   >
                     ✕
                   </button>
                   <div className="absolute bottom-0 left-0 right-0 bg-black/50 px-3 py-2 text-xs text-white">
-                    Imagem selecionada
+                    {ip.selected}
                   </div>
                 </div>
               )}
@@ -756,7 +760,7 @@ export default function MenusPage() {
                 disabled={isSaving}
                 className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-gray-200"}`}
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
 
               <button
@@ -764,7 +768,7 @@ export default function MenusPage() {
                 disabled={isSaving || outlets.length === 0}
                 className={`px-4 py-2 rounded-lg ${isSaving || outlets.length === 0 ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 text-white"}`}
               >
-                {isSaving ? "Guardando..." : "Guardar"}
+                {isSaving ? t.geral.buttons.saving : t.geral.crud.save}
               </button>
 
             </div>
@@ -788,10 +792,10 @@ export default function MenusPage() {
                   id="menu-image-library-title"
                   className="text-lg font-semibold text-gray-900"
                 >
-                  Escolher do arquivo de imagens
+                  {ip.title}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Selecione a imagem que pretende usar neste menu.
+                  {mn.pickerHint}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -799,7 +803,7 @@ export default function MenusPage() {
                   type="button"
                   onClick={openImageLibrary}
                   disabled={isLoadingImageLibrary}
-                  aria-label="Atualizar arquivo de imagens"
+                  aria-label={ip.refresh}
                   className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 disabled:opacity-50"
                 >
                   <LuRefreshCw
@@ -810,7 +814,7 @@ export default function MenusPage() {
                 <button
                   type="button"
                   onClick={() => setShowImageLibrary(false)}
-                  aria-label="Fechar arquivo de imagens"
+                  aria-label={ip.close}
                   className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
                 >
                   <LuX aria-hidden="true" className="h-5 w-5" />
@@ -823,7 +827,7 @@ export default function MenusPage() {
                 type="search"
                 value={imageLibrarySearch}
                 onChange={(event) => setImageLibrarySearch(event.target.value)}
-                placeholder="Pesquisar imagens..."
+                placeholder={ip.search}
                 className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500"
               />
 
@@ -833,15 +837,15 @@ export default function MenusPage() {
                 </p>
               ) : isLoadingImageLibrary ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  A carregar imagens...
+                  {t.backend.imageLibrary.loading}
                 </p>
               ) : imageLibrary.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Não existem imagens no arquivo.
+                  {ip.empty}
                 </p>
               ) : filteredLibraryImages.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Nenhuma imagem corresponde à pesquisa.
+                  {ip.noMatch}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
@@ -878,13 +882,13 @@ export default function MenusPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="flex h-[85vh] w-[90vw] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
             <h2 className="shrink-0 border-b border-gray-200 px-6 py-4 text-lg font-semibold">
-              Conteúdo - {selectedMenu?.menu_name1}
+              {t.backend.content.title} - {selectedMenu?.menu_name1}
             </h2>
 
             <div className="min-h-0 flex-1 overflow-hidden">
               {isLoadingContent ? (
                 <div className="flex h-full items-center justify-center text-gray-500">
-                  A carregar conteúdo...
+                  {t.backend.content.loading}
                 </div>
               ) : contentError ? (
                 <div className="flex h-full items-center justify-center text-red-600">
@@ -924,7 +928,7 @@ export default function MenusPage() {
                 onClick={() => setShowContentModal(false)}
                 className="rounded-lg border border-gray-300 bg-gray-100 px-5 py-2 text-sm text-gray-800 hover:bg-gray-200"
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
 
               <button
@@ -937,7 +941,7 @@ export default function MenusPage() {
                     : "bg-red-700 text-white hover:bg-red-800"
                 }`}
               >
-                {isSavingContent ? "A guardar..." : "Guardar"}
+                {isSavingContent ? t.geral.buttons.saving : t.geral.crud.save}
               </button>
             </div>
           </div>
@@ -969,14 +973,14 @@ export default function MenusPage() {
                 onClick={() => setQrMenu(null)}
                 className="rounded-lg bg-gray-200 px-4 py-2"
               >
-                Fechar
+                {t.geral.buttons.close}
               </button>
               <button
                 type="button"
                 onClick={downloadMenuQr}
                 className="rounded-lg bg-red-500 px-4 py-2 text-white"
               >
-                Descarregar QR
+                {t.backend.content.downloadQr}
               </button>
             </div>
           </div>

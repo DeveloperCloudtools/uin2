@@ -5,11 +5,14 @@ import { QRCodeCanvas } from "qrcode.react";
 import { useRouter } from "next/navigation";
 import Topbar from "@/components/layout/Topbar";
 import Sidebar from "@/components/layout/Sidebar";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 import { LuEye, LuEyeOff, LuSettings } from "react-icons/lu";
 
 export default function Dashboard() {
   const router = useRouter();
+  const t = useTranslations();
+  const d = t.backend.dashboard;
   
   const [showQR, setShowQR] = useState(false);
   const [showQuickSettings, setShowQuickSettings] = useState(false);
@@ -24,24 +27,24 @@ export default function Dashboard() {
       
   const operationalCards = [
     {
-      title: "QRCode Universal",
+      title: d.universalQr,
       onClick: () => setShowQR(true),
-      description: "Gerar QR da homepage",
+      description: d.generateQr,
       color: "bg-white border-gray-200 hover:border-red-300",
     },
     {
-      title: "Pedidos",
+      title: t.sidebar.orders,
       route: "/backend/orders",
       countsKey: "orders",
       showInProgress: true,
     },
     {
-      title: "Reservas de mesa",
+      title: t.sidebar.tableReservations,
       route: "/backend/reservations",
       countsKey: "tableReservations",
     },
     {
-      title: "Reservas de serviços",
+      title: t.sidebar.serviceReservations,
       route: "/backend/service-reservations",
       countsKey: "serviceReservations",
     },
@@ -49,91 +52,91 @@ export default function Dashboard() {
 
   const quickSettingsCards = [
     {
-      title: "Dashboard",
+      title: t.sidebar.dashboard,
       onClick: () => setShowQuickSettings(false),
-      description: "Voltar a pedidos e reservas",
+      description: d.backToOrders,
       color: "bg-purple-100 border-purple-400 hover:border-purple-500",
     },
     {
-      title: "Áreas",
+      title: t.sidebar.areas,
       route: "/backend/areas",
       color: "bg-green-100 border-green-400 hover:border-green-500",
       showFrontend: true,
     },
     {
-      title: "Outlets",
+      title: t.sidebar.outlets,
       route: "/backend/outlets",
       color: "bg-green-100 border-green-400 hover:border-green-500 ",
       showFrontend: true,
     },
     {
-      title: "Menus",
+      title: t.sidebar.menus,
       route: "/backend/menus",
       color: "bg-green-100 border-green-400 hover:border-green-500 ",
       showFrontend: true,
     },
     {
-      title: "Submenus",
+      title: t.sidebar.submenus,
       route: "/backend/submenus",
       color: "bg-green-100 border-green-400 hover:border-green-500 ",
       showFrontend: true,
     },
     {
-      title: "Grupos de itens",
+      title: t.sidebar.productGroups,
       route: "/backend/productGroups",
       color: "bg-orange-100 border-orange-400 hover:border-orange-500",
       showFrontend: false,
     },
     {
-      title: "Famílias de itens",
+      title: t.sidebar.productFamilies,
       route: "/backend/productFamilies",
       color: "bg-orange-100 border-orange-400 hover:border-orange-500",
       showFrontend: false,
     },
     {
-      title: "Categorias de itens",
+      title: t.sidebar.productCategories,
       route: "/backend/productCategories",
       color: "bg-orange-100 border-orange-400 hover:border-orange-500",
       showFrontend: false,
     },
     {
-      title: "Itens",
+      title: t.sidebar.products,
       route: "/backend/products",
       color: "bg-orange-100 border-orange-400 hover:border-orange-500",
       showFrontend: true,
     },
     {
-      title: "Utilizadores BO",
+      title: t.sidebar.usersBo,
       route: "/backend/users-bo",
       color: "bg-blue-100 border-blue-400 hover:border-blue-500",
     },
     {
-      title: "Utilizadores FO",
+      title: t.sidebar.usersFo,
       route: "/backend/users-fo",
       color: "bg-blue-100 border-blue-400 hover:border-blue-500",
     },
     {
-      title: "Grupo de Utilizadores",
+      title: t.sidebar.roles,
       route: "/backend/roles",
       color: "bg-blue-100 border-blue-400 hover:border-blue-500",
     },
     {
-      title: "Personalização",
+      title: t.sidebar.personalize,
       route: "/backend/personalize",
       color: "bg-blue-100 border-blue-400 hover:border-blue-500",
     },
     {
-      title: "Linguagens",
+      title: t.sidebar.languages,
       route: "/backend/languages",
       color: "bg-blue-100 border-blue-400 hover:border-blue-500",
     },
     {
-      title: "Permissões",
+      title: t.sidebar.permissions,
       route: "/backend/permissions",
       color: "bg-blue-100 border-blue-400 hover:border-blue-500",
     },
     {
-      title: "Configurações",
+      title: t.sidebar.advancedConfigurations,
       route: "/backend/advancedConfigurations",
       color: "bg-blue-100 border-blue-400 hover:border-blue-500",
     },
@@ -152,7 +155,7 @@ export default function Dashboard() {
 
         if (!response.ok) {
           throw new Error(
-            result.error || "Não foi possível carregar os contadores."
+            result.error || d.countersError
           );
         }
 
@@ -161,7 +164,7 @@ export default function Dashboard() {
         if (error.name === "AbortError") return;
         console.error(error);
         setDashboardCountsError(
-          error.message || "Não foi possível carregar os contadores."
+          error.message || d.countersError
         );
       }
     }
@@ -193,7 +196,7 @@ export default function Dashboard() {
       />
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-        <Topbar title={showQuickSettings ? "Definições rápidas" : "Dashboard"} />
+        <Topbar title={showQuickSettings ? d.quickSettings : t.sidebar.dashboard} />
 
         <div className="relative z-10 flex flex-1 flex-col px-6 py-6">
           <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col">
@@ -206,7 +209,7 @@ export default function Dashboard() {
                 className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
               >
                 <LuSettings aria-hidden="true" size={16} />
-                {showQuickSettings ? "Voltar ao dashboard" : "Definições rápidas"}
+                {showQuickSettings ? d.backToDashboard : d.quickSettings}
               </button>
             </div>
 
@@ -216,7 +219,7 @@ export default function Dashboard() {
             >
               {showQuickSettings ? (
                 <section
-                  aria-label="Definições rápidas"
+                  aria-label={d.quickSettings}
                   className="w-full"
                 >
                   <div className="grid w-full grid-cols-1 justify-items-center gap-8 sm:grid-cols-2 xl:grid-cols-4">
@@ -242,7 +245,7 @@ export default function Dashboard() {
                             {card.title}
                           </div>
                           <div className="text-sm text-gray-500 mt-2">
-                            {card.description || "Abrir módulo"}
+                            {card.description || d.openModule}
                           </div>
                         </div>
                       </button>
@@ -260,7 +263,7 @@ export default function Dashboard() {
                     </p>
                   )}
                   <section
-                    aria-label="Pedidos e reservas"
+                    aria-label={t.sidebar.ordersAndReservations}
                     className="grid w-full grid-cols-1 justify-items-center gap-8 sm:grid-cols-2 xl:grid-cols-4"
                   >
                     {operationalCards.map((card) => {
@@ -282,7 +285,7 @@ export default function Dashboard() {
                               </div>
                               <div className="absolute inset-0 flex flex-col items-center justify-center">
                                 <span className="text-xs font-bold uppercase tracking-wide text-blue-700">
-                                  Novos
+                                  {d.new}
                                 </span>
                                 <span className="mt-1 text-5xl font-extrabold leading-none text-blue-900">
                                   {counts?.new ??
@@ -291,7 +294,7 @@ export default function Dashboard() {
                               </div>
                               {card.showInProgress && (
                                 <div className="absolute bottom-4 left-4 text-sm font-medium text-amber-800">
-                                  Em progresso:{" "}
+                                  {d.inProgress}:{" "}
                                   {counts?.inProgress ??
                                     (dashboardCountsError ? "—" : "…")}
                                 </div>
@@ -303,7 +306,7 @@ export default function Dashboard() {
                                 {card.title}
                               </div>
                               <div className="text-sm text-gray-500 mt-2">
-                                {card.description || "Abrir módulo"}
+                                {card.description || d.openModule}
                               </div>
                             </div>
                           )}
@@ -325,7 +328,7 @@ export default function Dashboard() {
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[320px] text-center">
 
             <h2 className="text-lg font-semibold mb-4">
-              QR Code - Homepage
+              {d.qrTitle}
             </h2>
 
             <div className="flex justify-center mb-4">
@@ -346,14 +349,14 @@ export default function Dashboard() {
                 onClick={() => setShowQR(false)}
                 className="px-4 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg text-sm"
               >
-                Fechar
+                {t.geral.buttons.close}
               </button>
 
               <button
                 onClick={downloadQR}
                 className="px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-lg text-sm"
               >
-                Download
+                {d.download}
               </button>
 
             </div>

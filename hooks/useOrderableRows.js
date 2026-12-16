@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export function useOrderableRows({
   rows,
@@ -9,6 +10,8 @@ export function useOrderableRows({
   endpoint,
   disabled = false,
 }) {
+  const t = useTranslations();
+  const ro = t.geral.reorder;
   const [draggedId, setDraggedId] = useState(null);
   const [isSavingOrder, setIsSavingOrder] = useState(false);
 
@@ -38,7 +41,7 @@ export function useOrderableRows({
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || "Não foi possível guardar a ordenação.");
+        throw new Error(result.error || ro.saveError);
       }
 
       setRows(
@@ -50,7 +53,7 @@ export function useOrderableRows({
     } catch (error) {
       console.error(error);
       setRows(rows);
-      alert(error.message || "Não foi possível guardar a ordenação.");
+      alert(error.message || ro.saveError);
     } finally {
       setIsSavingOrder(false);
     }
@@ -68,9 +71,9 @@ export function useOrderableRows({
       },
       onDragEnd: () => setDraggedId(null),
       title: disabled
-        ? "Limpe a pesquisa para reordenar"
-        : "Arraste para reordenar",
-      "aria-label": "Arrastar para reordenar",
+        ? ro.clearSearch
+        : ro.dragToReorder,
+      "aria-label": ro.dragToReorder,
     };
   }
 
