@@ -10,6 +10,14 @@
   margin-bottom: 18px;
 }
 
+@media (min-width: 861px) {
+  .outlet-toolbar {
+    position: sticky;
+    top: 16px;
+    z-index: 10;
+  }
+}
+
 .outlet-back-button {
   display: inline-flex;
   width: 42px;
@@ -85,9 +93,9 @@
 
 .outlet-sidebar {
   position: sticky;
-  top: 16px;
+  top: 76px;
   align-self: start;
-  max-height: calc(100vh - 32px);
+  max-height: calc(100vh - 92px);
   overflow-y: auto;
   padding: 24px 16px;
 }
