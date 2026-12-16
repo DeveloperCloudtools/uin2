@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import Topbar from "@/components/layout/Topbar";
 import { isSuperAdminRoleName } from "@/lib/backendAccess.mjs";
-import { FaPencilAlt, FaTrashAlt} from "react-icons/fa";
+import { FaPencilAlt, FaTrashAlt } from "react-icons/fa";
 
 const emptyForm = { userName: "", userDesc: "", permissions: [] };
 const permissionActions = [
@@ -32,14 +32,15 @@ export default function RolesPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [permissionSearch, setPermissionSearch] = useState("");
 
   async function loadData() {
     const [rolesResponse, permissionsResponse, planPermissionsResponse] =
       await Promise.all([
-      fetch("/api/roles"),
-      fetch("/api/permissions"),
-      fetch("/api/plans/current"),
-    ]);
+        fetch("/api/roles"),
+        fetch("/api/permissions"),
+        fetch("/api/plans/current"),
+      ]);
     if (!rolesResponse.ok) {
       throw new Error(await getErrorMessage(rolesResponse, "Não foi possível carregar os perfis."));
     }
@@ -78,9 +79,9 @@ export default function RolesPage() {
       Object.groupBy
         ? Object.groupBy(permissions, (permission) => permission.module)
         : permissions.reduce((groups, permission) => {
-            (groups[permission.module] ||= []).push(permission);
-            return groups;
-          }, {}),
+          (groups[permission.module] ||= []).push(permission);
+          return groups;
+        }, {}),
     [permissions]
   );
   const filteredRoles = roles.filter((role) =>
@@ -145,17 +146,17 @@ export default function RolesPage() {
           ...current,
           permissions: assignment
             ? current.permissions.filter(
-                (permission) => permission.permission_id !== permissionId
-              )
+              (permission) => permission.permission_id !== permissionId
+            )
             : [
-                ...current.permissions,
-                {
-                  permission_id: permissionId,
-                  can_insert: false,
-                  can_edit: false,
-                  can_delete: false,
-                },
-              ],
+              ...current.permissions,
+              {
+                permission_id: permissionId,
+                can_insert: false,
+                can_edit: false,
+                can_delete: false,
+              },
+            ],
         };
       }
 
@@ -234,6 +235,27 @@ export default function RolesPage() {
       setError(deleteError.message);
     }
   }
+
+  const filteredPermissionGroups = useMemo(() => {
+    const searchTerm = permissionSearch.trim().toLowerCase();
+
+    return Object.entries(permissionGroups)
+      .map(([module, group]) => [
+        module,
+        group.filter((permission) =>
+          [
+            permission.name,
+            permission.permission_key,
+            module,
+          ]
+            .filter(Boolean)
+            .some((value) =>
+              value.toLowerCase().includes(searchTerm)
+            )
+        ),
+      ])
+      .filter(([, group]) => group.length > 0);
+  }, [permissionGroups, permissionSearch]);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -330,11 +352,10 @@ export default function RolesPage() {
                     aria-selected={modalTab === tab}
                     aria-controls={`role-panel-${tab}`}
                     onClick={() => setModalTab(tab)}
-                    className={`border-b-2 px-4 py-2 text-sm font-medium ${
-                      modalTab === tab
-                        ? "border-red-500 text-red-600"
-                        : "border-transparent text-gray-500 hover:text-gray-700"
-                    }`}
+                    className={`border-b-2 px-4 py-2 text-sm font-medium ${modalTab === tab
+                      ? "border-red-500 text-red-600"
+                      : "border-transparent text-gray-500 hover:text-gray-700"
+                      }`}
                   >
                     {label}
                   </button>
@@ -376,16 +397,29 @@ export default function RolesPage() {
                 hidden={modalTab !== "permissions"}
               >
                 <h3 className="mb-3 text-sm font-semibold">Permissões do perfil</h3>
+
+                <input
+                  type="text"
+                  value={permissionSearch}
+                  onChange={(event) => setPermissionSearch(event.target.value)}
+                  placeholder="Pesquisar permissão..."
+                  className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
+                />
+
                 {session?.user?.isSuperAdmin !== true && (
                   <p className="mb-3 text-xs text-gray-500">
                     As permissões desativadas não estão disponíveis no plano atual.
                   </p>
                 )}
-                {Object.entries(permissionGroups).length === 0 ? (
-                  <p className="text-sm text-gray-500">Não existem permissões disponíveis.</p>
+                {filteredPermissionGroups.length === 0 ? (
+                  <p className="text-sm text-gray-500">
+                    {permissionSearch.trim()
+                      ? "Nenhuma permissão encontrada."
+                      : "Não existem permissões disponíveis."}
+                  </p>
                 ) : (
                   <div className="flex flex-col gap-2">
-                    {Object.entries(permissionGroups).map(([module, group]) => {
+                    {filteredPermissionGroups.map(([module, group]) => {
                       const enabledCount = group.filter((permission) =>
                         form.permissions.some(
                           (assignment) => assignment.permission_id === permission.Id
