@@ -8,6 +8,7 @@ import { CiCalendar } from "react-icons/ci";
 import { TfiEmail } from "react-icons/tfi";
 import { IoIosCloseCircleOutline } from "react-icons/io";
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa6";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 function getLocalDateString(date = new Date()) {
   const year = date.getFullYear();
@@ -16,11 +17,11 @@ function getLocalDateString(date = new Date()) {
   return `${year}-${month}-${day}`;
 }
 
-function formatReservationDate(value) {
+function formatReservationDate(value, locale) {
   const parsedDate = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(parsedDate.getTime())) return value;
 
-  const parts = new Intl.DateTimeFormat("en-GB", {
+  const parts = new Intl.DateTimeFormat(locale, {
     timeZone: "UTC",
     weekday: "short",
     day: "2-digit",
@@ -34,11 +35,11 @@ function formatReservationDate(value) {
   return `${values.weekday} ${values.day} ${values.month}`;
 }
 
-function formatReservationDateLong(value) {
+function formatReservationDateLong(value, locale) {
   const parsedDate = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(parsedDate.getTime())) return value;
 
-  return new Intl.DateTimeFormat("en-GB", {
+  return new Intl.DateTimeFormat(locale, {
     timeZone: "UTC",
     weekday: "long",
     day: "2-digit",
@@ -69,6 +70,8 @@ function getOutletName(outlet) {
 
 export default function TableReservationClient() {
   const router = useRouter();
+  const t = useTranslations();
+  const tr = t.tableReservation;
   const [outletId, setOutletId] = useState("");
   const [outletName, setOutletName] = useState("");
   const [outletImage, setOutletImage] = useState("");
@@ -114,7 +117,7 @@ export default function TableReservationClient() {
     fetch("/api/session", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) {
-          throw new Error("Não foi possível carregar os dados da sessão.");
+          throw new Error(tr.errors.loadSession);
         }
         return response.json();
       })
@@ -142,7 +145,7 @@ export default function TableReservationClient() {
     fetch("/api/personalize")
       .then(async (response) => {
         if (!response.ok) {
-          throw new Error("Não foi possível carregar a personalização.");
+          throw new Error(tr.errors.loadPersonalization);
         }
         return response.json();
       })
@@ -196,7 +199,7 @@ export default function TableReservationClient() {
       setUserEmail(draft.userEmail || "");
     } catch (draftError) {
       console.error("Não foi possível recuperar a reserva de mesa.", draftError);
-      setError("Não foi possível recuperar os dados da sua reserva.");
+      setError(tr.errors.restoreDraft);
     }
   }, [outletId]);
 
@@ -207,7 +210,7 @@ export default function TableReservationClient() {
     fetch("/api/outlets")
       .then(async (response) => {
         if (!response.ok) {
-          throw new Error("Não foi possível carregar o outlet.");
+          throw new Error(tr.errors.loadOutlet);
         }
         return response.json();
       })
@@ -216,7 +219,7 @@ export default function TableReservationClient() {
           (item) => Number(item.outlet_id) === Number(outletId)
         );
         if (!outlet || Number(outlet.reservation) !== 1) {
-          throw new Error("Este outlet não permite reservas de mesa.");
+          throw new Error(tr.errors.reservationsNotAllowed);
         }
         if (active) {
           setOutletName(getOutletName(outlet));
@@ -254,14 +257,14 @@ export default function TableReservationClient() {
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) {
-          throw new Error(result.error || "Não foi possível carregar os horários.");
+          throw new Error(result.error || tr.errors.loadTimes);
         }
         if (
           !result ||
           !Array.isArray(result.slots) ||
           !Array.isArray(result.time_options)
         ) {
-          throw new TypeError("A API de disponibilidade devolveu dados inválidos.");
+          throw new TypeError(tr.errors.invalidAvailability);
         }
         setSlots(result.slots);
         setTimeOptions(result.time_options);
@@ -271,7 +274,7 @@ export default function TableReservationClient() {
           console.error(fetchError);
           setSlots([]);
           setTimeOptions([]);
-          setError(fetchError.message || "Não foi possível carregar os horários.");
+          setError(fetchError.message || tr.errors.loadTimes);
         }
       })
       .finally(() => {
@@ -300,7 +303,7 @@ export default function TableReservationClient() {
     setReservationDraft(null);
 
     if (!restoredSlot) {
-      setError("O horário escolhido já não está disponível. Escolha outro.");
+      setError(tr.errors.slotUnavailable);
       return;
     }
 
@@ -351,7 +354,7 @@ export default function TableReservationClient() {
     if (currentSessionStatus === "checking") {
       try {
         const response = await fetch("/api/session", { cache: "no-store" });
-        if (!response.ok) throw new Error("Não foi possível verificar a sessão.");
+        if (!response.ok) throw new Error(t.geral.errors.verifySession);
         const session = await response.json();
         currentSessionStatus = session?.authenticated
           ? "authenticated"
@@ -369,7 +372,7 @@ export default function TableReservationClient() {
       }
     }
     if (currentSessionStatus === "error") {
-      setError(sessionError || "Não foi possível verificar a sessão.");
+      setError(sessionError || t.geral.errors.verifySession);
       return;
     }
     if (currentSessionStatus === "unauthenticated") {
@@ -409,11 +412,11 @@ export default function TableReservationClient() {
       return;
     }
     if (!hasCustomerNameAndSurname) {
-      setError("Indique o nome e o apelido.");
+      setError(t.geral.contact.errors.nameRequired);
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail.trim())) {
-      setError("Indique um email válido.");
+      setError(t.geral.contact.errors.emailInvalid);
       return;
     }
 
@@ -454,7 +457,7 @@ export default function TableReservationClient() {
           redirectToReservationAfterSignIn();
           return;
         }
-        throw new Error(result.error || "Não foi possível confirmar a reserva.");
+        throw new Error(result.error || tr.errors.confirm);
       }
 
       setSelectedSlot(null);
@@ -462,7 +465,7 @@ export default function TableReservationClient() {
       setIsSuccessOpen(true);
     } catch (bookingError) {
       console.error(bookingError);
-      setError(bookingError.message || "Não foi possível confirmar a reserva.");
+      setError(bookingError.message || tr.errors.confirm);
       setAvailabilityVersion((version) => version + 1);
     } finally {
       setIsBooking(false);
@@ -486,7 +489,7 @@ export default function TableReservationClient() {
       !contactDraft.surname.trim() ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactDraft.email.trim())
     ) {
-      setContactError("Indique o nome, o apelido e um email válido.");
+      setContactError(t.geral.contact.errors.allRequired);
       return;
     }
 
@@ -518,12 +521,12 @@ export default function TableReservationClient() {
               type="button"
               onClick={navigateBackToHomepage}
               className="absolute left-0 rounded-lg bg-white p-2 text-sm hover:bg-gray-100"
-              aria-label="Voltar"
+              aria-label={t.geral.buttons.back}
             >
               <FaArrowLeft size={20} />
             </button>
             <h1 className="text-center text-2xl font-semibold">
-              Reserve your table
+              {tr.title}
             </h1>
           </div>
           {outletName && (
@@ -534,13 +537,13 @@ export default function TableReservationClient() {
 
           {!outletId && (
             <p className="mt-6 text-sm text-red-600" role="alert">
-              Please select an outlet to check availability.
+              {tr.selectOutlet}
             </p>
           )}
 
           <div className="mt-6 grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)_minmax(0,0.8fr)] gap-2 sm:gap-4">
             <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
-              Party
+              {tr.party}
               <select
                 value={people}
                 onChange={(event) => setPeople(Number(event.target.value))}
@@ -558,7 +561,7 @@ export default function TableReservationClient() {
             </label>
 
             <div className="flex min-w-0 flex-col gap-2 text-sm font-medium">
-              <span>Date</span>
+              <span>{tr.date}</span>
               <div className="relative">
                 <button
                   type="button"
@@ -572,9 +575,9 @@ export default function TableReservationClient() {
                   }}
                   className="relative flex h-11 w-full items-center rounded-lg border border-gray-300 bg-white px-3 pr-7 text-left font-normal outline-none focus:border-[var(--primary-color)]"
                   style={{ "--primary-color": primaryColor }}
-                  aria-label={`Selecionar data, ${formatReservationDate(date)}`}
+                  aria-label={`${tr.selectDate}, ${formatReservationDate(date, t.geral.dateLocale)}`}
                 >
-                  <span aria-hidden="true">{formatReservationDate(date)}</span>
+                  <span aria-hidden="true">{formatReservationDate(date, t.geral.dateLocale)}</span>
                   <svg
                     aria-hidden="true"
                     className="absolute right-0 h-5 w-5 text-gray-700"
@@ -598,7 +601,7 @@ export default function TableReservationClient() {
                     setDate(nextDate);
                     setStartingTime("");
                   }}
-                  aria-label="Data da reserva"
+                  aria-label={tr.reservationDate}
                   tabIndex={-1}
                   className="pointer-events-none absolute h-px w-px opacity-0"
                 />
@@ -606,7 +609,7 @@ export default function TableReservationClient() {
             </div>
 
             <label className="flex min-w-0 flex-col gap-2 text-sm font-medium">
-              Time
+              {tr.time}
               <select
                 value={selectedStartingTime}
                 onChange={(event) => setStartingTime(event.target.value)}
@@ -615,8 +618,8 @@ export default function TableReservationClient() {
               >
                 <option value="" disabled>
                   {selectableTimeOptions.length
-                    ? "Select a time"
-                    : "No times available"}
+                    ? tr.selectTime
+                    : tr.noTimes}
                 </option>
                 {selectableTimeOptions.map((time) => (
                   <option key={time} value={time}>
@@ -630,7 +633,7 @@ export default function TableReservationClient() {
           <div className="mt-8">
             <hr className="border-gray-300" />
             {loading ? (
-              <p className="mt-4 text-sm text-gray-500">Loading times...</p>
+              <p className="mt-4 text-sm text-gray-500">{tr.loadingTimes}</p>
             ) : error ? (
               <p className="mt-4 text-sm text-red-600" role="alert">
                 {error}
@@ -663,7 +666,7 @@ export default function TableReservationClient() {
             ) : (
               <p className="mt-4 text-sm text-gray-500 flex flex-row items-center gap-2">
                 <CiCalendar size={20} />
-                No times available for this date.
+                {tr.noTimesForDate}
               </p>
             )}
           </div>
@@ -671,7 +674,7 @@ export default function TableReservationClient() {
       </div>
       <div
         role={outletImage ? "img" : undefined}
-        aria-label={outletImage ? `${outletName} image` : undefined}
+        aria-label={outletImage ? `${tr.imageOf} ${outletName}` : undefined}
         className="sticky top-0 hidden h-screen min-w-0 flex-1 bg-gray-100 bg-cover bg-center lg:block"
         style={
           outletImage
@@ -700,40 +703,40 @@ export default function TableReservationClient() {
               id="reservation-confirmation-title"
               className="text-xl font-semibold"
             >
-              Your reservation
+              {tr.yourReservation}
             </h2>
             <dl className="mt-5 space-y-3 text-sm">
               <div className="flex items-start gap-3">
                 <PiForkKnifeLight size={25} />
                 <p className="font-bold">
-                  Party of {people}
+                  {tr.partyOf} {people}
                 </p>
               </div>
               <div className="flex items-start items-center gap-3">
                 <CiCalendar size={25} />
                 <div>
                   <p className="font-bold">
-                    {formatReservationDateLong(date)}
+                    {formatReservationDateLong(date, t.geral.dateLocale)}
                   </p>
                   <p className="mt-1 text-gray-500">{selectedSlot.start_time}</p>
                 </div>
               </div>
               <div className="border-t border-gray-200 pt-4">
-                <p className="font-bold">Contact Info</p>
+                <p className="font-bold">{t.geral.contact.title}</p>
                 <button
                   type="button"
                   onClick={openContactInfo}
                   className="mt-2 flex w-full items-center justify-between gap-3 rounded-lg border border-gray-200 px-3 py-3 text-left transition hover:border-gray-300 hover:bg-gray-50"
-                  aria-label="Editar dados de contacto"
+                  aria-label={t.geral.contact.edit}
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-medium">
                       {[customerName, customerSurname]
                         .filter(Boolean)
-                        .join(" ") || "Add your name and surname"}
+                        .join(" ") || t.geral.contact.addName}
                     </span>
                     <span className="mt-0.5 block truncate text-sm text-gray-500">
-                      {userEmail || "Add your email"}
+                      {userEmail || t.geral.contact.addEmail}
                     </span>
                   </span>
                   <FaArrowRight
@@ -743,22 +746,20 @@ export default function TableReservationClient() {
                 </button>
                 {!hasCustomerNameAndSurname && (
                   <p className="mt-2 text-sm text-red-600" role="alert">
-                    Please provide your first and last name under Contact Info to confirm the
-                    booking.
+                    {t.geral.contact.nameRequiredToConfirm}
                   </p>
                 )}
               </div>
               <div className="border-t border-gray-200 pt-4">
-                <p className="font-bold">Rules &amp; restrictions</p>
+                <p className="font-bold">{tr.rules}</p>
                 <div className="mt-3 flex items-start gap-2">
                   <IoIosCloseCircleOutline size={25} className="shrink-0" />
                   <div className="text-gray-500">
                     <p className="font-medium text-gray-900">
-                      Cancellation policy
+                      {tr.cancellationPolicy}
                     </p>
                     <p className="mt-1">
-                      If you can&apos;t make it to your reservation, please cancel
-                      your reservation in advance.
+                      {tr.cancellationPolicyText}
                     </p>
                   </div>
                 </div>
@@ -785,7 +786,7 @@ export default function TableReservationClient() {
                 disabled={isBooking}
                 className="flex-1 rounded-lg border border-gray-300 px-4 py-3 font-semibold disabled:opacity-50"
               >
-                Cancel
+                {t.geral.buttons.cancel}
               </button>
               <button
                 type="button"
@@ -799,7 +800,7 @@ export default function TableReservationClient() {
                 className="flex-1 rounded-lg px-4 py-3 font-semibold text-white transition disabled:cursor-not-allowed disabled:bg-gray-300 disabled:text-white"
                 style={{ backgroundColor: primaryColor }}
               >
-                Ok
+                {t.geral.buttons.ok}
               </button>
             </div>
           </section>
@@ -823,12 +824,12 @@ export default function TableReservationClient() {
             className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
           >
             <h2 id="contact-info-title" className="text-xl font-semibold">
-              Contact Info
+              {t.geral.contact.title}
             </h2>
             <form onSubmit={saveContactInfo}>
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <label className="grid min-w-0 gap-1 text-sm font-medium">
-                  First name
+                  {t.geral.contact.firstName}
                   <input
                     type="text"
                     autoComplete="given-name"
@@ -846,7 +847,7 @@ export default function TableReservationClient() {
                   />
                 </label>
                 <label className="grid min-w-0 gap-1 text-sm font-medium">
-                  Surname
+                  {t.geral.contact.surname}
                   <input
                     type="text"
                     autoComplete="family-name"
@@ -864,7 +865,7 @@ export default function TableReservationClient() {
                   />
                 </label>
                 <label className="col-span-2 grid gap-1 text-sm font-medium">
-                  Email
+                  {t.geral.signValues.email}
                   <span className="flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3">
                     <TfiEmail size={18} className="shrink-0 text-gray-500" />
                     <input
@@ -898,14 +899,14 @@ export default function TableReservationClient() {
                   }}
                   className="flex-1 rounded-lg border border-gray-300 px-4 py-3 font-semibold"
                 >
-                  Cancel
+                  {t.geral.buttons.cancel}
                 </button>
                 <button
                   type="submit"
                   className="flex-1 rounded-lg px-4 py-3 font-semibold text-white transition"
                   style={{ backgroundColor: primaryColor }}
                 >
-                  Ok
+                  {t.geral.buttons.ok}
                 </button>
               </div>
             </form>
@@ -925,7 +926,7 @@ export default function TableReservationClient() {
               id="reservation-success-title"
               className="text-base"
             >
-              Your reservation has been sent.
+              {tr.success}
             </p>
             <button
               type="button"
@@ -933,7 +934,7 @@ export default function TableReservationClient() {
               className="mt-6 ml-auto block rounded-lg px-4 py-2 text-sm text-white transition"
               style={{ backgroundColor: primaryColor }}
             >
-              OK
+              {t.geral.buttons.ok}
             </button>
           </section>
         </div>

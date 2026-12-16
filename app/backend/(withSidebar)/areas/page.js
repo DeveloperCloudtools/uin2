@@ -12,8 +12,12 @@ import {
   LuUpload,
   LuX,
 } from "react-icons/lu";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export default function AreasPage() {
+  const t = useTranslations();
+  const ar = t.backend.areas;
+  const ip = t.backend.imagePicker;
   const [areas, setAreas] = useState([]);
   const [languages, setLanguages] = useState([]);
 
@@ -168,7 +172,7 @@ export default function AreasPage() {
 
       if (!response.ok) {
         throw new Error(
-          data.error || "Não foi possível carregar o arquivo de imagens."
+          data.error || ip.loadError
         );
       }
 
@@ -176,7 +180,7 @@ export default function AreasPage() {
     } catch (error) {
       console.error(error);
       setImageLibraryError(
-        error.message || "Não foi possível carregar o arquivo de imagens."
+        error.message || ip.loadError
       );
     } finally {
       setIsLoadingImageLibrary(false);
@@ -195,7 +199,7 @@ export default function AreasPage() {
     if (!file) return;
 
     if (file.size > 850 * 1024) {
-      alert("A imagem não pode exceder 850 KB.");
+      alert(ip.tooLarge);
       return;
     }
 
@@ -253,7 +257,7 @@ export default function AreasPage() {
       resetImageSelection();
     } catch (err) {
       console.error(err);
-      alert("Error saving area");
+      alert(ar.saveError);
     } finally {
       setIsSaving(false);
     }
@@ -272,7 +276,7 @@ export default function AreasPage() {
       await fetchAreas();
     } catch (err) {
       console.error(err);
-      alert("Error deleting area");
+      alert(ar.deleteError);
     } finally {
       setDeletingId(null);
     }
@@ -294,7 +298,7 @@ export default function AreasPage() {
         setPlanLimitMessage(result.error);
         return;
       }
-      alert(result?.error || "Erro ao atualizar estado da área.");
+      alert(result?.error || ar.visibilityError);
       return;
     }
 
@@ -316,7 +320,7 @@ export default function AreasPage() {
     <div className="min-h-screen bg-gray-50">
 
       <div className="-mx-6 -mt-6">
-        <Topbar title="Areas" />
+        <Topbar title={t.sidebar.areas} />
       </div>
 
       {/* HEADER */}
@@ -325,7 +329,7 @@ export default function AreasPage() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Pesquisar areas..."
+          placeholder={ar.search}
           className="h-11 w-80 border rounded-lg px-3"
         />
 
@@ -333,17 +337,17 @@ export default function AreasPage() {
           onClick={openCreate}
           className="h-11 px-5 bg-red-500 text-white rounded-lg"
         >
-          + Criar Area
+          {`+ ${ar.create}`}
         </button>
 
       </div>
 
       <p className="mb-3 text-sm text-gray-500">
         {search.trim()
-          ? "Limpe a pesquisa para reordenar."
+          ? t.geral.reorder.clearSearch
           : isSavingOrder
-            ? "A guardar a ordenação..."
-            : "Arraste pelo ícone para alterar a ordem."}
+            ? t.geral.reorder.saving
+            : t.geral.reorder.hint}
       </p>
 
       {/* TABLE (unchanged) */}
@@ -351,7 +355,7 @@ export default function AreasPage() {
         <table className="w-full text-sm">
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
-              <th className="w-10 p-4" aria-label="Ordenar" />
+              <th className="w-10 p-4" aria-label={t.geral.reorder.label} />
               <th className="p-4">ID</th>
 
               {languages.map((lang) => (
@@ -360,8 +364,8 @@ export default function AreasPage() {
                 </th>
               ))}
 
-              <th className="p-4">Visible</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{t.geral.crud.visible}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
 
@@ -396,7 +400,7 @@ export default function AreasPage() {
                     onClick={() => toggleVisible(cat)}
                     className="px-3 py-1 rounded-lg"
                   >
-                    {cat.visible ? "Visível" : "Oculto"}
+                    {cat.visible ? t.geral.crud.visible : t.geral.crud.hidden}
                   </button>
                 </td>
 
@@ -405,7 +409,7 @@ export default function AreasPage() {
                     onClick={() => openEdit(cat)}
                     className="px-3 py-1 bg-gray-200 rounded-lg"
                   >
-                    Editar
+                    {t.geral.crud.edit}
                   </button>
 
                   <button
@@ -413,7 +417,7 @@ export default function AreasPage() {
                     disabled={deletingId === cat.area_id}
                     className={`px-3 py-1 rounded-lg ${deletingId === cat.area_id ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 text-white"}`}
                   >
-                    {deletingId === cat.area_id ? "Eliminar" : "Eliminar"}
+                    {deletingId === cat.area_id ? t.geral.crud.deleting : t.geral.crud.delete}
                   </button>
                 </td>
               </tr>
@@ -432,7 +436,7 @@ export default function AreasPage() {
           >
 
             <h2 className="text-lg font-semibold">
-              {editingId ? "Editar" : "Criar"}
+              {editingId ? ar.edit : ar.create}
             </h2>
 
             {languages.map((lang) => {
@@ -451,11 +455,11 @@ export default function AreasPage() {
             })}
 
             <div className="flex flex-col gap-3">
-              <p className="text-sm font-medium text-gray-700">Imagem da área</p>
+              <p className="text-sm font-medium text-gray-700">{ar.image}</p>
               <div className="flex flex-wrap gap-2">
                 <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50">
                   <LuUpload aria-hidden="true" className="h-4 w-4" />
-                  Carregar imagem
+                  {ip.upload}
                   <input
                     type="file"
                     accept=".png,.jpg,.jpeg,.webp,image/*"
@@ -472,18 +476,18 @@ export default function AreasPage() {
                   className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50"
                 >
                   <LuImage aria-hidden="true" className="h-4 w-4" />
-                  Escolher do arquivo
+                  {ip.chooseFromLibrary}
                 </button>
               </div>
               <p className="text-xs text-gray-500">
-                PNG, JPG, JPEG ou WEBP. Upload até 850 KB.
+                {ip.formats}
               </p>
 
               {imagePreview && (
                 <div className="relative overflow-hidden rounded-xl border bg-gray-50">
                   <Image
                     src={imagePreview}
-                    alt="Pré-visualização da imagem da área"
+                    alt={ar.imagePreview}
                     width={800}
                     height={450}
                     unoptimized
@@ -492,13 +496,13 @@ export default function AreasPage() {
                   <button
                     type="button"
                     onClick={resetImageSelection}
-                    aria-label="Remover imagem selecionada"
+                    aria-label={ip.removeSelected}
                     className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition hover:bg-red-700"
                   >
                     ✕
                   </button>
                   <div className="absolute bottom-0 left-0 right-0 bg-black/50 px-3 py-2 text-xs text-white">
-                    Imagem selecionada
+                    {ip.selected}
                   </div>
                 </div>
               )}
@@ -511,7 +515,7 @@ export default function AreasPage() {
                 disabled={isSaving}
                 className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-gray-200"}`}
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
 
               <button
@@ -519,7 +523,7 @@ export default function AreasPage() {
                 disabled={isSaving}
                 className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 text-white"}`}
               >
-                {isSaving ? "Guardar" : "Guardar"}
+                {isSaving ? t.geral.buttons.saving : t.geral.crud.save}
               </button>
             </div>
 
@@ -542,10 +546,10 @@ export default function AreasPage() {
                   id="area-image-library-title"
                   className="text-lg font-semibold text-gray-900"
                 >
-                  Escolher do arquivo de imagens
+                  {ip.title}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Selecione a imagem que pretende usar nesta área.
+                  {ar.pickerHint}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -553,7 +557,7 @@ export default function AreasPage() {
                   type="button"
                   onClick={openImageLibrary}
                   disabled={isLoadingImageLibrary}
-                  aria-label="Atualizar arquivo de imagens"
+                  aria-label={ip.refresh}
                   className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 disabled:opacity-50"
                 >
                   <LuRefreshCw
@@ -564,7 +568,7 @@ export default function AreasPage() {
                 <button
                   type="button"
                   onClick={() => setShowImageLibrary(false)}
-                  aria-label="Fechar arquivo de imagens"
+                  aria-label={ip.close}
                   className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
                 >
                   <LuX aria-hidden="true" className="h-5 w-5" />
@@ -577,7 +581,7 @@ export default function AreasPage() {
                 type="search"
                 value={imageLibrarySearch}
                 onChange={(event) => setImageLibrarySearch(event.target.value)}
-                placeholder="Pesquisar imagens..."
+                placeholder={ip.search}
                 className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500"
               />
 
@@ -587,15 +591,15 @@ export default function AreasPage() {
                 </p>
               ) : isLoadingImageLibrary ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  A carregar imagens...
+                  {t.backend.imageLibrary.loading}
                 </p>
               ) : imageLibrary.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Não existem imagens no arquivo.
+                  {ip.empty}
                 </p>
               ) : filteredLibraryImages.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Nenhuma imagem corresponde à pesquisa.
+                  {ip.noMatch}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">

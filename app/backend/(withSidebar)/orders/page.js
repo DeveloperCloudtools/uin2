@@ -14,6 +14,7 @@ import {
 } from "react-icons/tb";
 import { FaRegTrashAlt } from "react-icons/fa";
 import { FaPencilAlt } from "react-icons/fa";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 function getLocalDateString(offsetDays = 0) {
   const date = new Date();
@@ -37,13 +38,13 @@ function getOutletName(outlet) {
   );
 }
 
-function formatDate(value) {
+function formatDate(value, locale = "pt-PT") {
   if (!value) return "—";
 
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? "—"
-    : new Intl.DateTimeFormat("pt-PT", {
+    : new Intl.DateTimeFormat(locale, {
         dateStyle: "short",
         timeStyle: "short",
       }).format(date);
@@ -62,6 +63,9 @@ function formatPrice(value) {
 }
 
 export default function OrdersPage() {
+  const t = useTranslations();
+  const o = t.backend.orders;
+  const pg = t.geral.pagination;
   const [orders, setOrders] = useState([]);
   const [statuses, setStatuses] = useState([]);
   const [outlets, setOutlets] = useState([]);
@@ -90,14 +94,14 @@ export default function OrdersPage() {
       const response = await fetch("/api/orders", { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data?.error || "Não foi possível carregar os pedidos.");
+        throw new Error(data?.error || o.loadError);
       }
       if (
         !Array.isArray(data?.orders) ||
         !Array.isArray(data?.statuses) ||
         !Array.isArray(data?.outlets)
       ) {
-        throw new Error("Os dados dos pedidos recebidos são inválidos.");
+        throw new Error(o.invalidData);
       }
 
       setOrders(data.orders);
@@ -105,7 +109,7 @@ export default function OrdersPage() {
       setOutlets(data.outlets);
     } catch (error) {
       console.error(error);
-      setLoadingError(error.message || "Não foi possível carregar os pedidos.");
+      setLoadingError(error.message || o.loadError);
     } finally {
       setLoading(false);
     }
@@ -147,7 +151,7 @@ export default function OrdersPage() {
       });
       const updatedOrder = await response.json();
       if (!response.ok) {
-        throw new Error(updatedOrder?.error || "Não foi possível atualizar o pedido.");
+        throw new Error(updatedOrder?.error || o.updateError);
       }
 
       setOrders((currentOrders) =>
@@ -158,7 +162,7 @@ export default function OrdersPage() {
       setEditingOrder(null);
     } catch (error) {
       console.error(error);
-      setUpdateError(error.message || "Não foi possível atualizar o pedido.");
+      setUpdateError(error.message || o.updateError);
     } finally {
       setUpdatingOrderId(null);
     }
@@ -259,7 +263,7 @@ export default function OrdersPage() {
   return (
     <div className="min-h-screen bg-gray-50 pb-24">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Pedidos" />
+        <Topbar title={t.sidebar.orders} />
       </div>
 
       <div className="my-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -269,7 +273,7 @@ export default function OrdersPage() {
               htmlFor="orders-search"
               className="mb-1.5 block text-sm font-medium text-gray-700"
             >
-              Pesquisar pedidos
+              {o.search}
             </label>
             <div className="relative">
               <TbSearch
@@ -282,7 +286,7 @@ export default function OrdersPage() {
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="ID, pedido, cliente, data ou estado..."
+                placeholder={o.searchPlaceholder}
                 className="h-11 w-full rounded-lg border border-gray-300 bg-white pl-10 pr-3 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
               />
             </div>
@@ -293,7 +297,7 @@ export default function OrdersPage() {
               htmlFor="orders-status-filter"
               className="mb-1.5 block text-sm font-medium text-gray-700"
             >
-              Estado
+              {t.geral.crud.status}
             </label>
             <select
               id="orders-status-filter"
@@ -301,7 +305,7 @@ export default function OrdersPage() {
               onChange={(event) => setStatusFilter(event.target.value)}
               className="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-gray-800 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
             >
-              <option value="">Todos os estados</option>
+              <option value="">{t.backend.usersFo.allStatuses}</option>
               {statuses.map((status) => (
                 <option
                   key={status.order_status_id}
@@ -318,7 +322,7 @@ export default function OrdersPage() {
               htmlFor="orders-outlet-filter"
               className="mb-1.5 block text-sm font-medium text-gray-700"
             >
-              Outlet
+              {t.geral.outlet}
             </label>
             <select
               id="orders-outlet-filter"
@@ -326,7 +330,7 @@ export default function OrdersPage() {
               onChange={(event) => setOutletFilter(event.target.value)}
               className="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-gray-800 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
             >
-              <option value="">Todos os outlets</option>
+              <option value="">{o.allOutlets}</option>
               {outlets.map((outlet) => (
                 <option key={outlet.outlet_id} value={outlet.outlet_id}>
                   {getOutletName(outlet)}
@@ -341,7 +345,7 @@ export default function OrdersPage() {
                 htmlFor="orders-start-date"
                 className="mb-1.5 block text-sm font-medium text-gray-700"
               >
-                Desde
+                {o.from}
               </label>
               <input
                 id="orders-start-date"
@@ -357,7 +361,7 @@ export default function OrdersPage() {
                 htmlFor="orders-end-date"
                 className="mb-1.5 block text-sm font-medium text-gray-700"
               >
-                Até
+                {o.to}
               </label>
               <input
                 id="orders-end-date"
@@ -390,8 +394,8 @@ export default function OrdersPage() {
               type="button"
               onClick={fetchOrders}
               disabled={loading}
-              aria-label="Atualizar pedidos"
-              title="Atualizar pedidos"
+              aria-label={o.refresh}
+              title={o.refresh}
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gray-200 text-gray-800 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <TbRefresh size={18} />
@@ -399,7 +403,7 @@ export default function OrdersPage() {
           </div>
         </div>
         <p aria-live="polite" className="mt-3 text-sm text-gray-500">
-          {filteredOrders.length} de {orders.length} pedidos
+          {o.count.replace("{count}", filteredOrders.length).replace("{total}", orders.length)}
         </p>
       </div>
 
@@ -419,28 +423,28 @@ export default function OrdersPage() {
           <thead className="bg-gray-100 text-gray-600">
             <tr>
               <th className="p-4">ID</th>
-              <th className="p-4">Pedido</th>
-              <th className="p-4">Preço total</th>
-              <th className="p-4">Cliente</th>
-              <th className="p-4">Outlet</th>
-              <th className="p-4">Data</th>
-              <th className="p-4">Estado</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{o.order}</th>
+              <th className="p-4">{o.totalPrice}</th>
+              <th className="p-4">{o.customer}</th>
+              <th className="p-4">{t.geral.outlet}</th>
+              <th className="p-4">{t.tableReservation.date}</th>
+              <th className="p-4">{t.geral.crud.status}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
                 <td colSpan={8} className="p-8 text-center text-gray-500">
-                  A carregar pedidos...
+                  {o.loading}
                 </td>
               </tr>
             ) : filteredOrders.length === 0 ? (
               <tr>
                 <td colSpan={8} className="p-8 text-center text-gray-500">
                   {orders.length === 0
-                    ? "Ainda não existem pedidos."
-                    : "Nenhum pedido corresponde aos filtros aplicados."}
+                    ? o.empty
+                    : o.noMatch}
                 </td>
               </tr>
             ) : (
@@ -463,18 +467,18 @@ export default function OrdersPage() {
                     )}
                   </td>
                   <td className="p-4 whitespace-nowrap text-gray-600">
-                    {formatDate(order.created_at)}
+                    {formatDate(order.created_at, t.geral.dateLocale)}
                   </td>
                   <td className="p-4 text-gray-700">
-                    {order.OrderStatus?.order_status_name || "Sem estado"}
+                    {order.OrderStatus?.order_status_name || o.noStatus}
                   </td>
                   <td className="p-4 text-right">
                     <button
                       type="button"
                       onClick={() => openStatusModal(order)}
                       disabled={statuses.length === 0 || updatingOrderId !== null}
-                      aria-label={`Alterar estado do pedido ${order.order_id}`}
-                      title="Alterar estado"
+                      aria-label={`${o.changeStatusOf} ${order.order_id}`}
+                      title={o.changeStatus}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <FaPencilAlt size={14} />
@@ -499,11 +503,11 @@ export default function OrdersPage() {
             <TbListDetails aria-hidden="true" size={18} className="shrink-0 text-gray-400" />
             <span aria-live="polite">
               {filteredOrders.length === 0
-                ? "A mostrar 0 pedidos"
-                : `A mostrar ${(currentPage - 1) * pageSize + 1}-${Math.min(
-                    currentPage * pageSize,
-                    filteredOrders.length
-                  )} de ${filteredOrders.length} pedidos`}
+                ? o.showingNone
+                : o.showing
+                    .replace("{from}", (currentPage - 1) * pageSize + 1)
+                    .replace("{to}", Math.min(currentPage * pageSize, filteredOrders.length))
+                    .replace("{total}", filteredOrders.length)}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -512,7 +516,7 @@ export default function OrdersPage() {
               className="flex items-center gap-1.5 text-sm text-gray-700"
             >
               <TbListNumbers aria-hidden="true" size={17} className="text-gray-500" />
-              Por página
+              {pg.perPage}
             </label>
             <select
               id="orders-page-size"
@@ -530,15 +534,15 @@ export default function OrdersPage() {
               ))}
             </select>
             <span className="mx-1 hidden text-sm text-gray-500 sm:inline">
-              Página {currentPage} de {pageCount}
+              {pg.pageOf.replace("{page}", currentPage).replace("{count}", pageCount)}
             </span>
-            <div className="flex items-center gap-1" aria-label="Paginação">
+            <div className="flex items-center gap-1" aria-label={pg.label}>
               <button
                 type="button"
                 onClick={() => setPage(1)}
                 disabled={currentPage === 1}
-                aria-label="Primeira página"
-                title="Primeira página"
+                aria-label={pg.first}
+                title={pg.first}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TbChevronsLeft aria-hidden="true" size={18} />
@@ -547,8 +551,8 @@ export default function OrdersPage() {
                 type="button"
                 onClick={() => setPage((currentPage) => currentPage - 1)}
                 disabled={currentPage === 1}
-                aria-label="Página anterior"
-                title="Página anterior"
+                aria-label={pg.previous}
+                title={pg.previous}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TbChevronLeft aria-hidden="true" size={18} />
@@ -558,7 +562,7 @@ export default function OrdersPage() {
                   key={pageNumber}
                   type="button"
                   onClick={() => setPage(pageNumber)}
-                  aria-label={`Página ${pageNumber}`}
+                  aria-label={`${pg.page} ${pageNumber}`}
                   aria-current={currentPage === pageNumber ? "page" : undefined}
                   className={`inline-flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-sm font-medium ${
                     currentPage === pageNumber
@@ -573,8 +577,8 @@ export default function OrdersPage() {
                 type="button"
                 onClick={() => setPage((currentPage) => currentPage + 1)}
                 disabled={currentPage === pageCount}
-                aria-label="Página seguinte"
-                title="Página seguinte"
+                aria-label={pg.next}
+                title={pg.next}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TbChevronRight aria-hidden="true" size={18} />
@@ -583,8 +587,8 @@ export default function OrdersPage() {
                 type="button"
                 onClick={() => setPage(pageCount)}
                 disabled={currentPage === pageCount}
-                aria-label="Última página"
-                title="Última página"
+                aria-label={pg.last}
+                title={pg.last}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TbChevronsRight aria-hidden="true" size={18} />
@@ -614,17 +618,17 @@ export default function OrdersPage() {
               id="order-status-modal-title"
               className="mb-2 text-lg font-semibold text-gray-900"
             >
-              Alterar estado do pedido
+              {o.changeStatusTitle}
             </h2>
             <p className="mb-5 text-sm text-gray-600">
-              Pedido #{editingOrder.order_id}: {editingOrder.order_name || "—"}
+              {o.order} #{editingOrder.order_id}: {editingOrder.order_name || "—"}
             </p>
 
             <label
               htmlFor="order-status"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Estado
+              {t.geral.crud.status}
             </label>
             <select
               id="order-status"
@@ -659,7 +663,7 @@ export default function OrdersPage() {
                 disabled={updatingOrderId !== null}
                 className="rounded-lg bg-gray-200 px-4 py-2 text-sm text-gray-800 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
               <button
                 type="button"
@@ -672,8 +676,8 @@ export default function OrdersPage() {
                 className="rounded-lg bg-red-500 px-4 py-2 text-sm text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-300"
               >
                 {updatingOrderId === editingOrder.order_id
-                  ? "A guardar..."
-                  : "Guardar"}
+                  ? t.geral.buttons.saving
+                  : t.geral.crud.save}
               </button>
             </div>
           </div>

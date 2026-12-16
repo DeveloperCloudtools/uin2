@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TbClockHour3 } from "react-icons/tb";
 import { FiArrowLeft, FiMenu, FiTrash2 } from "react-icons/fi";
@@ -28,6 +28,9 @@ function getRequestedId(searchParams, key) {
   const value = Number(searchParams.get(key));
   return Number.isInteger(value) && value > 0 ? value : NaN;
 }
+
+// Marcador guardado no estado e traduzido apenas na renderização
+const CLOSED_SCHEDULE_LABEL = "__closed__";
 
 function getTodayScheduleLabel(
   schedule,
@@ -75,7 +78,7 @@ function getTodayScheduleLabel(
         )
     : [];
 
-  return `${intervals.length ? intervals.join(", ") : "Encerrado"}`;
+  return intervals.length ? intervals.join(", ") : CLOSED_SCHEDULE_LABEL;
 }
 
 export default function Homepage() {
@@ -140,6 +143,16 @@ export default function Homepage() {
   const notificationsRef = useRef(null);
   const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
   const t = useTranslations();
+  const translatedScheduleLabels = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(outletScheduleLabels).map(([outletId, label]) => [
+          outletId,
+          label === CLOSED_SCHEDULE_LABEL ? t.geral.schedule.closed : label,
+        ])
+      ),
+    [outletScheduleLabels, t]
+  );
 
   useEffect(() => {
     if (!notificationsOpen) return;
@@ -270,7 +283,7 @@ export default function Homepage() {
       } catch (error) {
         if (active) {
           console.error("Erro ao atualizar notificações:", error);
-          setNotificationsError("Não foi possível atualizar as notificações.");
+          setNotificationsError(t.homepage.notifications.updateError);
         }
       } finally {
         fetching = false;
@@ -433,7 +446,7 @@ export default function Homepage() {
     } catch (error) {
       console.error("Erro ao carregar notificações:", error);
       setNotificationsError(
-        "Não foi possível carregar ou marcar as notificações como lidas."
+        t.homepage.notifications.loadError
       );
     } finally {
       setNotificationsLoading(false);
@@ -461,7 +474,7 @@ export default function Homepage() {
       setNotificationSummary({ unreadCount: 0, totalCount: 0 });
     } catch (error) {
       console.error("Erro ao descartar notificações:", error);
-      setNotificationsError("Não foi possível descartar as notificações.");
+      setNotificationsError(t.homepage.notifications.dismissError);
     } finally {
       setNotificationsDeleting(false);
     }
@@ -701,7 +714,7 @@ export default function Homepage() {
               borderColor: "rgba(255,255,255,0.3)",
             }}
           >
-            {activeLanguage?.lang_name || "Idioma"}
+            {activeLanguage?.lang_name || t.geral.language}
           </button>
 
           {languageMenuOpen && (
@@ -813,7 +826,7 @@ export default function Homepage() {
                 boxShadow: `0 8px 25px ${personalize?.primary_color || "#ef4444"}55`,
               }}
             >
-              {activeLanguage?.lang_name || "Idioma"}
+              {activeLanguage?.lang_name || t.geral.language}
             </button>
 
             {languageMenuOpen && (
@@ -969,7 +982,7 @@ export default function Homepage() {
           onClick={(event) => event.stopPropagation()}
         >
           <h2 id="empty-menu-title" className="text-lg font-semibold text-gray-900 mb-4">
-            Área em manutenção.<br></br> Por favor, tente novamente mais tarde.
+            {t.homepage.maintenanceTitle}<br></br> {t.homepage.maintenanceMessage}
           </h2>
           <button
             type="button"
@@ -977,7 +990,7 @@ export default function Homepage() {
             className="mt-5 rounded-lg px-5 py-2 font-semibold text-white"
             style={{ backgroundColor: theme.primary }}
           >
-            Fechar
+            {t.geral.buttons.close}
           </button>
         </div>
       </div>
@@ -1035,7 +1048,7 @@ export default function Homepage() {
     const cleanEmail = email.trim().toLowerCase();
 
     if (!cleanEmail) {
-      setSignupError("Introduza o seu email.");
+      setSignupError(t.geral.signValues.messages.error.emailRequired);
       return;
     }
 
@@ -1286,7 +1299,7 @@ export default function Homepage() {
           setPassword("");
           setConfirmPassword("");
           setSignInMessage(
-            data.message || "Este código está incompleto. Introduza o email e a password."
+            data.message || t.homepage.incompleteAccessCode
           );
           return;
         }
@@ -1396,7 +1409,7 @@ export default function Homepage() {
         console.error(error);
 
         setSignInError(
-          t.geral.signInErrors.messages.error.serverCommunication
+          t.geral.signValues.messages.error.serverCommunication
         );
       } finally {
         setSigningIn(false);
@@ -1467,7 +1480,7 @@ export default function Homepage() {
         console.error(error);
 
         setSignInError(
-          t.geral.signInErrors.messages.error.serverCommunication
+          t.geral.signValues.messages.error.serverCommunication
         );
       } finally {
         setSigningIn(false);
@@ -1568,12 +1581,12 @@ export default function Homepage() {
                     borderColor: "rgba(255,255,255,0.3)",
                   }}
                   role="img"
-                  aria-label="Utilizador autenticado"
-                  title="Utilizador autenticado"
+                  aria-label={t.header.authenticatedUser}
+                  title={t.header.authenticatedUser}
                 >
                   <CiUser size={22} aria-hidden="true" />
                   <span className="hidden max-w-48 truncate text-sm lg:block">
-                    {(currentUser?.email || "Utilizador autenticado").split("@")[0]}
+                    {(currentUser?.email || t.header.authenticatedUser).split("@")[0]}
                   </span>
                 </div>
 
@@ -1585,7 +1598,7 @@ export default function Homepage() {
                   <button
                     type="button"
                     onClick={toggleNotifications}
-                    aria-label="Notificações"
+                    aria-label={t.homepage.notifications.title}
                     aria-expanded={notificationsOpen}
                     aria-controls="user-notifications"
                     className="relative px-3 py-2 sm:px-5 sm:py-3 rounded-full font-medium backdrop-blur-xl border transition-all duration-300 shadow-lg hover:scale-105 active:scale-95"
@@ -1613,19 +1626,19 @@ export default function Homepage() {
                       <div className="flex items-center justify-between border-b border-gray-200/60 px-4 py-3">
                         <div>
                           <h2 className="text-sm font-semibold">
-                            Notificações
+                            {t.homepage.notifications.title}
                           </h2>
                           <p className="mt-1 text-xs text-gray-500">
                             {notificationSummary.unreadCount > 0
                               ? `${notificationSummary.unreadCount} ${
                                   notificationSummary.unreadCount === 1
-                                    ? "notificação por ler"
-                                    : "notificações por ler"
+                                    ? t.homepage.notifications.unreadOne
+                                    : t.homepage.notifications.unreadMany
                                 }`
-                              : `Total de ${notificationSummary.totalCount} ${
+                              : `${t.homepage.notifications.totalPrefix} ${notificationSummary.totalCount} ${
                                   notificationSummary.totalCount === 1
-                                    ? "notificação"
-                                    : "notificações"
+                                    ? t.homepage.notifications.one
+                                    : t.homepage.notifications.many
                                 }`}
                           </p>
                         </div>
@@ -1635,8 +1648,8 @@ export default function Homepage() {
                           disabled={
                             notificationsLoading || notificationsDeleting
                           }
-                          aria-label="Descartar todas as notificações"
-                          title="Descartar todas as notificações"
+                          aria-label={t.homepage.notifications.dismissAll}
+                          title={t.homepage.notifications.dismissAll}
                           className="rounded-full p-2 text-gray-500 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <FiTrash2 size={18} aria-hidden="true" />
@@ -1645,7 +1658,7 @@ export default function Homepage() {
                       <div className="max-h-80 overflow-y-auto">
                         {notificationsLoading ? (
                           <p className="px-4 py-5 text-sm text-gray-500">
-                            A carregar notificações...
+                            {t.homepage.notifications.loading}
                           </p>
                         ) : notificationsError ? (
                           <p role="alert" className="px-4 py-5 text-sm text-red-600">
@@ -1653,7 +1666,7 @@ export default function Homepage() {
                           </p>
                         ) : notifications.length === 0 ? (
                           <p className="px-4 py-5 text-sm text-gray-500">
-                            Não tem notificações.
+                            {t.homepage.notifications.empty}
                           </p>
                         ) : (
                           <ul>
@@ -1667,7 +1680,7 @@ export default function Homepage() {
                                 <div className="flex items-start gap-2">
                                   {!notification.is_read && (
                                     <span
-                                      aria-label="Não lida"
+                                      aria-label={t.homepage.notifications.unread}
                                       className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-600"
                                     />
                                   )}
@@ -1749,7 +1762,7 @@ export default function Homepage() {
           <div className="flex flex-col gap-4">
             {data.length === 0 && (
               <p className="py-12 text-center opacity-70">
-                Não existem itens associados.
+                {t.homepage.noItems}
               </p>
             )}
             {rows.map((row, rowIndex) => (
@@ -1802,7 +1815,7 @@ export default function Homepage() {
   </div>
 
   {/* Div das Horas - Só aparece se houver conteúdo */}
-  {selectedArea !== null && outletScheduleLabels[item.outlet_id] && (
+  {selectedArea !== null && translatedScheduleLabels[item.outlet_id] && (
     <div
       className="flex flex-col items-center gap-1 px-3 text-center bg-white/50 rounded-lg py-1 backdrop-blur-[1px]"
       style={{
@@ -1811,7 +1824,7 @@ export default function Homepage() {
       }}
     >
       <span className="text-xs font-bold flex items-center justify-center gap-1">
-        <TbClockHour3 size={20} /> {outletScheduleLabels[item.outlet_id]}
+        <TbClockHour3 size={20} /> {translatedScheduleLabels[item.outlet_id]}
       </span>
     </div>
   )}
@@ -1825,7 +1838,7 @@ export default function Homepage() {
       className="rounded-lg px-4 py-2 text-sm font-semibold text-white shadow transition hover:brightness-90"
       style={{ backgroundColor: theme.primary }}
     >
-      Reservar mesa
+      {t.homepage.reserveTable}
     </button>
   )}
 </div>
@@ -1926,10 +1939,10 @@ export default function Homepage() {
         }}
       >
         <FrontendHeader
-          title={personalize?.bar_text || "Bem vindo!"}
+          title={personalize?.bar_text || t.homepage.welcome}
           areas={areas}
           outlets={outlets}
-          outletScheduleLabels={outletScheduleLabels}
+          outletScheduleLabels={translatedScheduleLabels}
           personalize={personalize}
           menuOpen={menuOpen}
           setMenuOpen={setMenuOpen}
@@ -1996,7 +2009,7 @@ export default function Homepage() {
 
               {levelItems.length === 0 ? (
                 <p className="py-12 text-center opacity-70" style={{ color: theme.text }}>
-                  Não existem itens associados.
+                  {t.homepage.noItems}
                 </p>
               ) : (
                 <div className="flex flex-col gap-4">

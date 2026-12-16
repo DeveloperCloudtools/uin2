@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
 import { FiLock, FiUnlock } from "react-icons/fi";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 const emptyForm = {
     access_point_name: "",
@@ -16,6 +17,8 @@ const emptyForm = {
 };
 
 export default function AccessPointsPage() {
+  const t = useTranslations();
+  const ap = t.backend.accessPoints;
     const [points, setPoints] = useState([]);
     const [typologies, setTypologies] = useState([]);
     const [search, setSearch] = useState("");
@@ -31,7 +34,7 @@ export default function AccessPointsPage() {
             fetch("/api/typologies")
         ]);
         if (!pointsResponse.ok || !typologiesResponse.ok) {
-            throw new Error("Não foi possível carregar os pontos de acesso e tipologias.");
+            throw new Error(ap.loadError);
         }
         const [pointsData, typologiesData] = await Promise.all([
             pointsResponse.json(),
@@ -44,7 +47,7 @@ export default function AccessPointsPage() {
     useEffect(() => {
         fetchData().catch((error) => {
             console.error(error);
-            alert(error.message || "Erro ao carregar pontos de acesso.");
+            alert(error.message || ap.loadError);
         });
     }, []);
 
@@ -119,14 +122,14 @@ export default function AccessPointsPage() {
 
             if (!response.ok) {
                 const result = await response.json().catch(() => null);
-                throw new Error(result?.error || "Não foi possível guardar o ponto de acesso.");
+                throw new Error(result?.error || ap.saveError);
             }
 
             setShowModal(false);
             await fetchData();
         } catch (error) {
             console.error(error);
-            alert(error.message || "Não foi possível guardar o ponto de acesso.");
+            alert(error.message || ap.saveError);
         } finally {
             setIsSaving(false);
         }
@@ -145,7 +148,7 @@ export default function AccessPointsPage() {
             await fetchData();
         } catch (error) {
             console.error(error);
-            alert("Erro ao eliminar ponto de acesso");
+            alert(ap.deleteError);
         } finally {
             setDeletingId(null);
         }
@@ -160,14 +163,14 @@ export default function AccessPointsPage() {
     return (
         <div className="min-h-screen bg-gray-50">
             <div className="-mx-6 -mt-6">
-                <Topbar title="Pontos de acesso" />
+                <Topbar title={t.sidebar.accessPoints} />
             </div>
 
             <div className="flex items-center justify-between my-6">
                 <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Pesquisar ponto..."
+                    placeholder={ap.search}
                     className="h-11 w-72 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
                 />
 
@@ -179,7 +182,7 @@ export default function AccessPointsPage() {
                             : "bg-red-500 hover:bg-red-600 text-white"
                         }`}
                 >
-                    +Criar Ponto
+                    {`+ ${ap.create}`}
                 </button>
             </div>
 
@@ -188,10 +191,10 @@ export default function AccessPointsPage() {
                     <thead className="bg-gray-100 text-left text-gray-600">
                         <tr>
                             <th className="p-4">ID</th>
-                            <th className="p-4">Nome</th>
-                            <th className="p-4">Tipologia</th>
-                            <th className="p-4">Estado</th>
-                            <th className="p-4 text-right">Ações</th>
+                            <th className="p-4">{t.geral.crud.name}</th>
+                            <th className="p-4">{t.backend.typologies.typology}</th>
+                            <th className="p-4">{t.geral.crud.status}</th>
+                            <th className="p-4 text-right">{t.geral.crud.actions}</th>
                         </tr>
                     </thead>
 
@@ -218,8 +221,8 @@ export default function AccessPointsPage() {
 
                                     <td className="p-4 text-gray-600">
                                         {point.active === false
-                                            ? "Inativo"
-                                            : "Ativo"}
+                                            ? t.geral.crud.inactive
+                                            : t.geral.crud.active}
                                     </td>
 
                                     <td className="p-4">
@@ -228,7 +231,7 @@ export default function AccessPointsPage() {
                                                 onClick={() => openEdit(point)}
                                                 className="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded-lg"
                                             >
-                                                Editar
+                                                {t.geral.crud.edit}
                                             </button>
 
                                             <button
@@ -245,8 +248,8 @@ export default function AccessPointsPage() {
                                             >
                                                 {deletingId ===
                                                     point.access_point_id
-                                                    ? "Eliminando..."
-                                                    : "Eliminar"}
+                                                    ? t.geral.crud.deleting
+                                                    : t.geral.crud.delete}
                                             </button>
                                         </div>
                                     </td>
@@ -261,7 +264,7 @@ export default function AccessPointsPage() {
                     <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
                         <div className="flex items-center justify-between mb-5">
                             <h2 className="text-lg font-semibold">
-                                {editingId ? "Editar Ponto" : "Criar Ponto"}
+                                {editingId ? ap.edit : ap.create}
                             </h2>
 
                             <button
@@ -282,7 +285,7 @@ export default function AccessPointsPage() {
                                 name="access_point_name"
                                 value={form.access_point_name}
                                 onChange={handleChange}
-                                placeholder="Nome do ponto de acesso"
+                                placeholder={ap.namePlaceholder}
                                 required
                                 className="h-11 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
                             />
@@ -294,7 +297,7 @@ export default function AccessPointsPage() {
                                 required
                                 className="h-11 border border-gray-300 rounded-lg px-3 bg-white focus:border-red-500 outline-none"
                             >
-                                <option value="">Selecionar tipologia</option>
+                                <option value="">{ap.selectTypology}</option>
                                 {typologies.map((typology) => (
                                     <option
                                         key={typology.typology_id}
@@ -312,7 +315,7 @@ export default function AccessPointsPage() {
                                     checked={form.active}
                                     onChange={handleChange}
                                 />
-                                Ponto ativo
+                                {ap.activePoint}
                             </label>
 
                             <button
@@ -327,8 +330,8 @@ export default function AccessPointsPage() {
                                 aria-pressed={form.prevent_combination}
                                 aria-label={
                                     form.prevent_combination
-                                        ? "Mesa bloqueada para junção"
-                                        : "Mesa permitida para junção"
+                                        ? ap.combinationBlocked
+                                        : ap.combinationAllowed
                                 }
                                 className={`flex w-full items-center gap-3 rounded-lg border p-3 text-left transition ${
                                     form.prevent_combination
@@ -344,13 +347,13 @@ export default function AccessPointsPage() {
                                 <span>
                                     <span className="block text-sm font-medium">
                                         {form.prevent_combination
-                                            ? "Mesa bloqueada para junção"
-                                            : "Mesa disponível para junção"}
+                                            ? ap.combinationBlocked
+                                            : ap.combinationAvailable}
                                     </span>
                                     <span className="mt-0.5 block text-xs opacity-80">
                                         {form.prevent_combination
-                                            ? "Não será usada para combinar mesas; continua disponível individualmente."
-                                            : "Pode ser usada numa combinação de mesas."}
+                                            ? ap.combinationBlockedHint
+                                            : ap.combinationAllowedHint}
                                     </span>
                                 </span>
                             </button>
@@ -386,7 +389,7 @@ export default function AccessPointsPage() {
                                     disabled={isSaving}
                                     className="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300"
                                 >
-                                    Cancelar
+                                    {t.geral.buttons.cancel}
                                 </button>
 
                                 <button
@@ -395,10 +398,10 @@ export default function AccessPointsPage() {
                                     className="px-4 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white disabled:bg-gray-300 disabled:text-gray-500"
                                 >
                                     {isSaving
-                                        ? "A guardar..."
+                                        ? t.geral.buttons.saving
                                         : editingId
-                                            ? "Guardar"
-                                            : "Criar"}
+                                            ? t.geral.crud.save
+                                            : t.geral.crud.create}
                                 </button>
                             </div>
                         </form>

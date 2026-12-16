@@ -3,15 +3,17 @@
 import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
 import BulkReplicateModal from "@/components/schedules/BulkReplicateModal";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
+// Os nomes dos dias estão em t.backend.schedules.days
 const DAYS = [
-  { key: "segunda", label: "Segunda-feira" },
-  { key: "terca", label: "Terça-feira" },
-  { key: "quarta", label: "Quarta-feira" },
-  { key: "quinta", label: "Quinta-feira" },
-  { key: "sexta", label: "Sexta-feira" },
-  { key: "sabado", label: "Sábado" },
-  { key: "domingo", label: "Domingo" },
+  { key: "segunda" },
+  { key: "terca" },
+  { key: "quarta" },
+  { key: "quinta" },
+  { key: "sexta" },
+  { key: "sabado" },
+  { key: "domingo" },
 ];
 
 const DEFAULT_SLOT_DURATION = 30;
@@ -107,6 +109,9 @@ function readSchedule(schedule) {
 }
 
 export default function SchedulesPage() {
+  const t = useTranslations();
+  const sc = t.backend.schedules;
+  const days = DAYS.map((day) => ({ ...day, label: sc.days[day.key] }));
   const [schedules, setSchedules] = useState([]);
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
@@ -118,7 +123,7 @@ export default function SchedulesPage() {
 
   async function fetchSchedules() {
     const response = await fetch("/api/schedules");
-    if (!response.ok) throw new Error("Não foi possível carregar os horários.");
+    if (!response.ok) throw new Error(t.tableReservation.errors.loadTimes);
     setSchedules(await response.json());
   }
 
@@ -262,7 +267,7 @@ export default function SchedulesPage() {
 
     if (hasInvalidTimes) {
       alert(
-        "O início de cada turno deve ser igual ou posterior ao fim do turno anterior."
+        sc.shiftOrderError
       );
       return;
     }
@@ -274,7 +279,7 @@ export default function SchedulesPage() {
 
     if (hasInvalidExceptions) {
       alert(
-        "Preencha o motivo e um intervalo de datas válido para cada exceção."
+        sc.exceptionError
       );
       return;
     }
@@ -300,7 +305,7 @@ export default function SchedulesPage() {
 
       if (!response.ok) {
         throw new Error(
-          result.error || "Não foi possível guardar o horário."
+          result.error || sc.saveError
         );
       }
 
@@ -320,7 +325,7 @@ export default function SchedulesPage() {
       const response = await fetch(`/api/schedules/${id}`, {
         method: "DELETE",
       });
-      if (!response.ok) throw new Error("Não foi possível eliminar o horário.");
+      if (!response.ok) throw new Error(sc.deleteError);
       await fetchSchedules();
     } catch (error) {
       console.error(error);
@@ -340,14 +345,14 @@ export default function SchedulesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Horários" />
+        <Topbar title={t.sidebar.schedules} />
       </div>
 
       <div className="my-6 flex items-center justify-between gap-4">
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Pesquisar horário..."
+          placeholder={sc.search}
           className="h-11 w-72 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
         />
         <button
@@ -355,7 +360,7 @@ export default function SchedulesPage() {
           disabled={showModal || isSaving}
           className={`h-11 rounded-lg px-5 ${showModal || isSaving ? "cursor-not-allowed bg-gray-300 text-gray-500" : "bg-red-500 text-white hover:bg-red-600"}`}
         >
-          + Criar Horário
+          {`+ ${sc.create}`}
         </button>
       </div>
 
@@ -364,9 +369,9 @@ export default function SchedulesPage() {
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
               <th className="p-4">ID</th>
-              <th className="p-4">Nome</th>
-              <th className="p-4">Dias com horário</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{t.geral.crud.name}</th>
+              <th className="p-4">{sc.daysWithTimes}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
           <tbody>
@@ -382,21 +387,21 @@ export default function SchedulesPage() {
                   <td className="p-4 font-medium text-gray-800">
                     {data.name || "-"}
                   </td>
-                  <td className="p-4 text-gray-600">{daysWithTimes} de 7</td>
+                  <td className="p-4 text-gray-600">{sc.daysOf.replace("{count}", daysWithTimes)}</td>
                   <td className="p-4 text-right">
                     <div className="flex justify-end gap-2">
                       <button
                         onClick={() => openEdit(item)}
                         className="rounded-lg bg-gray-200 px-3 py-1 text-sm hover:bg-gray-300"
                       >
-                        Editar
+                        {t.geral.crud.edit}
                       </button>
                       <button
                         onClick={() => deleteSchedule(item.schedule_id)}
                         disabled={deletingId === item.schedule_id}
                         className={`rounded-lg px-3 py-1 text-sm ${deletingId === item.schedule_id ? "cursor-not-allowed bg-gray-300 text-gray-500" : "bg-red-500 text-white hover:bg-red-600"}`}
                       >
-                        {deletingId === item.schedule_id ? "A eliminar..." : "Eliminar"}
+                        {deletingId === item.schedule_id ? t.geral.crud.deleting : t.geral.crud.delete}
                       </button>
                     </div>
                   </td>
@@ -406,7 +411,7 @@ export default function SchedulesPage() {
             {filteredSchedules.length === 0 && (
               <tr>
                 <td colSpan={4} className="p-8 text-center text-gray-500">
-                  Nenhum horário encontrado.
+                  {sc.empty}
                 </td>
               </tr>
             )}
@@ -419,14 +424,14 @@ export default function SchedulesPage() {
           <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b p-6">
               <h2 className="text-lg font-semibold">
-                {editingId ? "Editar Horário" : "Criar Horário"}
+                {editingId ? sc.edit : sc.create}
               </h2>
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
                 disabled={isSaving}
                 className="text-gray-400 hover:text-gray-600"
-                aria-label="Fechar"
+                aria-label={t.geral.buttons.close}
               >
                 ✕
               </button>
@@ -445,7 +450,7 @@ export default function SchedulesPage() {
           htmlFor="schedule-name"
           className="mb-2 block text-sm font-semibold text-gray-600"
         >
-          Nome do horário
+          {sc.name}
         </label>
         <input
           id="schedule-name"
@@ -458,7 +463,7 @@ export default function SchedulesPage() {
           }
           required
           maxLength={100}
-          placeholder="Ex.: Restaurante"
+          placeholder={sc.namePlaceholder}
           className="h-11 w-full rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
         />
       </div>
@@ -468,7 +473,7 @@ export default function SchedulesPage() {
           htmlFor="slot-duration"
           className="mb-2 block text-sm font-semibold text-gray-600"
         >
-          Duração Slot
+          {sc.slotDuration}
         </label>
 
         <div
@@ -488,7 +493,7 @@ export default function SchedulesPage() {
             }
             disabled={(schedule.slotDuration || 30) <= 15}
             className="flex h-full w-11 shrink-0 items-center justify-center text-lg text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label="Diminuir duração do slot"
+            aria-label={sc.decreaseSlot}
           >
             −
           </button>
@@ -510,7 +515,7 @@ export default function SchedulesPage() {
             }
             disabled={(schedule.slotDuration || 30) >= 120}
             className="flex h-full w-11 shrink-0 items-center justify-center text-lg text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
-            aria-label="Aumentar duração do slot"
+            aria-label={sc.increaseSlot}
           >
             +
           </button>
@@ -518,7 +523,7 @@ export default function SchedulesPage() {
       </div>
     </div>
 
-    {DAYS.map(({ key, label }, dayIndex) => (
+    {days.map(({ key, label }, dayIndex) => (
       <section
         key={key}
         className="border-t border-gray-200 pt-4 first:border-t-0 first:pt-0"
@@ -533,7 +538,7 @@ export default function SchedulesPage() {
                 onClick={() => setShowBulkReplicateModal(true)}
                 className="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200"
               >
-                Replicar em massa
+                {sc.bulkReplicate}
               </button>
             )}
             {dayIndex > 0 && (
@@ -542,7 +547,7 @@ export default function SchedulesPage() {
                 onClick={() => copyPreviousDay(dayIndex)}
                 className="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200"
               >
-                Replicar horário do dia anterior
+                {sc.copyPreviousDay}
               </button>
             )}
 
@@ -551,14 +556,14 @@ export default function SchedulesPage() {
               onClick={() => addTime(key)}
               className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-100"
             >
-              + Adicionar horário
+              {`+ ${sc.addTime}`}
             </button>
           </div>
         </div>
 
         {schedule.days[key].length === 0 ? (
           <p className="text-sm text-gray-500">
-            Sem horários definidos.
+            {sc.noTimes}
           </p>
         ) : (
           <div className="space-y-2">
@@ -613,7 +618,7 @@ export default function SchedulesPage() {
                 >
                 <input
                   type="text"
-                  aria-label={`Nome do turno, ${label}`}
+                  aria-label={`${sc.shiftName}, ${label}`}
                   value={time.name || ""}
                   onChange={(event) =>
                     updateTime(
@@ -624,7 +629,7 @@ export default function SchedulesPage() {
                     )
                   }
                   maxLength={100}
-                  placeholder="Nome do turno"
+                  placeholder={sc.shiftName}
                   className="h-11 min-w-0 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
                 />
 
@@ -632,12 +637,12 @@ export default function SchedulesPage() {
                   className="sr-only"
                   htmlFor={`${key}-${timeIndex}-start`}
                 >
-                  Início de {label.toLowerCase()}
+                  {sc.startOf.replace("{day}", sc.daysLower[key])}
                 </label>
 
                 <select
                   id={`${key}-${timeIndex}-start`}
-                  aria-label={`Hora de início, ${label}`}
+                  aria-label={`${sc.startTime}, ${label}`}
                   value={time.start || ""}
                   onChange={(event) =>
                     updateTime(
@@ -650,7 +655,7 @@ export default function SchedulesPage() {
                   required
                   className="h-11 min-w-0 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
                 >
-                  <option value="">Início</option>
+                  <option value="">{sc.start}</option>
 
                   {startOptions.map((option) => (
                     <option key={option} value={option}>
@@ -667,12 +672,12 @@ export default function SchedulesPage() {
                   className="sr-only"
                   htmlFor={`${key}-${timeIndex}-end`}
                 >
-                  Fim de {label.toLowerCase()}
+                  {sc.endOf.replace("{day}", sc.daysLower[key])}
                 </label>
 
                 <select
                   id={`${key}-${timeIndex}-end`}
-                  aria-label={`Hora de fim, ${label}`}
+                  aria-label={`${sc.endTime}, ${label}`}
                   value={time.end || ""}
                   onChange={(event) =>
                     updateTime(
@@ -686,7 +691,7 @@ export default function SchedulesPage() {
                   required
                   className="h-11 min-w-0 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
                 >
-                  <option value="">Fim</option>
+                  <option value="">{sc.end}</option>
 
                   {endOptions.map((option) => (
                     <option key={option} value={option}>
@@ -705,9 +710,9 @@ export default function SchedulesPage() {
                     )
                   }
                   className="h-9 w-9 rounded-lg text-red-600 hover:bg-red-50"
-                  aria-label={`Remover horário ${
-                    timeIndex + 1
-                  } de ${label}`}
+                  aria-label={sc.removeTime
+                    .replace("{index}", timeIndex + 1)
+                    .replace("{day}", label)}
                 >
                   ✕
                 </button>
@@ -722,9 +727,9 @@ export default function SchedulesPage() {
     <section className="border-t border-gray-200 pt-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-semibold text-gray-800">Exceções</h3>
+          <h3 className="font-semibold text-gray-800">{sc.exceptions}</h3>
           <p className="text-sm text-gray-500">
-            Feche este horário durante férias, obras ou outros períodos.
+            {sc.exceptionsHint}
           </p>
         </div>
         <button
@@ -732,12 +737,12 @@ export default function SchedulesPage() {
           onClick={addException}
           className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-100"
         >
-          + Adicionar exceção
+          {`+ ${sc.addException}`}
         </button>
       </div>
 
       {schedule.exceptions.length === 0 ? (
-        <p className="text-sm text-gray-500">Sem exceções definidas.</p>
+        <p className="text-sm text-gray-500">{sc.noExceptions}</p>
       ) : (
         <div className="space-y-3">
           {schedule.exceptions.map((exception, exceptionIndex) => (
@@ -750,7 +755,7 @@ export default function SchedulesPage() {
                   className="mb-1 block text-sm text-gray-600"
                   htmlFor={`exception-${exceptionIndex}-start`}
                 >
-                  Data de início
+                  {sc.startDate}
                 </label>
                 <input
                   id={`exception-${exceptionIndex}-start`}
@@ -774,7 +779,7 @@ export default function SchedulesPage() {
                   className="mb-1 block text-sm text-gray-600"
                   htmlFor={`exception-${exceptionIndex}-end`}
                 >
-                  Data de fim
+                  {sc.endDate}
                 </label>
                 <input
                   id={`exception-${exceptionIndex}-end`}
@@ -798,7 +803,7 @@ export default function SchedulesPage() {
                   className="mb-1 block text-sm text-gray-600"
                   htmlFor={`exception-${exceptionIndex}-reason`}
                 >
-                  Motivo
+                  {sc.reason}
                 </label>
                 <input
                   id={`exception-${exceptionIndex}-reason`}
@@ -812,7 +817,7 @@ export default function SchedulesPage() {
                     )
                   }
                   maxLength={200}
-                  placeholder="Ex.: Férias"
+                  placeholder={sc.reasonPlaceholder}
                   required
                   className="h-11 w-full min-w-0 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
                 />
@@ -822,7 +827,7 @@ export default function SchedulesPage() {
                 type="button"
                 onClick={() => removeException(exceptionIndex)}
                 className="h-11 rounded-lg px-3 text-red-600 hover:bg-red-50"
-                aria-label={`Remover exceção ${exceptionIndex + 1}`}
+                aria-label={`${sc.removeException} ${exceptionIndex + 1}`}
               >
                 ✕
               </button>
@@ -840,7 +845,7 @@ export default function SchedulesPage() {
       disabled={isSaving}
       className="rounded-lg bg-gray-200 px-4 py-2 hover:bg-gray-300"
     >
-      Cancelar
+      {t.geral.buttons.cancel}
     </button>
 
     <button
@@ -853,10 +858,10 @@ export default function SchedulesPage() {
       }`}
     >
       {isSaving
-        ? "A guardar..."
+        ? t.geral.buttons.saving
         : editingId
-          ? "Guardar"
-          : "Criar"}
+          ? t.geral.crud.save
+          : t.geral.crud.create}
     </button>
   </div>
 </form>
@@ -865,7 +870,7 @@ export default function SchedulesPage() {
       )}
       {showModal && showBulkReplicateModal && (
         <BulkReplicateModal
-          days={DAYS}
+          days={days}
           onClose={() => setShowBulkReplicateModal(false)}
           onConfirm={replicateFirstDayToDays}
         />

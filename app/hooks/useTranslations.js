@@ -15,8 +15,10 @@ export function useTranslations() {
 
   useEffect(() => {
     function updateLanguage() {
-      const lang = Number(localStorage.getItem("lang"));
+      const storedLang = localStorage.getItem("lang");
+      const lang = storedLang == null ? 1 : Number(storedLang);
 
+      // 1 = português; qualquer outro idioma usa inglês
       setLocale(lang === 1 ? 1 : 2);
     }
 

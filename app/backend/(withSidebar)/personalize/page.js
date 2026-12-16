@@ -4,8 +4,12 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Topbar from "@/components/layout/Topbar";
 import { LuImage, LuRefreshCw, LuUpload, LuX } from "react-icons/lu";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export default function PersonalizePage() {
+  const t = useTranslations();
+  const ps = t.backend.personalize;
+  const ip = t.backend.imagePicker;
   const [form, setForm] = useState({
     page_model: 1,
     primary_color: "#ef4444",
@@ -141,7 +145,7 @@ export default function PersonalizePage() {
 
       if (!response.ok) {
         throw new Error(
-          data.error || "Não foi possível carregar o arquivo de imagens."
+          data.error || ip.loadError
         );
       }
 
@@ -149,7 +153,7 @@ export default function PersonalizePage() {
     } catch (error) {
       console.error(error);
       setImageLibraryError(
-        error.message || "Não foi possível carregar o arquivo de imagens."
+        error.message || ip.loadError
       );
     } finally {
       setIsLoadingImageLibrary(false);
@@ -192,17 +196,17 @@ export default function PersonalizePage() {
     });
 
     setSaving(false);
-    alert("Guardado com sucesso!");
+    alert(ps.saved);
   }
 
   if (loading) {
-    return <div className="p-6">A carregar...</div>;
+    return <div className="p-6">{t.geral.loading}</div>;
   }
 
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-      <Topbar title="Personalização" />
+      <Topbar title={t.sidebar.personalize} />
       </div>
 
       <div className="p-6 max-w-4xl mx-auto">
@@ -212,27 +216,27 @@ export default function PersonalizePage() {
         >
 
           {/* PAGE MODEL */}
-          <Section title="Layout">
+          <Section title={ps.layout}>
             <select
               name="page_model"
               value={String(form.page_model)}
               onChange={handleChange}
               className="input"
             >
-              <option value="1">Lista</option>
-              <option value="2">Galeria</option>
+              <option value="1">{ps.list}</option>
+              <option value="2">{ps.gallery}</option>
             </select>
           </Section>
 
           {/* COLORS */}
-          <Section title="Cores">
+          <Section title={ps.colors}>
             <div className="grid grid-cols-2 gap-4">
               {[
-                ["primary_color", "Primária"],
-                ["secondary_color", "Secundária"],
-                ["background_color", "Background"],
-                ["foreground_color", "Texto"],
-                ["icon_color", "Ícones"],
+                ["primary_color", ps.primary],
+                ["secondary_color", ps.secondary],
+                ["background_color", ps.background],
+                ["foreground_color", ps.text],
+                ["icon_color", ps.icons],
               ].map(([key, label]) => (
                 <div key={key}>
                   <label className="label">{label}</label>
@@ -248,40 +252,40 @@ export default function PersonalizePage() {
               ))}
             </div>
           </Section>
-          <Section title="Barra de navegação">
+          <Section title={ps.navBar}>
             <div className="grid grid-cols-2 gap-4">
               <div>
-             <label className="label">Texto da Barra</label>
+             <label className="label">{ps.barText}</label>
               <input
                 type="text"
                 name="bar_text"
                 value={form.bar_text}
                 onChange={handleChange}
-                placeholder="Nome do hotel ou mensagem personalizada"
+                placeholder={ps.barTextPlaceholder}
                 className="input"
                 />
               </div>
               <div>
-                <label className="label">Detalhes da barra</label>
+                <label className="label">{ps.barDetails}</label>
                 <input
                   type="text"
                   name="bar_text_details"
                   value={form.bar_text_details}
                   onChange={handleChange}
-                  placeholder="Nome do hotel ou mensagem personalizada"
+                  placeholder={ps.barTextPlaceholder}
                   className="input"
                   />
               </div>
             </div>
             </Section>
 
-<Section title="Detalhes da Barra">
+<Section title={ps.barDetails}>
 </Section>
 
-          <Section title="Política de Privacidade">
+          <Section title={ps.privacyPolicy}>
             <div>
               <label className="label" htmlFor="privacy_policy_link">
-                Link da política de privacidade
+                {ps.privacyPolicyLink}
               </label>
               <input
                 id="privacy_policy_link"
@@ -290,7 +294,7 @@ export default function PersonalizePage() {
                 value={form.privacy_policy_link}
                 onChange={handleChange}
                 maxLength={255}
-                placeholder="https://exemplo.com/politica-de-privacidade"
+                placeholder={ps.privacyPolicyPlaceholder}
                 className="input"
               />
             </div>
@@ -298,10 +302,10 @@ export default function PersonalizePage() {
 
           {/* GALLERY TEXT SETTINGS */}
           {form.page_model === 2 && (
-            <Section title="Texto dos Cards">
+            <Section title={ps.cardText}>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div className="space-y-2">
-                  <label className="label">Fonte do Texto</label>
+                  <label className="label">{ps.font}</label>
                   <select
                     name="card_text_font"
                     value={form.card_text_font}
@@ -344,7 +348,7 @@ export default function PersonalizePage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="label">Cor do Texto</label>
+                  <label className="label">{ps.textColor}</label>
                   <input
                     type="color"
                     name="card_text_color"
@@ -355,7 +359,7 @@ export default function PersonalizePage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="label">Tamanho do Texto</label>
+                  <label className="label">{ps.textSize}</label>
                   <input
                     type="number"
                     name="card_text_size"
@@ -372,7 +376,7 @@ export default function PersonalizePage() {
 
           {/* CARD COLORS */}
           {form.page_model === 2 && (
-            <Section title="Cores dos Cards">
+            <Section title={ps.cardColors}>
               <div className="flex flex-wrap gap-3">
                 {form.card_colors.map((color, i) => (
                   <div key={i} className="flex items-center gap-2">
@@ -401,14 +405,14 @@ export default function PersonalizePage() {
                 onClick={addCardColor}
                 className="btn-secondary mt-3"
               >
-                + Adicionar cor
+                {`+ ${ps.addColor}`}
               </button>
             </Section>
           )}
 
           {/* BACKGROUND */}
           {form.page_model === 1 && (
-            <Section title="Imagem de Fundo">
+            <Section title={ps.backgroundImage}>
               <ImageUpload
                 value={form.background_image}
                 onUpload={(file) =>
@@ -423,7 +427,7 @@ export default function PersonalizePage() {
           )}
 
           {/* LOGO */}
-          <Section title="Logo">
+          <Section title={ps.logo}>
             <ImageUpload
               value={form.logo}
               onUpload={(file) => uploadImage(file, "logo")}
@@ -438,7 +442,7 @@ export default function PersonalizePage() {
             className="btn-primary"
             style={{ background: form.primary_color }}
           >
-            {saving ? "A guardar..." : "Guardar alterações"}
+            {saving ? t.geral.buttons.saving : ps.saveChanges}
           </button>
 
         </form>
@@ -458,11 +462,11 @@ export default function PersonalizePage() {
                   id="personalize-image-library-title"
                   className="text-lg font-semibold text-gray-900"
                 >
-                  Escolher do arquivo de imagens
+                  {ip.title}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Selecione a imagem para{" "}
-                  {imageLibraryField === "logo" ? "o logótipo" : "o fundo"}.
+                  {ps.pickerHint}{" "}
+                  {imageLibraryField === "logo" ? ps.theLogo : ps.theBackground}.
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -470,7 +474,7 @@ export default function PersonalizePage() {
                   type="button"
                   onClick={() => openImageLibrary(imageLibraryField)}
                   disabled={isLoadingImageLibrary}
-                  aria-label="Atualizar arquivo de imagens"
+                  aria-label={ip.refresh}
                   className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 disabled:opacity-50"
                 >
                   <LuRefreshCw
@@ -484,7 +488,7 @@ export default function PersonalizePage() {
                     setShowImageLibrary(false);
                     setImageLibraryField(null);
                   }}
-                  aria-label="Fechar arquivo de imagens"
+                  aria-label={ip.close}
                   className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
                 >
                   <LuX aria-hidden="true" className="h-5 w-5" />
@@ -497,7 +501,7 @@ export default function PersonalizePage() {
                 type="search"
                 value={imageLibrarySearch}
                 onChange={(event) => setImageLibrarySearch(event.target.value)}
-                placeholder="Pesquisar imagens..."
+                placeholder={ip.search}
                 className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500"
               />
 
@@ -507,15 +511,15 @@ export default function PersonalizePage() {
                 </p>
               ) : isLoadingImageLibrary ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  A carregar imagens...
+                  {t.backend.imageLibrary.loading}
                 </p>
               ) : imageLibrary.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Não existem imagens no arquivo.
+                  {ip.empty}
                 </p>
               ) : filteredLibraryImages.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Nenhuma imagem corresponde à pesquisa.
+                  {ip.noMatch}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
@@ -564,12 +568,14 @@ function Section({ title, children }) {
 }
 
 function ImageUpload({ value, onUpload, onRemove, onChooseFromLibrary }) {
+  const t = useTranslations();
+  const ip = t.backend.imagePicker;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
         <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50">
           <LuUpload aria-hidden="true" className="h-4 w-4" />
-          Carregar imagem
+          {ip.upload}
           <input
             type="file"
             accept=".png,.jpg,.jpeg,.webp,image/*"
@@ -579,7 +585,7 @@ function ImageUpload({ value, onUpload, onRemove, onChooseFromLibrary }) {
               if (!file) return;
 
               if (file.size > 850 * 1024) {
-                alert("A imagem não pode exceder 850 KB.");
+                alert(ip.tooLarge);
                 event.target.value = "";
                 return;
               }
@@ -595,11 +601,11 @@ function ImageUpload({ value, onUpload, onRemove, onChooseFromLibrary }) {
           className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50"
         >
           <LuImage aria-hidden="true" className="h-4 w-4" />
-          Escolher do arquivo
+          {ip.chooseFromLibrary}
         </button>
       </div>
       <p className="text-xs text-gray-500">
-        PNG, JPG, JPEG ou WEBP. Upload até 850 KB.
+        {ip.formats}
       </p>
 
       {value && (
@@ -615,7 +621,7 @@ function ImageUpload({ value, onUpload, onRemove, onChooseFromLibrary }) {
         >
           <Image
             src={value}
-            alt="Pré-visualização da imagem"
+            alt={ip.preview}
             width={400}
             height={240}
             unoptimized
@@ -653,7 +659,7 @@ function ImageUpload({ value, onUpload, onRemove, onChooseFromLibrary }) {
               px-3 py-2
             "
           >
-            Imagem carregada
+            {ip.uploaded}
           </div>
         </div>
       )}

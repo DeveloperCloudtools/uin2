@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import Topbar from "@/components/layout/Topbar";
 import { FaPencilAlt } from "react-icons/fa";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 const emptyForm = {
   name: "",
@@ -25,18 +26,19 @@ const emptyForm = {
   },
 };
 
+// O segundo valor é a chave da tradução (t.backend.roles.actions / t.sidebar)
 const permissionActions = [
-  ["view", "Ver"],
-  ["insert", "Inserir"],
-  ["edit", "Editar"],
-  ["delete", "Apagar"],
+  ["view", "view"],
+  ["insert", "insert"],
+  ["edit", "edit"],
+  ["delete", "delete"],
 ];
 
 const conditionFields = [
-  ["area", "Áreas"],
-  ["outlet", "Outlets"],
-  ["menu", "Menus"],
-  ["submenu", "Submenus"],
+  ["area", "areas"],
+  ["outlet", "outlets"],
+  ["menu", "menus"],
+  ["submenu", "submenus"],
 ];
 
 async function getErrorMessage(response, fallback) {
@@ -45,6 +47,8 @@ async function getErrorMessage(response, fallback) {
 }
 
 export default function PlansPage() {
+  const t = useTranslations();
+  const pl = t.backend.plans;
   const { data: session, status } = useSession();
   const isSuperAdmin = session?.user?.isSuperAdmin === true;
   const [plans, setPlans] = useState([]);
@@ -65,14 +69,14 @@ export default function PlansPage() {
     ]);
     if (!plansResponse.ok) {
       throw new Error(
-        await getErrorMessage(plansResponse, "Não foi possível carregar os planos.")
+        await getErrorMessage(plansResponse, pl.loadError)
       );
     }
     if (!permissionsResponse.ok) {
       throw new Error(
         await getErrorMessage(
           permissionsResponse,
-          "Não foi possível carregar as permissões."
+          t.backend.permissions.loadError
         )
       );
     }
@@ -131,7 +135,7 @@ export default function PlansPage() {
       const response = await fetch(`/api/plans/${plan.plan_id}`);
       if (!response.ok) {
         throw new Error(
-          await getErrorMessage(response, "Não foi possível carregar o plano.")
+          await getErrorMessage(response, pl.loadOneError)
         );
       }
       const planDetails = await response.json();
@@ -252,7 +256,7 @@ export default function PlansPage() {
     event.preventDefault();
     if (!form.name.trim()) {
       setModalTab("details");
-      setError("O nome do plano é obrigatório.");
+      setError(pl.nameRequired);
       return;
     }
 
@@ -266,7 +270,7 @@ export default function PlansPage() {
       });
       if (!response.ok) {
         throw new Error(
-          await getErrorMessage(response, "Não foi possível guardar o plano.")
+          await getErrorMessage(response, pl.saveError)
         );
       }
 
@@ -300,8 +304,8 @@ export default function PlansPage() {
   if (status === "loading" || loading) {
     return (
       <div className="-mx-6 -mt-6">
-        <Topbar title="Planos" />
-        <div className="p-6">A carregar...</div>
+        <Topbar title={t.sidebar.plans} />
+        <div className="p-6">{t.geral.loading}</div>
       </div>
     );
   }
@@ -309,10 +313,10 @@ export default function PlansPage() {
   if (!isSuperAdmin) {
     return (
       <div className="-mx-6 -mt-6">
-        <Topbar title="Planos" />
+        <Topbar title={t.sidebar.plans} />
         <div className="p-6">
           <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700">
-            Esta página é apenas para SuperAdmin.
+            {pl.superAdminOnly}
           </p>
         </div>
       </div>
@@ -321,14 +325,14 @@ export default function PlansPage() {
 
   return (
     <div className="-mx-6 -mt-6">
-      <Topbar title="Planos" />
+      <Topbar title={t.sidebar.plans} />
       <div className="p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Pesquisar planos..."
+            placeholder={pl.search}
             className="h-10 w-full max-w-sm rounded-lg border border-gray-300 px-3"
           />
         </div>
@@ -344,10 +348,10 @@ export default function PlansPage() {
             <thead className="bg-gray-50 text-xs uppercase text-gray-500">
               <tr>
                 <th className="p-4">ID</th>
-                <th className="p-4">Nome</th>
-                <th className="p-4">Preço</th>
-                <th className="p-4">Estado</th>
-                <th className="p-4 text-right">Ações</th>
+                <th className="p-4">{t.geral.crud.name}</th>
+                <th className="p-4">{pl.price}</th>
+                <th className="p-4">{t.geral.crud.status}</th>
+                <th className="p-4 text-right">{t.geral.crud.actions}</th>
               </tr>
             </thead>
             <tbody>
@@ -364,14 +368,14 @@ export default function PlansPage() {
                         }).format(Number(plan.price))}
                   </td>
                   <td className="p-4">
-                    {plan.is_active ? "Ativo" : "Inativo"}
+                    {plan.is_active ? t.geral.crud.active : t.geral.crud.inactive}
                   </td>
                   <td className="p-4">
                     <div className="flex justify-end">
                       <button
                         type="button"
                         onClick={() => openEdit(plan)}
-                        aria-label={`Editar plano ${plan.name}`}
+                        aria-label={`${pl.edit} ${plan.name}`}
                         className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300"
                       >
                         <FaPencilAlt size={14} />
@@ -383,7 +387,7 @@ export default function PlansPage() {
               {filteredPlans.length === 0 && (
                 <tr>
                   <td colSpan={5} className="p-6 text-center text-gray-500">
-                    Não existem planos.
+                    {pl.empty}
                   </td>
                 </tr>
               )}
@@ -397,12 +401,12 @@ export default function PlansPage() {
               onSubmit={handleSubmit}
               className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
             >
-              <h2 className="mb-4 text-lg font-semibold">Editar plano</h2>
-              <div role="tablist" aria-label="Dados do plano" className="mb-4 flex border-b border-gray-200">
+              <h2 className="mb-4 text-lg font-semibold">{pl.edit}</h2>
+              <div role="tablist" aria-label={pl.data} className="mb-4 flex border-b border-gray-200">
                 {[
-                  ["details", "Detalhes"],
-                  ["permissions", "Permissões"],
-                  ["conditions", "Condições"],
+                  ["details", t.backend.roles.details],
+                  ["permissions", t.sidebar.permissions],
+                  ["conditions", pl.conditions],
                 ].map(([tab, label]) => (
                   <button
                     key={tab}
@@ -431,7 +435,7 @@ export default function PlansPage() {
                 className="grid gap-4 sm:grid-cols-2"
               >
                 <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
-                  Nome
+                  {t.geral.crud.name}
                   <input
                     name="name"
                     value={form.name}
@@ -442,7 +446,7 @@ export default function PlansPage() {
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
-                  Descrição
+                  {t.geral.crud.description}
                   <textarea
                     name="description"
                     value={form.description}
@@ -452,7 +456,7 @@ export default function PlansPage() {
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm font-medium">
-                  Preço
+                  {pl.price}
                   <input
                     name="price"
                     type="number"
@@ -464,7 +468,7 @@ export default function PlansPage() {
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm font-medium">
-                  Moeda
+                  {pl.currency}
                   <input
                     name="currency"
                     value={form.currency}
@@ -475,7 +479,7 @@ export default function PlansPage() {
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-sm font-medium">
-                  Ordem
+                  {t.geral.crud.order}
                   <input
                     name="display_order"
                     type="number"
@@ -495,7 +499,7 @@ export default function PlansPage() {
                     onChange={handleChange}
                     className="h-4 w-4"
                   />
-                  Plano ativo
+                  {pl.activePlan}
                 </label>
               </section>
 
@@ -506,7 +510,7 @@ export default function PlansPage() {
                 hidden={modalTab !== "permissions"}
               >
                 {Object.entries(permissionGroups).length === 0 ? (
-                  <p className="text-sm text-gray-500">Não existem permissões disponíveis.</p>
+                  <p className="text-sm text-gray-500">{t.backend.roles.noPermissions}</p>
                 ) : (
                   <div className="flex flex-col gap-2">
                     {Object.entries(permissionGroups).map(([module, group]) => (
@@ -518,10 +522,10 @@ export default function PlansPage() {
                           <table className="w-full min-w-[36rem] text-sm">
                             <thead className="bg-gray-50 text-left text-xs text-gray-600">
                               <tr>
-                                <th className="px-3 py-2">Permissão</th>
+                                <th className="px-3 py-2">{t.backend.roles.permission}</th>
                                 {permissionActions.map(([, label]) => (
                                   <th key={label} className="px-3 py-2 text-center">
-                                    {label}
+                                    {t.backend.roles.actions[label]}
                                   </th>
                                 ))}
                               </tr>
@@ -539,7 +543,7 @@ export default function PlansPage() {
                                     <td key={action} className="px-3 py-3 text-center">
                                       <input
                                         type="checkbox"
-                                        aria-label={`${label}: ${permission.name}`}
+                                        aria-label={`${t.backend.roles.actions[label]}: ${permission.name}`}
                                         checked={isPermissionEnabled(permission.Id, action)}
                                         onChange={() =>
                                           togglePermission(permission.Id, action)
@@ -568,7 +572,7 @@ export default function PlansPage() {
               >
                 {conditionFields.map(([key, label]) => (
                   <div key={key} className="rounded-lg border border-gray-200 p-4">
-                    <p className="mb-3 font-medium text-gray-800">{label}</p>
+                    <p className="mb-3 font-medium text-gray-800">{t.sidebar[label]}</p>
                     <label className="mb-3 flex items-center gap-2 text-sm text-gray-700">
                       <input
                         name={`${key}_unlimited`}
@@ -577,10 +581,10 @@ export default function PlansPage() {
                         onChange={handleConditionChange}
                         className="h-4 w-4"
                       />
-                      Ilimitado
+                      {pl.unlimited}
                     </label>
                     <label className="flex flex-col gap-1 text-sm text-gray-700">
-                      Limite ativo
+                      {pl.activeLimit}
                       <input
                         name={`${key}_limit`}
                         type="number"
@@ -612,14 +616,14 @@ export default function PlansPage() {
                   disabled={saving}
                   className="rounded-lg bg-gray-200 px-4 py-2"
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="rounded-lg bg-red-500 px-4 py-2 text-white disabled:bg-red-300"
                 >
-                  {saving ? "A guardar..." : "Guardar"}
+                  {saving ? t.geral.buttons.saving : t.geral.crud.save}
                 </button>
               </div>
             </form>

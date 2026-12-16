@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
 import { FiEye, FiEyeOff, FiX } from "react-icons/fi";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 const languages = [
   [1, "Português 1"],
@@ -43,6 +44,7 @@ const emptyChatbotSettings = {
   staychatWebhook: "",
 };
 
+// Títulos e rótulos em português; o texto mostrado vem de t.backend.advancedConfigurations
 const staychatCampaignSections = [
   [
     "Produtos",
@@ -103,7 +105,7 @@ function groupItemsByOutlet(items) {
     const key = item.outlet_id ?? `sem-outlet-${item.outlet_item_id}`;
     const group = groups.get(key) || {
       key,
-      title: item.outlet_name || "Outlet sem nome",
+      title: item.outlet_name || "",
       items: new Map(),
     };
     group.items.set(item.outlet_item_id, item);
@@ -117,6 +119,18 @@ function groupItemsByOutlet(items) {
 }
 
 export default function AdvancedConfigurationsPage() {
+  const t = useTranslations();
+  const ac = t.backend.advancedConfigurations;
+  // Versões traduzidas das secções e campos de campanha (o itemType mantém o valor da API)
+  const campaignSections = staychatCampaignSections.map(
+    ([title, itemType, fields]) => [
+      ac.campaignSections[title] ?? title,
+      itemType,
+      fields.map(([field, label]) => [field, ac.campaignFields[field] ?? label]),
+    ]
+  );
+  const campaignFields = campaignSections.flatMap(([, , fields]) => fields);
+  const itemTypeLabel = (itemType) => ac.itemTypes[itemType] ?? itemType;
   const [settings, setSettings] = useState(emptySettings);
   const [templates, setTemplates] = useState([]);
   const [templateForm, setTemplateForm] = useState(emptyTemplate);
@@ -175,7 +189,7 @@ export default function AdvancedConfigurationsPage() {
         ]);
 
         if (!campaignsResponse.ok) {
-          throw new Error("Não foi possível carregar as campanhas Staychat.");
+          throw new Error(ac.errors.loadCampaigns);
         }
 
         const settingsData = await settingsResponse.json();
@@ -202,7 +216,7 @@ export default function AdvancedConfigurationsPage() {
         setStaychatCampaigns(Array.isArray(campaignsData) ? campaignsData : []);
       } catch (error) {
         setMessageType("error");
-        setMessage("Não foi possível carregar as configurações.");
+        setMessage(ac.errors.loadSettings);
       } finally {
         setLoading(false);
       }
@@ -257,7 +271,7 @@ export default function AdvancedConfigurationsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível guardar a configuração.");
+        throw new Error(data.error || ac.errors.saveSettings);
       }
 
       setSettings((current) => ({
@@ -272,11 +286,11 @@ export default function AdvancedConfigurationsPage() {
       }));
 
       setMessageType("success");
-      setMessage("Configuração de email guardada com sucesso.");
+      setMessage(ac.messages.emailSaved);
     } catch (error) {
       setMessageType("error");
       setMessage(
-        error.message || "Não foi possível guardar a configuração."
+        error.message || ac.errors.saveSettings
       );
     } finally {
       setSavingSettings(false);
@@ -323,11 +337,11 @@ export default function AdvancedConfigurationsPage() {
       resetTemplateForm();
 
       setMessageType("success");
-      setMessage("Modelo de email guardado.");
+      setMessage(ac.messages.templateSaved);
     } catch (error) {
       setMessageType("error");
       setMessage(
-        error.message || "Não foi possível guardar o modelo."
+        error.message || ac.errors.saveTemplate
       );
     } finally {
       setSavingTemplate(false);
@@ -352,16 +366,16 @@ export default function AdvancedConfigurationsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível guardar a configuração dos chatbots.");
+        throw new Error(data.error || ac.errors.saveChatbots);
       }
 
       setChatbotSettings(toChatbotFormSettings(data));
       setMessageType("success");
-      setMessage("Configuração dos chatbots guardada com sucesso.");
+      setMessage(ac.messages.chatbotsSaved);
     } catch (error) {
       setMessageType("error");
       setMessage(
-        error.message || "Não foi possível guardar a configuração dos chatbots."
+        error.message || ac.errors.saveChatbots
       );
     } finally {
       setSavingChatbotSettings(false);
@@ -409,7 +423,7 @@ export default function AdvancedConfigurationsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível guardar a campanha Staychat.");
+        throw new Error(data.error || ac.errors.saveCampaign);
       }
 
       setStaychatCampaigns((current) =>
@@ -423,11 +437,11 @@ export default function AdvancedConfigurationsPage() {
       );
       resetCampaignForm();
       setMessageType("success");
-      setMessage("Campanha Staychat guardada com sucesso.");
+      setMessage(ac.messages.campaignSaved);
     } catch (error) {
       setMessageType("error");
       setMessage(
-        error.message || "Não foi possível guardar a campanha Staychat."
+        error.message || ac.errors.saveCampaign
       );
     } finally {
       setSavingStaychatCampaigns(false);
@@ -435,7 +449,7 @@ export default function AdvancedConfigurationsPage() {
   }
 
   async function deleteStaychatCampaign(id) {
-    if (!window.confirm("Eliminar esta campanha Staychat?")) return;
+    if (!window.confirm(ac.confirmDeleteCampaign)) return;
 
     try {
       const response = await fetch(`/api/staychatCampaigns/${id}`, {
@@ -444,7 +458,7 @@ export default function AdvancedConfigurationsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível eliminar a campanha.");
+        throw new Error(data.error || ac.errors.deleteCampaign);
       }
 
       setStaychatCampaigns((current) =>
@@ -452,10 +466,10 @@ export default function AdvancedConfigurationsPage() {
       );
       if (editingStaychatCampaignId === id) resetCampaignForm();
       setMessageType("success");
-      setMessage("Campanha Staychat eliminada.");
+      setMessage(ac.messages.campaignDeleted);
     } catch (error) {
       setMessageType("error");
-      setMessage(error.message || "Não foi possível eliminar a campanha.");
+      setMessage(error.message || ac.errors.deleteCampaign);
     }
   }
 
@@ -518,11 +532,11 @@ export default function AdvancedConfigurationsPage() {
   async function loadMassUpdateItems() {
     const selectedFields = Object.keys(selectedMassCampaigns);
     if (selectedFields.length === 0) {
-      setMassUpdateError("Selecione pelo menos uma campanha.");
+      setMassUpdateError(ac.errors.selectCampaign);
       return;
     }
     if (selectedFields.some((field) => !selectedMassCampaigns[field])) {
-      setMassUpdateError("Selecione a campanha a associar a cada estado ativo.");
+      setMassUpdateError(ac.errors.selectCampaignPerStatus);
       return;
     }
 
@@ -534,7 +548,7 @@ export default function AdvancedConfigurationsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível carregar os itens Staychat.");
+        throw new Error(data.error || ac.errors.loadItems);
       }
 
       setMassUpdateItems(Array.isArray(data) ? data : []);
@@ -542,7 +556,7 @@ export default function AdvancedConfigurationsPage() {
       setMassUpdateStep("items");
     } catch (error) {
       setMassUpdateError(
-        error.message || "Não foi possível carregar os itens Staychat."
+        error.message || ac.errors.loadItems
       );
     } finally {
       setLoadingMassUpdateItems(false);
@@ -573,7 +587,7 @@ export default function AdvancedConfigurationsPage() {
 
   async function applyMassUpdate() {
     if (selectedMassItemIds.length === 0) {
-      setMassUpdateError("Selecione pelo menos um item.");
+      setMassUpdateError(ac.errors.selectItem);
       return;
     }
 
@@ -589,7 +603,7 @@ export default function AdvancedConfigurationsPage() {
     );
     if (!hasMatchingCampaign) {
       setMassUpdateError(
-        "As campanhas selecionadas não correspondem ao tipo dos itens selecionados."
+        ac.errors.typeMismatch
       );
       return;
     }
@@ -616,7 +630,7 @@ export default function AdvancedConfigurationsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível atualizar as campanhas.");
+        throw new Error(data.error || ac.errors.updateCampaigns);
       }
 
       setShowMassUpdateModal(false);
@@ -656,11 +670,14 @@ export default function AdvancedConfigurationsPage() {
       );
       setMessageType("success");
       setMessage(
-        `Campanhas atualizadas em ${data.updatedCount} ${data.updatedCount === 1 ? "item" : "itens"}.`
+        (data.updatedCount === 1 ? ac.messages.updatedOne : ac.messages.updatedMany).replace(
+              "{count}",
+              data.updatedCount
+            )
       );
     } catch (error) {
       setMassUpdateError(
-        error.message || "Não foi possível atualizar as campanhas."
+        error.message || ac.errors.updateCampaigns
       );
     } finally {
       setSavingMassUpdate(false);
@@ -681,14 +698,14 @@ export default function AdvancedConfigurationsPage() {
 
       if (!response.ok) {
         throw new Error(
-          data.error || "Não foi possível carregar os itens com campanhas ativas."
+          data.error || ac.errors.loadActiveItems
         );
       }
 
       setMassCleanupItems(Array.isArray(data) ? data : []);
     } catch (error) {
       setMassCleanupError(
-        error.message || "Não foi possível carregar os itens com campanhas ativas."
+        error.message || ac.errors.loadActiveItems
       );
     } finally {
       setLoadingMassCleanupItems(false);
@@ -719,7 +736,7 @@ export default function AdvancedConfigurationsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível limpar as campanhas.");
+        throw new Error(data.error || ac.errors.cleanup);
       }
 
       setShowMassCleanupModal(false);
@@ -762,7 +779,7 @@ export default function AdvancedConfigurationsPage() {
       );
     } catch (error) {
       setMassCleanupError(
-        error.message || "Não foi possível limpar as campanhas."
+        error.message || ac.errors.cleanup
       );
     } finally {
       setSavingMassCleanup(false);
@@ -780,13 +797,13 @@ export default function AdvancedConfigurationsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível carregar os itens Staychat.");
+        throw new Error(data.error || ac.errors.loadItems);
       }
 
       setAssociationItems(Array.isArray(data) ? data : []);
     } catch (error) {
       setAssociationItemsError(
-        error.message || "Não foi possível carregar os itens Staychat."
+        error.message || ac.errors.loadItems
       );
     } finally {
       setLoadingAssociationItems(false);
@@ -835,9 +852,9 @@ export default function AdvancedConfigurationsPage() {
     );
     if (missingCampaign) {
       const label =
-        staychatCampaignFields.find(([field]) => field === missingCampaign[0])?.[1] ||
+        campaignFields.find(([field]) => field === missingCampaign[0])?.[1] ||
         missingCampaign[0];
-      setItemCampaignError(`Selecione uma campanha para "${label}".`);
+      setItemCampaignError(ac.errors.selectCampaignFor.replace("{label}", label));
       return;
     }
 
@@ -864,7 +881,7 @@ export default function AdvancedConfigurationsPage() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Não foi possível guardar as campanhas do item.");
+        throw new Error(data.error || ac.errors.saveItemCampaigns);
       }
 
       setAssociationItems((current) =>
@@ -883,10 +900,10 @@ export default function AdvancedConfigurationsPage() {
       );
       setEditingCampaignItem(null);
       setMessageType("success");
-      setMessage("Campanhas do item guardadas com sucesso.");
+      setMessage(ac.messages.itemCampaignsSaved);
     } catch (error) {
       setItemCampaignError(
-        error.message || "Não foi possível guardar as campanhas do item."
+        error.message || ac.errors.saveItemCampaigns
       );
     } finally {
       setSavingItemCampaigns(false);
@@ -912,7 +929,7 @@ export default function AdvancedConfigurationsPage() {
   }
 
   async function deleteTemplate(id) {
-    if (!window.confirm("Eliminar este modelo de email?")) return;
+    if (!window.confirm(ac.confirmDeleteTemplate)) return;
 
     const response = await fetch(`/api/emailTemplates/${id}`, {
       method: "DELETE",
@@ -920,7 +937,7 @@ export default function AdvancedConfigurationsPage() {
 
     if (!response.ok) {
       setMessageType("error");
-      setMessage("Não foi possível eliminar o modelo.");
+      setMessage(ac.errors.deleteTemplate);
       return;
     }
 
@@ -935,7 +952,7 @@ export default function AdvancedConfigurationsPage() {
     }
 
     setMessageType("success");
-    setMessage("Modelo de email eliminado.");
+    setMessage(ac.messages.templateDeleted);
   }
 
   function resetTemplateForm() {
@@ -948,7 +965,7 @@ export default function AdvancedConfigurationsPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50">
         <div className="text-sm text-gray-500">
-          A carregar...
+          {t.geral.loading}
         </div>
       </div>
     );
@@ -957,7 +974,7 @@ export default function AdvancedConfigurationsPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Configurações avançadas" />
+        <Topbar title={ac.title} />
       </div>
 
       <main className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
@@ -975,8 +992,8 @@ export default function AdvancedConfigurationsPage() {
 
         <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
           <SectionTitle
-            title="Configuração de email"
-            description="Defina o servidor utilizado para enviar mensagens da aplicação."
+            title={ac.email.title}
+            description={ac.email.description}
           />
 
           <form
@@ -984,7 +1001,7 @@ export default function AdvancedConfigurationsPage() {
             className="mt-5 grid gap-4 md:grid-cols-2"
           >
             <Field
-              label="Email de resposta"
+              label={ac.email.replyEmail}
               name="reply_email"
               type="email"
               value={settings.reply_email}
@@ -993,16 +1010,16 @@ export default function AdvancedConfigurationsPage() {
             />
 
             <Field
-              label="Palavra-passe"
+              label={t.geral.signValues.password}
               name="reply_password"
               type="password"
               value={settings.reply_password}
               onChange={updateSettings}
-              placeholder="Deixe vazio para manter a password atual"
+              placeholder={ac.email.passwordPlaceholder}
               autoComplete="new-password"
             />
             <Field
-              label="Servidor de envio"
+              label={ac.email.server}
               name="sending_server"
               value={settings.sending_server}
               onChange={updateSettings}
@@ -1010,7 +1027,7 @@ export default function AdvancedConfigurationsPage() {
             />
 
             <Field
-              label="Porta de envio"
+              label={ac.email.port}
               name="sending_port"
               type="number"
               value={settings.sending_port}
@@ -1045,7 +1062,7 @@ export default function AdvancedConfigurationsPage() {
               >
                 {savingSettings ? (
                   <>
-                    A guardar...
+                    {t.geral.buttons.saving}
                   </>
                 ) : (
                   <>
@@ -1060,7 +1077,7 @@ export default function AdvancedConfigurationsPage() {
                       <path d="M17 21v-8H7v8" />
                       <path d="M7 3v5h8" />
                     </svg>
-                    Guardar configuração
+                    {ac.saveConfiguration}
                   </>
                 )}
               </button>
@@ -1070,8 +1087,8 @@ export default function AdvancedConfigurationsPage() {
 
         <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm mt-3">
           <SectionTitle
-            title="Configuração dos chatbots"
-            description="Escolha o provider e preencha as respetivas credenciais de integração."
+            title={ac.chatbots.title}
+            description={ac.chatbots.description}
           />
 
           <form
@@ -1079,7 +1096,7 @@ export default function AdvancedConfigurationsPage() {
             className="mt-5 grid gap-4 md:grid-cols-2"
           >
             <SelectField
-              label="Provider"
+              label={ac.chatbots.provider}
               name="provider"
               value={chatbotSettings.provider}
               onChange={updateChatbotSettings}
@@ -1087,7 +1104,7 @@ export default function AdvancedConfigurationsPage() {
             />
 
             <CheckboxField
-              label="Configuração ativa"
+              label={ac.chatbots.active}
               name="active"
               checked={chatbotSettings.active}
               onChange={updateChatbotSettings}
@@ -1132,7 +1149,7 @@ export default function AdvancedConfigurationsPage() {
                   value={chatbotSettings.staychatWebhook}
                   onChange={updateChatbotSettings}
                   maxLength={150}
-                  placeholder="URL do webhook"
+                  placeholder={ac.chatbots.webhookPlaceholder}
                 />
               </>
             )}
@@ -1154,7 +1171,7 @@ export default function AdvancedConfigurationsPage() {
                       <path d="M17 21v-8H7v8" />
                       <path d="M7 3v5h8" />
                     </svg>
-                {savingChatbotSettings ? "A guardar..." : "Guardar configuração"}
+                {savingChatbotSettings ? t.geral.buttons.saving : ac.saveConfiguration}
               </button>
             </div>
           </form>
@@ -1164,21 +1181,21 @@ export default function AdvancedConfigurationsPage() {
           <section className="mt-3 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
             <div className="flex items-start justify-between gap-4">
               <SectionTitle
-                title="Campanhas Staychat"
-                description="Adicione e gira as campanhas Staychat disponíveis."
+                title={ac.campaigns.title}
+                description={ac.campaigns.description}
               />
               <button
                 type="button"
                 onClick={openAssociationModal}
                 className="shrink-0 rounded-xl border border-red-200 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50"
               >
-                Associar campanhas
+                {ac.campaigns.associate}
               </button>
             </div>
 
             <form onSubmit={saveStaychatCampaign} className="mt-5 grid gap-4 sm:grid-cols-2">
               <Field
-                label="Nome"
+                label={t.geral.crud.name}
                 name="campaign_name"
                 value={campaignForm.campaign_name}
                 onChange={updateCampaignForm}
@@ -1186,7 +1203,7 @@ export default function AdvancedConfigurationsPage() {
                 required
               />
               <Field
-                label="Campaign ID"
+                label={ac.campaigns.campaignId}
                 name="campaign_id"
                 value={campaignForm.campaign_id}
                 onChange={updateCampaignForm}
@@ -1201,7 +1218,7 @@ export default function AdvancedConfigurationsPage() {
                     disabled={savingStaychatCampaigns}
                     className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-60"
                   >
-                    Cancelar edição
+                    {ac.campaigns.cancelEdit}
                   </button>
                 )}
                 <button
@@ -1210,10 +1227,10 @@ export default function AdvancedConfigurationsPage() {
                   className="flex rounded-xl bg-gradient-to-r from-red-600 to-red-500 px-6 py-3 text-sm font-semibold text-white shadow-md shadow-red-200 transition hover:-translate-y-0.5 hover:from-red-700 hover:to-red-600 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {savingStaychatCampaigns
-                    ? "A guardar..."
+                    ? t.geral.buttons.saving
                     : editingStaychatCampaignId
-                      ? "Guardar alterações"
-                      : "Adicionar campanha"}
+                      ? t.backend.personalize.saveChanges
+                      : ac.campaigns.add}
                 </button>
               </div>
             </form>
@@ -1222,9 +1239,9 @@ export default function AdvancedConfigurationsPage() {
               <table className="w-full min-w-[560px] text-left text-sm">
                 <thead className="bg-gray-50 text-xs uppercase text-gray-500">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">Nome</th>
-                    <th className="px-4 py-3 font-semibold">Campaign ID</th>
-                    <th className="px-4 py-3 text-right font-semibold">Ações</th>
+                    <th className="px-4 py-3 font-semibold">{t.geral.crud.name}</th>
+                    <th className="px-4 py-3 font-semibold">{ac.campaigns.campaignId}</th>
+                    <th className="px-4 py-3 text-right font-semibold">{t.geral.crud.actions}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -1243,7 +1260,7 @@ export default function AdvancedConfigurationsPage() {
                             onClick={() => editStaychatCampaign(campaign)}
                             className="font-medium text-red-600 hover:text-red-700"
                           >
-                            Editar
+                            {t.geral.crud.edit}
                           </button>
                           <button
                             type="button"
@@ -1252,7 +1269,7 @@ export default function AdvancedConfigurationsPage() {
                             }
                             className="font-medium text-gray-500 hover:text-red-600"
                           >
-                            Eliminar
+                            {t.geral.crud.delete}
                           </button>
                         </div>
                       </td>
@@ -1261,7 +1278,7 @@ export default function AdvancedConfigurationsPage() {
                   {staychatCampaigns.length === 0 && (
                     <tr>
                       <td colSpan={3} className="px-4 py-8 text-center text-gray-500">
-                        Ainda não existem campanhas. Adicione a primeira acima.
+                        {ac.campaigns.empty}
                       </td>
                     </tr>
                   )}
@@ -1294,17 +1311,16 @@ export default function AdvancedConfigurationsPage() {
                     id="association-title"
                     className="text-lg font-semibold text-gray-900"
                   >
-                    Associar campanhas Staychat
+                    {ac.association.title}
                   </h2>
                   <p className="mt-1 text-sm text-gray-500">
-                    Edite as campanhas por item. Só são apresentados itens com
-                    envio Staychat ativo e tipo elegível.
+                    {ac.association.hint}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowAssociationModal(false)}
-                  aria-label="Fechar"
+                  aria-label={t.geral.buttons.close}
                   className="rounded-lg p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
                 >
                   <FiX aria-hidden="true" className="h-5 w-5" />
@@ -1320,11 +1336,11 @@ export default function AdvancedConfigurationsPage() {
               <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
                 {loadingAssociationItems ? (
                   <p className="py-10 text-center text-sm text-gray-500">
-                    A carregar itens...
+                    {ac.loadingItems}
                   </p>
                 ) : associationItems.length === 0 ? (
                   <p className="rounded-xl bg-gray-50 px-4 py-10 text-center text-sm text-gray-500">
-                    Não existem itens elegíveis com envio Staychat ativo.
+                    {ac.association.empty}
                   </p>
                 ) : (
                   <div className="space-y-4">
@@ -1334,7 +1350,7 @@ export default function AdvancedConfigurationsPage() {
                         className="overflow-hidden rounded-xl border border-gray-200"
                       >
                         <h3 className="bg-gray-50 px-4 py-3 text-sm font-semibold text-gray-800">
-                          {group.title}
+                          {group.title || ac.unnamedOutlet}
                         </h3>
                         <div className="divide-y divide-gray-100">
                           {group.items.map((item) => (
@@ -1344,13 +1360,13 @@ export default function AdvancedConfigurationsPage() {
                             >
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-medium text-gray-900">
-                                  {item.item_name || "Item sem nome"}
+                                  {item.item_name || ac.unnamedItem}
                                 </p>
                                 <p className="mt-0.5 text-xs text-gray-500">
-                                  {item.item_type}
+                                  {itemTypeLabel(item.item_type)}
                                   {item.activeCampaigns.length
-                                    ? ` · ${item.activeCampaigns.length} campanha(s) ativa(s)`
-                                    : " · sem campanhas ativas"}
+                                    ? ` · ${ac.activeCampaignsCount.replace("{count}", item.activeCampaigns.length)}`
+                                    : ` · ${ac.noActiveCampaigns}`}
                                 </p>
                               </div>
                               <button
@@ -1358,7 +1374,7 @@ export default function AdvancedConfigurationsPage() {
                                 onClick={() => openItemCampaignEditor(item)}
                                 className="shrink-0 rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
                               >
-                                Editar campanhas
+                                {ac.association.editCampaigns}
                               </button>
                             </div>
                           ))}
@@ -1377,14 +1393,14 @@ export default function AdvancedConfigurationsPage() {
                     disabled={loadingAssociationItems}
                     className="rounded-xl border border-red-200 px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                   >
-                    Atualização massiva
+                    {ac.massUpdate.button}
                   </button>
                   <button
                     type="button"
                     onClick={openMassCleanupModal}
                     className="rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-800"
                   >
-                    Limpeza massiva
+                    {ac.cleanup.button}
                   </button>
                 </div>
                 <button
@@ -1392,7 +1408,7 @@ export default function AdvancedConfigurationsPage() {
                   onClick={() => setShowAssociationModal(false)}
                   className="inline-flex items-center gap-2 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
               </div>
             </section>
@@ -1421,19 +1437,19 @@ export default function AdvancedConfigurationsPage() {
                     id="mass-update-title"
                     className="text-lg font-semibold text-gray-900"
                   >
-                    Atualização massiva de campanhas
+                    {ac.massUpdate.title}
                   </h2>
                   <p className="mt-1 text-sm text-gray-500">
                     {massUpdateStep === "campaigns"
-                      ? "Selecione os estados a ativar e a campanha a associar a cada estado."
-                      : "Selecione os itens Staychat a atualizar."}
+                      ? ac.massUpdate.stepCampaigns
+                      : ac.massUpdate.stepItems}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowMassUpdateModal(false)}
                   disabled={savingMassUpdate}
-                  aria-label="Fechar"
+                  aria-label={t.geral.buttons.close}
                   className="rounded-lg p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
                 >
                   <FiX aria-hidden="true" className="h-5 w-5" />
@@ -1455,12 +1471,12 @@ export default function AdvancedConfigurationsPage() {
                       className="text-sm font-medium text-red-600 hover:text-red-700"
                     >
                       {Object.keys(selectedMassCampaigns).length === staychatCampaignFields.length
-                        ? "Limpar seleção"
-                        : "Selecionar todas"}
+                        ? t.backend.imageLibrary.clearSelection
+                        : ac.selectAllFeminine}
                     </button>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    {staychatCampaignSections.map(
+                    {campaignSections.map(
                       ([sectionTitle, itemType, fields]) => (
                       <fieldset
                         key={sectionTitle}
@@ -1469,7 +1485,7 @@ export default function AdvancedConfigurationsPage() {
                         <legend className="px-1 text-sm font-semibold text-gray-800">
                           {sectionTitle}{" "}
                           <span className="font-normal text-gray-500">
-                            (tipo {itemType})
+                            ({ac.type} {itemTypeLabel(itemType)})
                           </span>
                         </legend>
                         <div className="grid gap-3">
@@ -1531,25 +1547,25 @@ export default function AdvancedConfigurationsPage() {
                         {massUpdateItems.every((item) =>
                           selectedMassItemIds.includes(item.outlet_item_id)
                         )
-                          ? "Limpar seleção"
-                          : "Selecionar todos"}
+                          ? t.backend.imageLibrary.clearSelection
+                          : t.backend.schedules.bulk.selectAll}
                       </button>
                     )}
                   </div>
                   {massUpdateItems.length === 0 ? (
                     <p className="rounded-xl bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">
-                      Não existem itens com envio Staychat ativo.
+                      {ac.massUpdate.empty}
                     </p>
                   ) : (
                     <div className="overflow-hidden rounded-xl border border-gray-200">
                       <div className="grid grid-cols-[auto_1.2fr_1fr_1.4fr] gap-3 bg-gray-50 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500 max-sm:grid-cols-[auto_1fr] max-sm:gap-x-3">
                         <span />
-                        <span>Item</span>
-                        <span className="max-sm:col-start-2">Outlet</span>
-                        <span className="max-sm:col-start-2">Menu / Submenu</span>
+                        <span>{ac.item}</span>
+                        <span className="max-sm:col-start-2">{t.geral.outlet}</span>
+                        <span className="max-sm:col-start-2">{ac.menuSubmenu}</span>
                       </div>
                       <div className="max-h-[50vh] overflow-y-auto">
-                        {staychatCampaignSections.map(
+                        {campaignSections.map(
                           ([sectionTitle, itemType]) => {
                             const typedItems = massUpdateItems.filter(
                               (item) => item.item_type === itemType
@@ -1581,8 +1597,8 @@ export default function AdvancedConfigurationsPage() {
                                     className="text-xs font-medium text-red-600 hover:text-red-700"
                                   >
                                     {allTypedItemsSelected
-                                      ? "Limpar"
-                                      : "Selecionar todos"}
+                                      ? ac.clear
+                                      : t.backend.schedules.bulk.selectAll}
                                   </button>
                                 </div>
                                 {typedItems.map((item) => (
@@ -1601,10 +1617,10 @@ export default function AdvancedConfigurationsPage() {
                                       className="h-4 w-4 accent-red-600"
                                     />
                                     <span className="font-medium text-gray-900">
-                                      {item.item_name || "Item sem nome"}
+                                      {item.item_name || ac.unnamedItem}
                                     </span>
                                     <span className="text-gray-600 max-sm:col-start-2">
-                                      {item.outlet_name || "Outlet sem nome"}
+                                      {item.outlet_name || ac.unnamedOutlet}
                                     </span>
                                     <span className="text-gray-500 max-sm:col-start-2">
                                       {item.locations.length
@@ -1615,7 +1631,7 @@ export default function AdvancedConfigurationsPage() {
                                                 .join(" / ")
                                             )
                                             .join(", ")
-                                        : "Sem menu ou submenu"}
+                                        : ac.noMenu}
                                     </span>
                                   </label>
                                 ))}
@@ -1640,7 +1656,7 @@ export default function AdvancedConfigurationsPage() {
                     disabled={savingMassUpdate}
                     className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                   >
-                    Voltar
+                    {t.geral.buttons.back}
                   </button>
                 )}
                 <button
@@ -1649,7 +1665,7 @@ export default function AdvancedConfigurationsPage() {
                   disabled={savingMassUpdate || loadingMassUpdateItems}
                   className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
                 {massUpdateStep === "campaigns" ? (
                   <button
@@ -1658,7 +1674,7 @@ export default function AdvancedConfigurationsPage() {
                     disabled={loadingMassUpdateItems}
                     className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {loadingMassUpdateItems ? "A carregar..." : "Continuar"}
+                    {loadingMassUpdateItems ? t.geral.loading : t.geral.buttons.continue}
                   </button>
                 ) : (
                   <button
@@ -1667,7 +1683,7 @@ export default function AdvancedConfigurationsPage() {
                     disabled={savingMassUpdate || selectedMassItemIds.length === 0}
                     className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {savingMassUpdate ? "A atualizar..." : "Atualizar campanhas"}
+                    {savingMassUpdate ? t.geral.updating : ac.massUpdate.confirm}
                   </button>
                 )}
               </div>
@@ -1697,17 +1713,17 @@ export default function AdvancedConfigurationsPage() {
                     id="mass-cleanup-title"
                     className="text-lg font-semibold text-gray-900"
                   >
-                    Limpeza massiva de campanhas Staychat
+                    {ac.cleanup.title}
                   </h2>
                   <p className="mt-1 text-sm text-gray-500">
-                    Itens com pelo menos uma campanha atualmente ativa.
+                    {ac.cleanup.subtitle}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowMassCleanupModal(false)}
                   disabled={savingMassCleanup}
-                  aria-label="Fechar"
+                  aria-label={t.geral.buttons.close}
                   className="rounded-lg p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
                 >
                   <FiX aria-hidden="true" className="h-5 w-5" />
@@ -1719,20 +1735,19 @@ export default function AdvancedConfigurationsPage() {
                 role="alert"
               >
                 <p className="font-bold">
-                  ATENÇÃO — ESTA AÇÃO É IRREVERSÍVEL
+                  {ac.cleanup.warningTitle}
                 </p>
                 <p className="mt-1">
-                  Serão desativados os estados selecionados nos itens abaixo e
-                  removidas as respetivas associações.{" "}
-                  <strong>Esta operação não pode ser desfeita.</strong> O campo{" "}
-                  <strong>sendStaychat</strong> será mantido.
+                  {ac.cleanup.warningText}{" "}
+                  <strong>{ac.cleanup.cannotUndo}</strong> {ac.cleanup.fieldKeptPrefix}{" "}
+                  <strong>sendStaychat</strong> {ac.cleanup.fieldKeptSuffix}
                 </p>
               </div>
 
               <div className="mt-4">
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <p className="text-sm font-semibold text-gray-800">
-                    Estados a desativar
+                    {ac.cleanup.statuses}
                   </p>
                   <button
                     type="button"
@@ -1740,12 +1755,12 @@ export default function AdvancedConfigurationsPage() {
                     className="text-sm font-medium text-red-600 hover:text-red-700"
                   >
                     {selectedCleanupCampaigns.length === staychatCampaignFields.length
-                      ? "Limpar seleção"
-                      : "Selecionar todos"}
+                      ? t.backend.imageLibrary.clearSelection
+                      : t.backend.schedules.bulk.selectAll}
                   </button>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-3">
-                  {staychatCampaignSections.map(
+                  {campaignSections.map(
                     ([sectionTitle, , fields]) => (
                       <fieldset
                         key={sectionTitle}
@@ -1785,23 +1800,23 @@ export default function AdvancedConfigurationsPage() {
               <div className="mt-4 min-h-0 overflow-y-auto">
                 {loadingMassCleanupItems ? (
                   <p className="py-8 text-center text-sm text-gray-500">
-                    A carregar itens afetados...
+                    {ac.cleanup.loading}
                   </p>
                 ) : massCleanupItems.length === 0 ? (
                   <p className="rounded-xl bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">
-                    Não existem itens com campanhas ativas para limpar.
+                    {ac.cleanup.empty}
                   </p>
                 ) : affectedCleanupItems.length === 0 ? (
                   <p className="rounded-xl bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">
-                    Nenhum item tem os estados selecionados ativos.
+                    {ac.cleanup.noMatch}
                   </p>
                 ) : (
                   <>
                     <p className="mb-2 text-sm font-medium text-gray-700">
                       {affectedCleanupItems.length}{" "}
                       {affectedCleanupItems.length === 1
-                        ? "item será afetado"
-                        : "itens serão afetados"}:
+                        ? ac.cleanup.affectedOne
+                        : ac.cleanup.affectedMany}:
                     </p>
                     <div className="max-h-[40vh] overflow-y-auto rounded-xl border border-gray-200">
                       {affectedCleanupItems.map((item) => (
@@ -1811,24 +1826,24 @@ export default function AdvancedConfigurationsPage() {
                         >
                           <div className="grid gap-1 text-sm sm:grid-cols-[1.2fr_1fr_1fr] sm:gap-3">
                             <span className="font-semibold text-gray-900">
-                              {item.item_name || "Item sem nome"}
+                              {item.item_name || ac.unnamedItem}
                             </span>
                             <span className="text-gray-600">
-                              {item.outlet_name || "Outlet sem nome"}
+                              {item.outlet_name || ac.unnamedOutlet}
                             </span>
                             <span className="text-gray-600">
-                              {item.item_type || "Tipo não definido"}
+                              {item.item_type ? itemTypeLabel(item.item_type) : ac.undefinedType}
                             </span>
                           </div>
                           <p className="mt-1 text-xs text-gray-500">
-                            Campanhas ativas:{" "}
+                            {ac.activeCampaigns}:{" "}
                             {item.activeCampaigns
                               .filter((field) =>
                                 selectedCleanupCampaigns.includes(field)
                               )
                               .map(
                                 (field) => {
-                                  const label = staychatCampaignFields.find(
+                                  const label = campaignFields.find(
                                     ([name]) => name === field
                                   )?.[1] || field;
                                   const linkedCampaign = staychatCampaigns.find(
@@ -1839,7 +1854,7 @@ export default function AdvancedConfigurationsPage() {
                                   return `${label}: ${
                                     linkedCampaign?.campaign_name ||
                                     linkedCampaign?.campaign_id ||
-                                    "sem campanha associada"
+                                    ac.noLinkedCampaign
                                   }`;
                                 }
                               )
@@ -1854,7 +1869,7 @@ export default function AdvancedConfigurationsPage() {
                                       .join(" / ")
                                   )
                                   .join(", ")
-                              : "Sem menu ou submenu"}
+                              : ac.noMenu}
                           </p>
                         </div>
                       ))}
@@ -1869,9 +1884,7 @@ export default function AdvancedConfigurationsPage() {
                         className="mt-0.5 h-4 w-4 accent-red-700"
                       />
                       <span>
-                        Compreendo que os estados selecionados serão
-                        desativados e as associações removidas de todos os itens
-                        listados; esta operação não é reversível.
+                        {ac.cleanup.confirmText}
                       </span>
                     </label>
                   </>
@@ -1885,7 +1898,7 @@ export default function AdvancedConfigurationsPage() {
                   disabled={savingMassCleanup}
                   className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
                 <button
                   type="button"
@@ -1900,8 +1913,8 @@ export default function AdvancedConfigurationsPage() {
                   className="rounded-xl bg-red-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {savingMassCleanup
-                    ? "A limpar..."
-                    : "Limpar estados selecionados"}
+                    ? ac.cleanup.cleaning
+                    : ac.cleanup.confirm}
                 </button>
               </div>
             </section>
@@ -1929,11 +1942,11 @@ export default function AdvancedConfigurationsPage() {
                 id="item-campaign-title"
                 className="text-lg font-semibold text-gray-900"
               >
-                Campanhas do item
+                {ac.itemCampaigns.title}
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                {editingCampaignItem.item_name || "Item sem nome"} ·{" "}
-                {editingCampaignItem.item_type}
+                {editingCampaignItem.item_name || ac.unnamedItem} ·{" "}
+                {itemTypeLabel(editingCampaignItem.item_type)}
               </p>
 
               {itemCampaignError && (
@@ -1959,7 +1972,7 @@ export default function AdvancedConfigurationsPage() {
                         disabled={savingItemCampaigns}
                         className="h-4 w-4 accent-red-600"
                       />
-                      {staychatCampaignFields.find(
+                      {campaignFields.find(
                         ([campaignField]) => campaignField === field
                       )?.[1] || field}
                     </label>
@@ -1986,7 +1999,7 @@ export default function AdvancedConfigurationsPage() {
                   disabled={savingItemCampaigns}
                   className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
                 <button
                   type="button"
@@ -1994,7 +2007,7 @@ export default function AdvancedConfigurationsPage() {
                   disabled={savingItemCampaigns}
                   className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {savingItemCampaigns ? "A guardar..." : "Guardar campanhas"}
+                  {savingItemCampaigns ? t.geral.buttons.saving : ac.itemCampaigns.save}
                 </button>
               </div>
             </section>
@@ -2020,9 +2033,11 @@ function SectionTitle({ title, description }) {
 }
 
 function CampaignSelect({ campaigns, name, value, onChange, disabled = false }) {
+  const t = useTranslations();
+  const ac = t.backend.advancedConfigurations;
   return (
     <label className="flex flex-col gap-1.5 text-xs font-medium text-gray-600">
-      Campanha Staychat associada
+      {ac.linkedCampaign}
       <select
         name={name}
         value={value || ""}
@@ -2030,7 +2045,7 @@ function CampaignSelect({ campaigns, name, value, onChange, disabled = false }) 
         disabled={disabled}
         className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal text-gray-900 outline-none focus:border-red-400 focus:ring-4 focus:ring-red-50 disabled:cursor-not-allowed disabled:bg-gray-100"
       >
-        <option value="">Selecione uma campanha</option>
+        <option value="">{ac.selectCampaign}</option>
         {campaigns.map((campaign) => (
           <option
             key={campaign.staychat_campaign_id}
@@ -2042,7 +2057,7 @@ function CampaignSelect({ campaigns, name, value, onChange, disabled = false }) 
       </select>
       {campaigns.length === 0 && (
         <span className="font-normal text-red-600">
-          Não existem campanhas registadas. Adicione uma na configuração Staychat.
+          {ac.noCampaigns}
         </span>
       )}
     </label>
@@ -2057,6 +2072,7 @@ function Field({
   type = "text",
   ...props
 }) {
+  const t = useTranslations();
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === "password";
 
@@ -2079,7 +2095,7 @@ function Field({
           <button
             type="button"
             onClick={() => setShowPassword((visible) => !visible)}
-            aria-label={showPassword ? "Ocultar palavra-passe" : "Mostrar palavra-passe"}
+            aria-label={showPassword ? t.geral.signValues.hidePassword : t.geral.signValues.showPassword}
             aria-pressed={showPassword}
             className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-gray-700"
           >

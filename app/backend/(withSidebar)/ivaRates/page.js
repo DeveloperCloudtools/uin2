@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 const emptyForm = {
   name: "",
@@ -15,6 +16,8 @@ async function getErrorMessage(response, fallback) {
 }
 
 export default function IvaRatesPage() {
+  const t = useTranslations();
+  const v = t.backend.ivaRates;
   const [rates, setRates] = useState([]);
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
@@ -29,7 +32,7 @@ export default function IvaRatesPage() {
     const response = await fetch("/api/ivaRates");
 
     if (!response.ok) {
-      throw new Error(await getErrorMessage(response, "Não foi possível carregar as taxas de IVA."));
+      throw new Error(await getErrorMessage(response, v.loadError));
     }
 
     setRates(await response.json());
@@ -92,7 +95,7 @@ export default function IvaRatesPage() {
       );
 
       if (!response.ok) {
-        throw new Error(await getErrorMessage(response, "Não foi possível guardar a taxa de IVA."));
+        throw new Error(await getErrorMessage(response, v.saveError));
       }
 
       await fetchRates();
@@ -106,7 +109,7 @@ export default function IvaRatesPage() {
   }
 
   async function removeRate(id) {
-    if (!window.confirm("Tem a certeza de que pretende eliminar esta taxa de IVA?")) {
+    if (!window.confirm(v.confirmDelete)) {
       return;
     }
 
@@ -117,7 +120,7 @@ export default function IvaRatesPage() {
       const response = await fetch(`/api/ivaRates/${id}`, { method: "DELETE" });
 
       if (!response.ok) {
-        throw new Error(await getErrorMessage(response, "Não foi possível eliminar a taxa de IVA."));
+        throw new Error(await getErrorMessage(response, v.deleteError));
       }
 
       await fetchRates();
@@ -139,14 +142,14 @@ export default function IvaRatesPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Taxas de IVA" />
+        <Topbar title={t.sidebar.ivaRates} />
       </div>
 
       <div className="my-6 flex items-center justify-between gap-4">
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Pesquisar taxa de IVA..."
+          placeholder={v.search}
           className="h-11 w-80 max-w-full rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
         />
 
@@ -154,7 +157,7 @@ export default function IvaRatesPage() {
           onClick={openCreate}
           className="h-11 shrink-0 rounded-lg bg-red-500 px-5 text-white hover:bg-red-600"
         >
-          + Criar Taxa
+          {`+ ${v.createShort}`}
         </button>
       </div>
 
@@ -169,21 +172,21 @@ export default function IvaRatesPage() {
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
               <th className="p-4">ID</th>
-              <th className="p-4">Nome</th>
-              <th className="p-4">Taxa</th>
-              <th className="p-4">País</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{t.geral.crud.name}</th>
+              <th className="p-4">{v.rate}</th>
+              <th className="p-4">{v.country}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={5} className="p-6 text-center text-gray-500">A carregar taxas...</td>
+                <td colSpan={5} className="p-6 text-center text-gray-500">{v.loading}</td>
               </tr>
             ) : filteredRates.length === 0 ? (
               <tr>
                 <td colSpan={5} className="p-6 text-center text-gray-500">
-                  {search ? "Nenhuma taxa encontrada." : "Ainda não existem taxas de IVA."}
+                  {search ? v.notFound : v.empty}
                 </td>
               </tr>
             ) : (
@@ -204,7 +207,7 @@ export default function IvaRatesPage() {
                       onClick={() => openEdit(rate)}
                       className="rounded-lg bg-gray-200 px-3 py-1 text-sm hover:bg-gray-300"
                     >
-                      Editar
+                      {t.geral.crud.edit}
                     </button>
                     <button
                       onClick={() => removeRate(rate.iva_id)}
@@ -215,7 +218,7 @@ export default function IvaRatesPage() {
                           : "bg-red-500 text-white hover:bg-red-600"
                       }`}
                     >
-                      {deletingId === rate.iva_id ? "Eliminando..." : "Eliminar"}
+                      {deletingId === rate.iva_id ? t.geral.crud.deleting : t.geral.crud.delete}
                     </button>
                   </td>
                 </tr>
@@ -232,7 +235,7 @@ export default function IvaRatesPage() {
             className="flex w-full max-w-md flex-col gap-4 rounded-2xl bg-white p-6 shadow-2xl"
           >
             <h2 className="text-lg font-semibold">
-              {editingId ? "Editar Taxa de IVA" : "Criar Taxa de IVA"}
+              {editingId ? v.edit : v.create}
             </h2>
 
             {error && (
@@ -242,7 +245,7 @@ export default function IvaRatesPage() {
             )}
 
             <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-              Nome
+              {t.geral.crud.name}
               <input
                 name="name"
                 value={form.name}
@@ -254,7 +257,7 @@ export default function IvaRatesPage() {
             </label>
 
             <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-              Taxa (%)
+              {`${v.rate} (%)`}
               <input
                 type="number"
                 name="rate"
@@ -269,14 +272,14 @@ export default function IvaRatesPage() {
             </label>
 
             <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-              Código do país
+              {v.countryCode}
               <input
                 name="country_code"
                 value={form.country_code}
                 onChange={handleChange}
                 maxLength={2}
                 pattern="[A-Za-z]{2}"
-                title="Introduza um código de país com duas letras."
+                title={v.countryCodeHint}
                 className="h-11 rounded-lg border border-gray-300 px-3 font-normal uppercase outline-none focus:border-red-500"
               />
             </label>
@@ -288,14 +291,14 @@ export default function IvaRatesPage() {
                 disabled={isSaving}
                 className="rounded-lg bg-gray-200 px-4 py-2 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
               <button
                 type="submit"
                 disabled={isSaving}
                 className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isSaving ? "A guardar..." : "Guardar"}
+                {isSaving ? t.geral.buttons.saving : t.geral.crud.save}
               </button>
             </div>
           </form>

@@ -13,12 +13,14 @@ import {
 } from "react-icons/tb";
 import { FaPencilAlt, FaRegTrashAlt } from "react-icons/fa";
 import Topbar from "@/components/layout/Topbar";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
+// Os rótulos estão em t.backend.serviceReservations.statuses
 const STATUSES = [
-  { value: "confirmed", label: "Confirmada" },
-  { value: "cancelled", label: "Cancelada" },
-  { value: "completed", label: "Concluída" },
-  { value: "no-show", label: "No-Show" },
+  { value: "confirmed" },
+  { value: "cancelled" },
+  { value: "completed" },
+  { value: "no-show" },
 ];
 
 function getLocalDateString(offsetDays = 0) {
@@ -41,22 +43,25 @@ function getOutletName(outlet) {
   );
 }
 
-function formatDate(value) {
+function formatDate(value, locale = "pt-PT") {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? "—"
-    : new Intl.DateTimeFormat("pt-PT", {
+    : new Intl.DateTimeFormat(locale, {
         dateStyle: "short",
         timeStyle: "short",
       }).format(date);
 }
 
-function getStatusLabel(status) {
-  return STATUSES.find((item) => item.value === status)?.label || status || "—";
+function getStatusLabel(status, labels) {
+  return labels?.[status] || status || "—";
 }
 
 export default function ServiceReservationsPage() {
+  const t = useTranslations();
+  const sv = t.backend.serviceReservations;
+  const pg = t.geral.pagination;
   const [reservations, setReservations] = useState([]);
   const [dateDefaults] = useState(() => ({
     startDate: getLocalDateString(),
@@ -88,11 +93,11 @@ export default function ServiceReservationsPage() {
       const data = await response.json();
       if (!response.ok) {
         throw new Error(
-          data?.error || "Não foi possível carregar as reservas de serviços."
+          data?.error || sv.loadError
         );
       }
       if (!Array.isArray(data)) {
-        throw new TypeError("A API devolveu uma lista de reservas inválida.");
+        throw new TypeError(t.backend.reservations.invalidReservations);
       }
 
       setReservations(data);
@@ -101,7 +106,7 @@ export default function ServiceReservationsPage() {
     } catch (error) {
       console.error(error);
       setLoadingError(
-        error.message || "Não foi possível carregar as reservas de serviços."
+        error.message || sv.loadError
       );
     } finally {
       setLoading(false);
@@ -164,7 +169,7 @@ export default function ServiceReservationsPage() {
       if (!response.ok) {
         throw new Error(
           updatedReservation?.error ||
-            "Não foi possível atualizar o estado da reserva."
+            sv.updateError
         );
       }
 
@@ -177,17 +182,19 @@ export default function ServiceReservationsPage() {
       );
       setEditingReservation(null);
       setUpdateEmailWarning(updatedReservation.emailWarning || "");
-      setUpdateSuccess(`Estado da reserva #${reservationId} atualizado para "${getStatusLabel(draftStatus)}".${
+      setUpdateSuccess(`${sv.statusUpdated
+        .replace("{id}", reservationId)
+        .replace("{status}", getStatusLabel(draftStatus, sv.statuses))}${
         updatedReservation.emailWarning
           ? ""
           : updatedReservation.emailSent
-            ? ` Foi enviado um email para ${updatedReservation.customer_email}.`
-            : " Não foi enviado um novo email porque o estado já estava atualizado."
+            ? ` ${t.serviceReservation.emailSentTo} ${updatedReservation.customer_email}.`
+            : ` ${sv.emailNotResent}`
       }`);
     } catch (error) {
       console.error(error);
       setUpdateError(
-        error.message || "Não foi possível atualizar o estado da reserva."
+        error.message || sv.updateError
       );
     } finally {
       setUpdatingReservationId(null);
@@ -239,7 +246,7 @@ export default function ServiceReservationsPage() {
           reservation.customer_email,
           getOutletName(reservation.Outlets),
           formatDate(reservation.start_at),
-          getStatusLabel(reservation.status),
+          getStatusLabel(reservation.status, sv.statuses),
         ].join(" ")
       ).includes(normalizedSearch);
     });
@@ -285,7 +292,7 @@ export default function ServiceReservationsPage() {
   return (
     <div className="min-h-screen bg-gray-50 pb-24">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Reservas de serviços" />
+        <Topbar title={t.sidebar.serviceReservations} />
       </div>
 
       <div className="my-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -295,7 +302,7 @@ export default function ServiceReservationsPage() {
               htmlFor="service-reservations-search"
               className="mb-1.5 block text-sm font-medium text-gray-700"
             >
-              Pesquisar reservas
+              {sv.search}
             </label>
             <div className="relative">
               <TbSearch
@@ -308,7 +315,7 @@ export default function ServiceReservationsPage() {
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="ID, serviço, cliente, data ou estado..."
+                placeholder={sv.searchPlaceholder}
                 className="h-11 w-full rounded-lg border border-gray-300 bg-white pl-10 pr-3 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
               />
             </div>
@@ -319,7 +326,7 @@ export default function ServiceReservationsPage() {
               htmlFor="service-reservations-status-filter"
               className="mb-1.5 block text-sm font-medium text-gray-700"
             >
-              Estado
+              {t.geral.crud.status}
             </label>
             <select
               id="service-reservations-status-filter"
@@ -327,10 +334,10 @@ export default function ServiceReservationsPage() {
               onChange={(event) => setStatusFilter(event.target.value)}
               className="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-gray-800 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
             >
-              <option value="">Todos os estados</option>
+              <option value="">{t.backend.usersFo.allStatuses}</option>
               {STATUSES.map((status) => (
                 <option key={status.value} value={status.value}>
-                  {status.label}
+                  {sv.statuses[status.value]}
                 </option>
               ))}
             </select>
@@ -341,7 +348,7 @@ export default function ServiceReservationsPage() {
               htmlFor="service-reservations-outlet-filter"
               className="mb-1.5 block text-sm font-medium text-gray-700"
             >
-              Outlet
+              {t.geral.outlet}
             </label>
             <select
               id="service-reservations-outlet-filter"
@@ -349,7 +356,7 @@ export default function ServiceReservationsPage() {
               onChange={(event) => setOutletFilter(event.target.value)}
               className="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-gray-800 outline-none focus:border-red-500 focus:ring-2 focus:ring-red-100"
             >
-              <option value="">Todos os outlets</option>
+              <option value="">{t.backend.orders.allOutlets}</option>
               {outlets.map((outlet) => (
                 <option key={outlet.outlet_id} value={outlet.outlet_id}>
                   {getOutletName(outlet)}
@@ -364,7 +371,7 @@ export default function ServiceReservationsPage() {
                 htmlFor="service-reservations-start-date"
                 className="mb-1.5 block text-sm font-medium text-gray-700"
               >
-                Desde
+                {t.backend.orders.from}
               </label>
               <input
                 id="service-reservations-start-date"
@@ -380,7 +387,7 @@ export default function ServiceReservationsPage() {
                 htmlFor="service-reservations-end-date"
                 className="mb-1.5 block text-sm font-medium text-gray-700"
               >
-                Até
+                {t.backend.orders.to}
               </label>
               <input
                 id="service-reservations-end-date"
@@ -404,8 +411,8 @@ export default function ServiceReservationsPage() {
                   setStartDate(dateDefaults.startDate);
                   setEndDate(dateDefaults.endDate);
                 }}
-                aria-label="Limpar filtros"
-                title="Limpar filtros"
+                aria-label={t.backend.imageLibrary.clearFilters}
+                title={t.backend.imageLibrary.clearFilters}
                 className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gray-200 text-gray-800 hover:bg-gray-300"
               >
                 <FaRegTrashAlt size={18} color="red" />
@@ -415,8 +422,8 @@ export default function ServiceReservationsPage() {
               type="button"
               onClick={fetchReservations}
               disabled={loading}
-              aria-label="Atualizar reservas"
-              title="Atualizar reservas"
+              aria-label={sv.refresh}
+              title={sv.refresh}
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gray-200 text-gray-800 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <TbRefresh size={18} className={loading ? "animate-spin" : ""} />
@@ -424,7 +431,7 @@ export default function ServiceReservationsPage() {
           </div>
         </div>
         <p aria-live="polite" className="mt-3 text-sm text-gray-500">
-          {filteredReservations.length} de {reservations.length} reservas
+          {sv.count.replace("{count}", filteredReservations.length).replace("{total}", reservations.length)}
         </p>
       </div>
 
@@ -466,27 +473,27 @@ export default function ServiceReservationsPage() {
           <thead className="bg-gray-100 text-gray-600">
             <tr>
               <th className="p-4">ID</th>
-              <th className="p-4">Serviço</th>
-              <th className="p-4">Cliente</th>
-              <th className="p-4">Outlet</th>
-              <th className="p-4">Data e hora</th>
-              <th className="p-4">Estado</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{sv.service}</th>
+              <th className="p-4">{t.backend.orders.customer}</th>
+              <th className="p-4">{t.geral.outlet}</th>
+              <th className="p-4">{sv.dateTime}</th>
+              <th className="p-4">{t.geral.crud.status}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
                 <td colSpan={7} className="p-8 text-center text-gray-500">
-                  A carregar reservas de serviços...
+                  {sv.loading}
                 </td>
               </tr>
             ) : filteredReservations.length === 0 ? (
               <tr>
                 <td colSpan={7} className="p-8 text-center text-gray-500">
                   {reservations.length === 0
-                    ? "Ainda não existem reservas de serviços."
-                    : "Nenhuma reserva corresponde aos filtros aplicados."}
+                    ? sv.empty
+                    : sv.noMatch}
                 </td>
               </tr>
             ) : (
@@ -499,9 +506,9 @@ export default function ServiceReservationsPage() {
                     {reservation.reservation_service_id}
                   </td>
                   <td className="p-4 font-medium text-gray-800">
-                    <p>{reservation.OutletItems?.item_name1 || "Serviço"}</p>
+                    <p>{reservation.OutletItems?.item_name1 || sv.service}</p>
                     <p className="mt-1 text-xs font-normal text-gray-500">
-                      {reservation.duration_minutes} minutos
+                      {reservation.duration_minutes} {t.serviceReservation.minutes}
                     </p>
                   </td>
                   <td className="p-4 text-gray-700">
@@ -511,25 +518,25 @@ export default function ServiceReservationsPage() {
                         .join(" ") || "—"}
                     </p>
                     <p className="mt-1 text-xs text-gray-500">
-                      {reservation.customer_email || "Sem email"}
+                      {reservation.customer_email || t.backend.usersFo.noEmail}
                     </p>
                   </td>
                   <td className="p-4 text-gray-700">
                     {getOutletName(reservation.Outlets)}
                   </td>
                   <td className="whitespace-nowrap p-4 text-gray-600">
-                    {formatDate(reservation.start_at)}
+                    {formatDate(reservation.start_at, t.geral.dateLocale)}
                   </td>
                   <td className="p-4 text-gray-700">
-                    {getStatusLabel(reservation.status)}
+                    {getStatusLabel(reservation.status, sv.statuses)}
                   </td>
                   <td className="p-4 text-right">
                     <button
                       type="button"
                       onClick={() => openStatusModal(reservation)}
                       disabled={updatingReservationId !== null}
-                      aria-label={`Alterar estado da reserva ${reservation.reservation_service_id}`}
-                      title="Alterar estado"
+                      aria-label={`${sv.changeStatusOf} ${reservation.reservation_service_id}`}
+                      title={t.backend.orders.changeStatus}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <FaPencilAlt size={14} />
@@ -558,11 +565,11 @@ export default function ServiceReservationsPage() {
             />
             <span aria-live="polite">
               {filteredReservations.length === 0
-                ? "A mostrar 0 reservas"
-                : `A mostrar ${(currentPage - 1) * pageSize + 1}-${Math.min(
-                    currentPage * pageSize,
-                    filteredReservations.length
-                  )} de ${filteredReservations.length} reservas`}
+                ? sv.showingNone
+                : sv.showing
+                    .replace("{from}", (currentPage - 1) * pageSize + 1)
+                    .replace("{to}", Math.min(currentPage * pageSize, filteredReservations.length))
+                    .replace("{total}", filteredReservations.length)}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -575,7 +582,7 @@ export default function ServiceReservationsPage() {
                 size={17}
                 className="text-gray-500"
               />
-              Por página
+              {pg.perPage}
             </label>
             <select
               id="service-reservations-page-size"
@@ -593,15 +600,15 @@ export default function ServiceReservationsPage() {
               ))}
             </select>
             <span className="mx-1 hidden text-sm text-gray-500 sm:inline">
-              Página {currentPage} de {pageCount}
+              {pg.pageOf.replace("{page}", currentPage).replace("{count}", pageCount)}
             </span>
-            <div className="flex items-center gap-1" aria-label="Paginação">
+            <div className="flex items-center gap-1" aria-label={pg.label}>
               <button
                 type="button"
                 onClick={() => setPage(1)}
                 disabled={currentPage === 1}
-                aria-label="Primeira página"
-                title="Primeira página"
+                aria-label={pg.first}
+                title={pg.first}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TbChevronsLeft aria-hidden="true" size={18} />
@@ -610,8 +617,8 @@ export default function ServiceReservationsPage() {
                 type="button"
                 onClick={() => setPage((currentPage) => currentPage - 1)}
                 disabled={currentPage === 1}
-                aria-label="Página anterior"
-                title="Página anterior"
+                aria-label={pg.previous}
+                title={pg.previous}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TbChevronLeft aria-hidden="true" size={18} />
@@ -621,7 +628,7 @@ export default function ServiceReservationsPage() {
                   key={pageNumber}
                   type="button"
                   onClick={() => setPage(pageNumber)}
-                  aria-label={`Página ${pageNumber}`}
+                  aria-label={`${pg.page} ${pageNumber}`}
                   aria-current={currentPage === pageNumber ? "page" : undefined}
                   className={`inline-flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-sm font-medium ${
                     currentPage === pageNumber
@@ -636,8 +643,8 @@ export default function ServiceReservationsPage() {
                 type="button"
                 onClick={() => setPage((currentPage) => currentPage + 1)}
                 disabled={currentPage === pageCount}
-                aria-label="Página seguinte"
-                title="Página seguinte"
+                aria-label={pg.next}
+                title={pg.next}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TbChevronRight aria-hidden="true" size={18} />
@@ -646,8 +653,8 @@ export default function ServiceReservationsPage() {
                 type="button"
                 onClick={() => setPage(pageCount)}
                 disabled={currentPage === pageCount}
-                aria-label="Última página"
-                title="Última página"
+                aria-label={pg.last}
+                title={pg.last}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <TbChevronsRight aria-hidden="true" size={18} />
@@ -680,18 +687,18 @@ export default function ServiceReservationsPage() {
               id="service-reservation-status-title"
               className="mb-2 text-lg font-semibold text-gray-900"
             >
-              Alterar estado da reserva
+              {sv.changeStatusTitle}
             </h2>
             <p className="mb-5 text-sm text-gray-600">
-              Reserva #{editingReservation.reservation_service_id}:{" "}
-              {editingReservation.OutletItems?.item_name1 || "Serviço"}
+              {sv.reservation} #{editingReservation.reservation_service_id}:{" "}
+              {editingReservation.OutletItems?.item_name1 || sv.service}
             </p>
 
             <label
               htmlFor="service-reservation-status"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Estado
+              {t.geral.crud.status}
             </label>
             <select
               id="service-reservation-status"
@@ -702,12 +709,12 @@ export default function ServiceReservationsPage() {
             >
               {!STATUSES.some((status) => status.value === draftStatus) && (
                 <option value={draftStatus}>
-                  {draftStatus || "Estado desconhecido"}
+                  {draftStatus || sv.unknownStatus}
                 </option>
               )}
               {STATUSES.map((status) => (
                 <option key={status.value} value={status.value}>
-                  {status.label}
+                  {sv.statuses[status.value]}
                 </option>
               ))}
             </select>
@@ -728,7 +735,7 @@ export default function ServiceReservationsPage() {
                 disabled={updatingReservationId !== null}
                 className="rounded-lg bg-gray-200 px-4 py-2 text-sm text-gray-800 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
               <button
                 type="button"
@@ -742,8 +749,8 @@ export default function ServiceReservationsPage() {
               >
                 {updatingReservationId ===
                 editingReservation.reservation_service_id
-                  ? "A guardar..."
-                  : "Guardar"}
+                  ? t.geral.buttons.saving
+                  : t.geral.crud.save}
               </button>
             </div>
           </div>

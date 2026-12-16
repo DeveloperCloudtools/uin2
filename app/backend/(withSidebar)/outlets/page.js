@@ -8,7 +8,8 @@ import ItemModal from "@/components/items/ItemModal";
 import PlanLimitModal from "@/components/PlanLimitModal";
 import Topbar from "@/components/layout/Topbar";
 import BulkReplicateModal from "@/components/schedules/BulkReplicateModal";
-import { getReservationShifts } from "@/lib/reservationShifts";
+import { getReservationShifts, translateShiftLabel } from "@/lib/reservationShifts";
+import { useTranslations } from "@/app/hooks/useTranslations";
 import { QRCodeCanvas } from "qrcode.react";
 import { IoQrCode } from "react-icons/io5";
 import { useOrderableRows } from "@/hooks/useOrderableRows";
@@ -32,6 +33,7 @@ const SCHEDULE_DAYS = [
 ];
 
 const DEFAULT_SCHEDULE_SLOT_DURATION = 30;
+const CLOSED_SCHEDULE_VALUE = "__closed__";
 
 function createEmptyScheduleDraft() {
   return {
@@ -73,7 +75,7 @@ function getScheduleMinutes(time) {
   return hours * 60 + minutes;
 }
 
-function getScheduleName(schedule) {
+function getScheduleName(schedule, scheduleLabel = "Horário") {
   let data = schedule.schedule_json;
 
   if (typeof data === "string") {
@@ -84,7 +86,7 @@ function getScheduleName(schedule) {
     }
   }
 
-  return data?.name || `Horário ${schedule.schedule_id}`;
+  return data?.name || `${scheduleLabel} ${schedule.schedule_id}`;
 }
 
 function getScheduleInfoLines(schedule, selectedShiftIndexes) {
@@ -110,7 +112,9 @@ function getScheduleInfoLines(schedule, selectedShiftIndexes) {
       )
       .map((time) => `${time.start}–${time.end}`);
 
-    return [{ label, value: ranges.length ? ranges.join(", ") : "Encerrado" }];
+    return [
+      { key, label, value: ranges.length ? ranges.join(", ") : CLOSED_SCHEDULE_VALUE },
+    ];
   });
 
   return lines;
@@ -130,12 +134,13 @@ function ScheduleShiftSelector({
   selectedShiftIndexes,
   onChange,
 }) {
+  const t = useTranslations();
   if (shifts.length === 0) return null;
 
   return (
     <fieldset className="flex flex-col gap-2 rounded-lg border border-gray-200 p-3">
       <legend className="px-1 text-xs font-bold text-gray-500">
-        Turnos a utilizar
+        {t.backend.outlets.shiftsToUse}
       </legend>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {shifts.map((shift) => (
@@ -159,7 +164,7 @@ function ScheduleShiftSelector({
               }
               className="h-4 w-4 accent-red-500"
             />
-            {shift.label}
+            {translateShiftLabel(shift.label, t.backend.outlets.shiftN)}
           </label>
         ))}
       </div>
@@ -168,47 +173,52 @@ function ScheduleShiftSelector({
 }
 
 function ScheduleInfo({ schedule, selectedShiftIndexes }) {
+  const t = useTranslations();
+  const op = t.backend.outlets;
   const infoLines = getScheduleInfoLines(schedule, selectedShiftIndexes);
 
   return (
     <details className="group relative inline-flex">
       <summary
-        aria-label="Informações do horário"
+        aria-label={op.scheduleInfo}
         className="inline-grid h-5 w-5 cursor-pointer list-none place-items-center rounded-full bg-blue-50 text-xs font-bold leading-none text-blue-700 shadow-sm transition hover:bg-blue-100 hover:text-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-1 active:scale-95 marker:hidden"
       >
         <span className="block translate-y-[4px] leading-none not-italic">i</span>
       </summary>
       <div className="absolute left-0 top-full z-50 mt-2 hidden w-80 max-w-[85vw] rounded-xl border border-gray-200 bg-white p-3 text-xs font-normal text-gray-700 shadow-xl group-open:block group-hover:block group-focus-within:block">
         <p className="mb-2 border-b border-gray-100 pb-2 font-semibold text-gray-800">
-          {schedule ? getScheduleName(schedule) : "Detalhes do horário"}
+          {schedule ? getScheduleName(schedule, op.schedule) : op.scheduleDetails}
         </p>
         {schedule ? (
           <ul className="flex flex-col gap-1">
-            {infoLines.map(({ label, value }) => (
-              <li key={label} className="flex items-start justify-between gap-3">
-                <span className="text-gray-600">{label}</span>
-                <span className={value === "Encerrado" ? "text-gray-400" : "text-right font-medium text-gray-800"}>
-                  {value}
+            {infoLines.map(({ key, label, value }) => (
+              <li key={key} className="flex items-start justify-between gap-3">
+                <span className="text-gray-600">{t.backend.schedules.days[key] || label}</span>
+                <span className={value === CLOSED_SCHEDULE_VALUE ? "text-gray-400" : "text-right font-medium text-gray-800"}>
+                  {value === CLOSED_SCHEDULE_VALUE ? t.geral.schedule.closed : value}
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p>Selecione um horário para ver os detalhes.</p>
+          <p>{op.selectScheduleForDetails}</p>
         )}
       </div>
     </details>
   );
 }
 
-async function getOutletAccessRooms(outletId) {
+async function getOutletAccessRooms(
+  outletId,
+  { defaultRoomName = "Sala 1", loadError = "Não foi possível carregar os pontos de acesso." } = {}
+) {
   const [pointsResponse, groupsResponse] = await Promise.all([
     fetch("/api/accessPoints"),
     fetch("/api/accessPointGroups"),
   ]);
 
   if (!pointsResponse.ok || !groupsResponse.ok) {
-    throw new Error("Não foi possível carregar os pontos de acesso.");
+    throw new Error(loadError);
   }
 
   const [points, groups] = await Promise.all([
@@ -237,7 +247,7 @@ async function getOutletAccessRooms(outletId) {
     rooms.push({
       group: {
         access_point_group_id: null,
-        access_point_group_name: "Sala 1",
+        access_point_group_name: defaultRoomName,
       },
       points: ungroupedPoints,
     });
@@ -254,6 +264,19 @@ async function getOutletAccessRooms(outletId) {
 }
 
 export default function OutletsPage() {
+  const t = useTranslations();
+  const op = t.backend.outlets;
+  const ip = t.backend.imagePicker;
+  const sc = t.backend.schedules;
+  const scheduleDays = SCHEDULE_DAYS.map((day) => ({
+    ...day,
+    label: sc.days[day.key] || day.label,
+  }));
+  const roomLabel = (index) => op.roomN.replace("{n}", index);
+  const accessRoomsOptions = {
+    defaultRoomName: roomLabel(1),
+    loadError: op.errors.loadAccessPoints,
+  };
   const [outlets, setOutlets] = useState([]);
   const [areas, setAreas] = useState([]);
   const [languages, setLanguages] = useState([]);
@@ -433,7 +456,7 @@ export default function OutletsPage() {
 
     if (hasInvalidTimes) {
       alert(
-        "O início de cada turno deve ser igual ou posterior ao fim do turno anterior."
+        sc.shiftOrderError
       );
       return;
     }
@@ -455,7 +478,7 @@ export default function OutletsPage() {
       const result = await response.json();
 
       if (!response.ok || !result.schedule_id) {
-        throw new Error(result.error || "Não foi possível criar o horário.");
+        throw new Error(result.error || op.errors.createSchedule);
       }
 
       setSchedules((current) => [...current, result]);
@@ -507,7 +530,7 @@ export default function OutletsPage() {
       !accessPointsResponse.ok ||
       !itemsResponse.ok
     ) {
-      throw new Error("Não foi possível carregar os dados dos outlets.");
+      throw new Error(op.errors.loadData);
     }
 
     const [outlets, areas, langs, schedules, typologies, accessPoints, items] = await Promise.all([
@@ -577,7 +600,7 @@ export default function OutletsPage() {
     });
 
     setActiveTab("general");
-    setAccessRooms([{ id: null, name: "Sala 1", points: [] }]);
+    setAccessRooms([{ id: null, name: roomLabel(1), points: [] }]);
     setSelectedRoomIndex(0);
     setIsEditingRoomName(false);
     setAccessPointId("");
@@ -653,7 +676,7 @@ export default function OutletsPage() {
     setReservationItemToAddId("");
 
     setActiveTab("general");
-    setAccessRooms([{ id: null, name: "Sala 1", points: [] }]);
+    setAccessRooms([{ id: null, name: roomLabel(1), points: [] }]);
     setSelectedRoomIndex(0);
     setIsEditingRoomName(false);
     setAccessPointId("");
@@ -663,18 +686,18 @@ export default function OutletsPage() {
     setShowModal(true);
 
     try {
-      const rooms = await getOutletAccessRooms(outlet.outlet_id);
+      const rooms = await getOutletAccessRooms(outlet.outlet_id, accessRoomsOptions);
       setAccessRooms(
         rooms.length
           ? rooms.map((room) => ({
               id: room.group.access_point_group_id,
-              name: room.group.access_point_group_name || "Sala",
+              name: room.group.access_point_group_name || op.room,
               points: room.points.map((point) => ({
                 id: point.access_point_id,
-                name: point.access_point_name || `Ponto ${point.access_point_id}`,
+                name: point.access_point_name || `${op.point} ${point.access_point_id}`,
               })),
             }))
-          : [{ id: null, name: "Sala 1", points: [] }]
+          : [{ id: null, name: roomLabel(1), points: [] }]
       );
       setSelectedRoomIndex(0);
     } catch (error) {
@@ -738,7 +761,7 @@ export default function OutletsPage() {
     const createdItem = await response.json().catch(() => null);
     if (!response.ok || !createdItem?.item_id) {
       throw new Error(
-        createdItem?.error || "Não foi possível criar o item de reserva."
+        createdItem?.error || op.errors.createReservationItem
       );
     }
 
@@ -779,7 +802,7 @@ export default function OutletsPage() {
       );
       const result = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(result?.error || "Não foi possível guardar este item.");
+        throw new Error(result?.error || op.errors.saveItem);
       }
       Object.assign(updatedAssignment, result);
     }
@@ -883,7 +906,7 @@ export default function OutletsPage() {
                   id: accessPoint.access_point_id,
                   name:
                     accessPoint.access_point_name ||
-                    `Ponto ${accessPoint.access_point_id}`,
+                    `${op.point} ${accessPoint.access_point_id}`,
                 },
               ],
             }
@@ -936,7 +959,7 @@ export default function OutletsPage() {
     const nextIndex = accessRooms.length + 1;
     setAccessRooms((currentRooms) => [
       ...currentRooms,
-      { id: null, name: `Sala ${nextIndex}`, points: [] },
+      { id: null, name: roomLabel(nextIndex), points: [] },
     ]);
     setSelectedRoomIndex(accessRooms.length);
     setIsEditingRoomName(false);
@@ -947,11 +970,11 @@ export default function OutletsPage() {
     const room = accessRooms[selectedRoomIndex];
     if (!room || accessRooms.length <= 1) return;
 
-    const roomName = room.name || `Sala ${selectedRoomIndex + 1}`;
+    const roomName = room.name || roomLabel(selectedRoomIndex + 1);
     const pointsWarning = room.points.length
-      ? ` Contém ${room.points.length} ponto(s) de acesso, que serão desassociados deste outlet ao guardar.`
+      ? ` ${op.roomPointsWarning.replace("{count}", room.points.length)}`
       : "";
-    const confirmationMessage = `Eliminar a área espacial "${roomName}"? A alteração será aplicada ao guardar o outlet.${pointsWarning}`;
+    const confirmationMessage = `${op.confirmDeleteRoom.replace("{name}", roomName)}${pointsWarning}`;
     if (!window.confirm(confirmationMessage)) {
       return;
     }
@@ -1006,7 +1029,7 @@ export default function OutletsPage() {
 
       if (!response.ok) {
         throw new Error(
-          data.error || "Não foi possível carregar o arquivo de imagens."
+          data.error || ip.loadError
         );
       }
 
@@ -1014,7 +1037,7 @@ export default function OutletsPage() {
     } catch (error) {
       console.error(error);
       setImageLibraryError(
-        error.message || "Não foi possível carregar o arquivo de imagens."
+        error.message || ip.loadError
       );
     } finally {
       setIsLoadingImageLibrary(false);
@@ -1033,7 +1056,7 @@ export default function OutletsPage() {
     if (!file) return;
 
     if (file.size > 850 * 1024) {
-      alert("A imagem não pode exceder 850 KB.");
+      alert(ip.tooLarge);
       return;
     }
 
@@ -1084,15 +1107,15 @@ export default function OutletsPage() {
       });
       const result = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(result?.error || "Não foi possível criar a tipologia.");
+        throw new Error(result?.error || op.errors.createTypology);
       }
       if (!result || typeof result !== "object") {
-        throw new Error("A resposta da criação da tipologia é inválida.");
+        throw new Error(op.errors.invalidTypologyResponse);
       }
 
       const typologyId = Number(result.typology_id);
       if (!Number.isSafeInteger(typologyId) || typologyId <= 0) {
-        throw new Error("A resposta da criação da tipologia é inválida.");
+        throw new Error(op.errors.invalidTypologyResponse);
       }
 
       typologyIdsByDraft.set(typology.client_id, typologyId);
@@ -1114,7 +1137,7 @@ export default function OutletsPage() {
           point.typology_id ||
           typologyIdsByDraft.get(point.draft_typology_id);
         if (!typologyId) {
-          throw new Error("Selecione uma tipologia para o ponto de acesso.");
+          throw new Error(op.errors.selectTypology);
         }
 
         const response = await fetch("/api/accessPoints", {
@@ -1128,16 +1151,16 @@ export default function OutletsPage() {
         const result = await response.json().catch(() => null);
         if (!response.ok) {
           throw new Error(
-            result?.error || "Não foi possível criar o ponto de acesso."
+            result?.error || op.errors.createAccessPoint
           );
         }
         if (!result || typeof result !== "object") {
-          throw new Error("A resposta da criação do ponto de acesso é inválida.");
+          throw new Error(op.errors.invalidAccessPointResponse);
         }
 
         accessPointId = Number(result.access_point_id);
         if (!Number.isSafeInteger(accessPointId) || accessPointId <= 0) {
-          throw new Error("A resposta da criação do ponto de acesso é inválida.");
+          throw new Error(op.errors.invalidAccessPointResponse);
         }
 
         setDraftAccessPoints((currentPoints) =>
@@ -1168,13 +1191,13 @@ export default function OutletsPage() {
     e.preventDefault();
 
     if (form.reservation && form.service_reservation) {
-      alert("A reserva de mesa e a reserva de serviços não podem estar ativas ao mesmo tempo.");
+      alert(op.errors.tableAndService);
       setActiveTab("general");
       return;
     }
 
     if (form.service_reservation && form.takeaway_order) {
-      alert("A reserva de serviços e as encomendas não podem estar ativas ao mesmo tempo.");
+      alert(op.errors.serviceAndTakeaway);
       setActiveTab("general");
       return;
     }
@@ -1186,13 +1209,13 @@ export default function OutletsPage() {
         form.takeaway_order ||
         form.order)
     ) {
-      alert("Os pedidos instantâneos não podem estar ativos com reservas, encomendas ou pedidos no outlet.");
+      alert(op.errors.instantOrder);
       setActiveTab("general");
       return;
     }
 
     if (!form.area_id) {
-      alert("Selecionar área");
+      alert(op.selectArea);
       setActiveTab("general");
       return;
     }
@@ -1200,15 +1223,15 @@ export default function OutletsPage() {
     if ((form.reservation || form.associate_schedule) && !form.schedule_id) {
       alert(
         form.reservation
-          ? "Selecione um horário para a reserva de mesa."
-          : "Selecione um horário associado ao outlet."
+          ? op.errors.selectReservationSchedule
+          : op.errors.selectSchedule
       );
       setActiveTab(form.reservation ? "tableReservation" : "general");
       return;
     }
 
     if (form.reservation && reservationItems.length === 0) {
-      alert("Adicione pelo menos um item de reserva de mesa.");
+      alert(op.errors.addReservationItem);
       setActiveTab("tableReservation");
       return;
     }
@@ -1224,7 +1247,7 @@ export default function OutletsPage() {
       )
     ) {
       alert(
-        "Edite cada item para definir a duração e associá-lo a um turno selecionado."
+        op.errors.itemDurationShift
       );
       setActiveTab("tableReservation");
       return;
@@ -1240,7 +1263,7 @@ export default function OutletsPage() {
     );
 
     if (requiresAccessPoints && (!form.access_points || !hasAssociatedAccessPoints)) {
-      alert("Selecione pelo menos um ponto de acesso para as opções selecionadas.");
+      alert(op.errors.selectAccessPoint);
       setActiveTab(form.access_points ? "accessPoints" : "general");
       return;
     }
@@ -1311,15 +1334,15 @@ export default function OutletsPage() {
             setPlanLimitMessage(result.error);
             return;
           }
-          throw new Error(result?.error || "Não foi possível criar o outlet.");
+          throw new Error(result?.error || op.errors.create);
         }
         const createdOutlet = await response.json();
         if (!createdOutlet || typeof createdOutlet !== "object") {
-          throw new Error("A resposta da criação do outlet é inválida.");
+          throw new Error(op.errors.invalidResponse);
         }
         savedOutletId = createdOutlet.outlet_id;
         if (!Number.isSafeInteger(Number(savedOutletId)) || Number(savedOutletId) <= 0) {
-          throw new Error("A resposta da criação do outlet é inválida.");
+          throw new Error(op.errors.invalidResponse);
         }
         savedOutletId = Number(savedOutletId);
         outletCreatedDuringSave = true;
@@ -1339,7 +1362,7 @@ export default function OutletsPage() {
             setPlanLimitMessage(result.error);
             return;
           }
-          throw new Error(result?.error || "Não foi possível guardar o outlet.");
+          throw new Error(result?.error || op.errors.save);
         }
       }
 
@@ -1360,7 +1383,7 @@ export default function OutletsPage() {
       if (!accessPointsResponse.ok) {
         const result = await accessPointsResponse.json().catch(() => null);
         throw new Error(
-          result?.error || "Não foi possível guardar os pontos de acesso."
+          result?.error || op.errors.saveAccessPoints
         );
       }
 
@@ -1374,7 +1397,7 @@ export default function OutletsPage() {
       fetchData();
     } catch (err) {
       console.error(err);
-      alert(err.message || "Erro ao guardar outlet");
+      alert(err.message || op.errors.save);
       if (outletCreatedDuringSave) {
         fetchData().catch((error) => console.error(error));
       }
@@ -1396,7 +1419,7 @@ export default function OutletsPage() {
       await fetchData();
     } catch (err) {
       console.error(err);
-      alert("Erro ao eliminar subcategoria");
+      alert(op.errors.delete);
     } finally {
       setDeletingId(null);
     }
@@ -1420,13 +1443,13 @@ export default function OutletsPage() {
           setPlanLimitMessage(result.error);
           return;
         }
-        throw new Error(result.error || "Erro ao atualizar estado do outlet.");
+        throw new Error(result.error || op.errors.updateStatus);
       }
 
       await fetchData();
     } catch (error) {
       console.error(error);
-      alert(error.message || "Erro ao atualizar estado do outlet.");
+      alert(error.message || op.errors.updateStatus);
     } finally {
       setVisibilityUpdatingId(null);
     }
@@ -1466,7 +1489,7 @@ export default function OutletsPage() {
   );
   const selectedAccessRoom = accessRooms[selectedRoomIndex] || {
     id: null,
-    name: `Sala ${selectedRoomIndex + 1}`,
+    name: roomLabel(selectedRoomIndex + 1),
     points: [],
   };
 
@@ -1477,9 +1500,9 @@ export default function OutletsPage() {
   }
 
   function getTypeLabel(type) {
-    if (type === 1) return "Info";
-    if (type === 2) return "Reservation";
-    if (type === 3) return "Order";
+    if (type === 1) return op.types.info;
+    if (type === 2) return op.types.reservation;
+    if (type === 3) return op.types.order;
 
     return "-";
   }
@@ -1506,11 +1529,11 @@ export default function OutletsPage() {
 
     try {
       setQrAccessPoints(
-        (await getOutletAccessRooms(outlet.outlet_id)).flatMap((room) =>
+        (await getOutletAccessRooms(outlet.outlet_id, accessRoomsOptions)).flatMap((room) =>
           room.points.map((point) => ({
             id: point.access_point_id,
-            name: point.access_point_name || `Ponto ${point.access_point_id}`,
-            roomName: room.group.access_point_group_name || "Área",
+            name: point.access_point_name || `${op.point} ${point.access_point_id}`,
+            roomName: room.group.access_point_group_name || op.area,
           }))
         )
       );
@@ -1548,7 +1571,7 @@ export default function OutletsPage() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Pesquisar outlets..."
+          placeholder={op.search}
           className="h-11 w-80 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none bg-white"
         />
 
@@ -1557,17 +1580,17 @@ export default function OutletsPage() {
           disabled={showModal || isSaving}
           className={`h-11 px-5 rounded-lg ${showModal || isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
         >
-          + Criar Outlet
+          {`+ ${op.create}`}
         </button>
 
       </div>
 
       <p className="mb-3 text-sm text-gray-500">
         {search.trim()
-          ? "Limpe a pesquisa para reordenar."
+          ? t.geral.reorder.clearSearch
           : isSavingOrder
-            ? "A guardar a ordenação..."
-            : "Arraste pelo ícone para alterar a ordem."}
+            ? t.geral.reorder.saving
+            : t.geral.reorder.hint}
       </p>
 
       {/* TABLE */}
@@ -1577,7 +1600,7 @@ export default function OutletsPage() {
 
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
-              <th className="w-10 p-4" aria-label="Ordenar" />
+              <th className="w-10 p-4" aria-label={t.geral.reorder.label} />
               <th className="p-4">ID</th>
 
               {languages.map((lang) => (
@@ -1586,10 +1609,10 @@ export default function OutletsPage() {
                 </th>
               ))}
 
-              <th className="p-4">Area</th>
-              <th className="p-4">Tipo</th>
-              <th className="p-4">Ativo</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{op.area}</th>
+              <th className="p-4">{op.type}</th>
+              <th className="p-4">{t.geral.crud.active}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
 
@@ -1645,10 +1668,10 @@ export default function OutletsPage() {
                     }`}
                   >
                     {visibilityUpdatingId === outlet.outlet_id
-                      ? "A atualizar..."
+                      ? t.geral.updating
                       : outlet.visible === false
-                        ? "Não"
-                        : "Sim"}
+                        ? t.geral.crud.no
+                        : t.geral.crud.yes}
                   </button>
                 </td>
 
@@ -1666,7 +1689,7 @@ export default function OutletsPage() {
                     onClick={() => openEdit(outlet)}
                     className="px-3 py-1 bg-gray-200 rounded-lg"
                   >
-                    Editar
+                    {t.geral.crud.edit}
                   </button>
 
                   <button
@@ -1674,7 +1697,7 @@ export default function OutletsPage() {
                     disabled={deletingId === outlet.outlet_id}
                     className={`px-3 py-1 rounded-lg ${deletingId === outlet.outlet_id ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 text-white"}`}
                   >
-                    {deletingId === outlet.outlet_id ? "Eliminando..." : "Eliminar"}
+                    {deletingId === outlet.outlet_id ? t.geral.crud.deleting : t.geral.crud.delete}
                   </button>
 
                 </td>
@@ -1698,7 +1721,7 @@ export default function OutletsPage() {
             <div className="min-h-0 overflow-y-auto p-6 flex flex-col gap-3">
 
             <h2 className="text-lg font-semibold">
-              {editingId ? "Editar" : "Criar"} Outlet
+              {editingId ? op.edit : op.create}
             </h2>
 
             <div className="flex border-b">
@@ -1709,7 +1732,7 @@ export default function OutletsPage() {
                 onClick={() => setActiveTab("general")}
                 className={`px-4 py-2 text-sm font-medium border-b-2 ${activeTab === "general" ? "border-red-500 text-red-600" : "border-transparent text-gray-500"}`}
               >
-                Geral
+                {op.tabs.general}
               </button>
               {form.reservation && (
                 <button
@@ -1719,7 +1742,7 @@ export default function OutletsPage() {
                   onClick={() => setActiveTab("tableReservation")}
                   className={`px-4 py-2 text-sm font-medium border-b-2 ${activeTab === "tableReservation" ? "border-red-500 text-red-600" : "border-transparent text-gray-500"}`}
                 >
-                  Reserva de Mesa
+                  {op.tabs.tableReservation}
                 </button>
               )}
               {form.access_points && (
@@ -1730,7 +1753,7 @@ export default function OutletsPage() {
                   onClick={() => setActiveTab("accessPoints")}
                   className={`px-4 py-2 text-sm font-medium border-b-2 ${activeTab === "accessPoints" ? "border-red-500 text-red-600" : "border-transparent text-gray-500"}`}
                 >
-                  Pontos de acesso
+                  {op.tabs.accessPoints}
                 </button>
               )}
             </div>
@@ -1743,7 +1766,7 @@ export default function OutletsPage() {
                   return (
                     <div key={lang.lang_id} className="flex flex-col gap-0">
                       <label className="text-xs text-gray-500 font-bold">
-                        Nome ({lang.lang_name})
+                        {`${t.geral.crud.name} (${lang.lang_name})`}
                       </label>
                       <input
                         name={field}
@@ -1758,7 +1781,7 @@ export default function OutletsPage() {
 
                 <div className="flex flex-col gap-0">
                   <label className="text-xs text-gray-500 font-bold">
-                    Área
+                    {op.area}
                   </label>
 
                   <select
@@ -1768,7 +1791,7 @@ export default function OutletsPage() {
                     className="h-10 border rounded-lg px-2"
                     required
                   >
-                    <option value="">Selecionar área</option>
+                    <option value="">{op.selectArea}</option>
 
                     {areas.map((a) => (
                       <option key={a.area_id} value={a.area_id}>
@@ -1784,7 +1807,7 @@ export default function OutletsPage() {
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1">
                           <label htmlFor="general_schedule_id" className="text-xs text-gray-500 font-bold">
-                            Horário associado
+                            {op.linkedSchedule}
                           </label>
                           <ScheduleInfo
                             schedule={selectedSchedule}
@@ -1799,7 +1822,7 @@ export default function OutletsPage() {
                           }}
                           className="shrink-0 rounded-lg bg-red-50 px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-100"
                         >
-                          + Criar horário
+                          {`+ ${sc.create}`}
                         </button>
                       </div>
                       <select
@@ -1810,10 +1833,10 @@ export default function OutletsPage() {
                         required={form.associate_schedule || form.reservation}
                         className="h-10 border rounded-lg px-2"
                       >
-                        <option value="">Selecionar horário</option>
+                        <option value="">{op.selectSchedule}</option>
                         {schedules.map((schedule) => (
                           <option key={schedule.schedule_id} value={schedule.schedule_id}>
-                            {getScheduleName(schedule)}
+                            {getScheduleName(schedule, op.schedule)}
                           </option>
                         ))}
                       </select>
@@ -1837,12 +1860,12 @@ export default function OutletsPage() {
                         onChange={handleSettingChange}
                         className="h-4 w-4 accent-red-500"
                       />
-                      Horário visível
+                      {op.scheduleVisible}
                     </label>
                     {form.schedule_visible && (
                       <div className="flex flex-col gap-1">
                         <label htmlFor="general_schedule_visible_part" className="text-xs text-gray-500 font-bold">
-                          Parte do horário visível
+                          {op.scheduleVisiblePart}
                         </label>
                         <select
                           id="general_schedule_visible_part"
@@ -1851,26 +1874,26 @@ export default function OutletsPage() {
                           onChange={handleChange}
                           className="h-10 border rounded-lg px-2"
                         >
-                          <option value={0}>Apenas hora de início</option>
-                          <option value={1}>Apenas hora de fim</option>
-                          <option value={2}>Início e fim</option>
+                          <option value={0}>{op.visiblePart.start}</option>
+                          <option value={1}>{op.visiblePart.end}</option>
+                          <option value={2}>{op.visiblePart.both}</option>
                         </select>
                       </div>
                     )}
                   </>
                 )}
 
-                <h3 className="text-sm text-gray-600 font-semibold">Configurações de Outlet</h3>
+                <h3 className="text-sm text-gray-600 font-semibold">{op.settings}</h3>
 
                 <div className="grid gap-2">
                   {[
-                    ["associate_schedule", "Associar horário"],
-                    ["access_points", "Permite pontos de acesso"],
-                    ["reservation", "Permite reserva de mesa"],
-                    ["service_reservation", "Permite reserva de serviços"],
-                    ["takeaway_order", "Permite pedir para levar (encomenda)"],
-                    ["order", "Permite pedir no outlet"],
-                    ["instant_order", "Permite pedir pedidos instantâneos"],
+                    ["associate_schedule", op.options.associate_schedule],
+                    ["access_points", op.options.access_points],
+                    ["reservation", op.options.reservation],
+                    ["service_reservation", op.options.service_reservation],
+                    ["takeaway_order", op.options.takeaway_order],
+                    ["order", op.options.order],
+                    ["instant_order", op.options.instant_order],
                   ].map(([name, label]) => (
                     <label key={name} className="flex items-center gap-2 text-sm text-gray-700">
                       <input
@@ -1895,12 +1918,12 @@ export default function OutletsPage() {
 
                 <div className="flex flex-col gap-3">
                   <p className="text-sm font-medium text-gray-700">
-                    Imagem do outlet
+                    {op.image}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50">
                       <LuUpload aria-hidden="true" className="h-4 w-4" />
-                      Carregar imagem
+                      {ip.upload}
                       <input
                         type="file"
                         accept=".png,.jpg,.jpeg,.webp,image/*"
@@ -1917,18 +1940,18 @@ export default function OutletsPage() {
                       className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50"
                     >
                       <LuImage aria-hidden="true" className="h-4 w-4" />
-                      Escolher do arquivo
+                      {ip.chooseFromLibrary}
                     </button>
                   </div>
                   <p className="text-xs text-gray-500">
-                    PNG, JPG, JPEG ou WEBP. Upload até 850 KB.
+                    {ip.formats}
                   </p>
 
                   {imagePreview && (
                     <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-xl border bg-gray-50">
                       <Image
                         src={imagePreview}
-                        alt="Pré-visualização da imagem do outlet"
+                        alt={op.imagePreview}
                         width={800}
                         height={450}
                         unoptimized
@@ -1937,13 +1960,13 @@ export default function OutletsPage() {
                       <button
                         type="button"
                         onClick={resetImageSelection}
-                        aria-label="Remover imagem selecionada"
+                        aria-label={ip.removeSelected}
                         className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition hover:bg-red-700"
                       >
                         ✕
                       </button>
                       <div className="absolute bottom-0 left-0 right-0 bg-black/50 px-3 py-2 text-xs text-white">
-                        Imagem selecionada
+                        {ip.selected}
                       </div>
                     </div>
                   )}
@@ -1951,7 +1974,7 @@ export default function OutletsPage() {
               </>
             ) : activeTab === "tableReservation" ? (
               <div className="flex flex-col gap-3">
-                <h3 className="text-sm text-gray-600 font-semibold">Configurações de reserva de mesa</h3>
+                <h3 className="text-sm text-gray-600 font-semibold">{op.tableReservationSettings}</h3>
                 <label className="flex items-start gap-2 text-sm text-gray-700">
                   <input
                     type="checkbox"
@@ -1961,9 +1984,9 @@ export default function OutletsPage() {
                     className="mt-0.5 h-4 w-4 accent-red-500"
                   />
                   <span>
-                    <span className="block font-medium">Permitir juntar mesas</span>
+                    <span className="block font-medium">{op.allowJoinTables}</span>
                     <span className="block text-xs text-gray-500">
-                      Só combina mesas disponíveis na mesma sala.
+                      {op.joinTablesHint}
                     </span>
                   </span>
                 </label>
@@ -1972,7 +1995,7 @@ export default function OutletsPage() {
                     htmlFor="reservation_item_to_add"
                     className="text-xs text-gray-500 font-bold"
                   >
-                    Adicionar item de reserva de mesa
+                    {op.addReservationItem}
                   </label>
                   <div className="flex gap-2">
                     <select
@@ -1984,7 +2007,7 @@ export default function OutletsPage() {
                       disabled={!form.reservation || reservationShifts.length === 0}
                       className="h-10 min-w-0 flex-1 rounded-lg border px-2 disabled:bg-gray-100"
                     >
-                      <option value="">Selecionar item</option>
+                      <option value="">{op.selectItem}</option>
                       {tableReservationItems
                         .map((item) => (
                           <option key={item.item_id} value={item.item_id}>
@@ -2002,7 +2025,7 @@ export default function OutletsPage() {
                       }
                       className="h-10 shrink-0 rounded-lg bg-red-500 px-4 text-sm font-medium text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-300"
                     >
-                      Adicionar
+                      {op.add}
                     </button>
                     <button
                       type="button"
@@ -2010,17 +2033,17 @@ export default function OutletsPage() {
                       disabled={!form.reservation || reservationShifts.length === 0}
                       className="h-10 shrink-0 whitespace-nowrap rounded-lg border border-red-300 px-3 text-sm font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      + Criar
+                      {`+ ${t.geral.crud.create}`}
                     </button>
                   </div>
                   {tableReservationItems.length === 0 && (
                     <p className="text-xs text-amber-700">
-                      Ainda não existem itens do tipo “Reserva de mesa”. Crie um para o associar a este outlet.
+                      {op.noReservationItems}
                     </p>
                   )}
                   {reservationShifts.length === 0 && (
                     <p className="text-xs text-amber-700">
-                      Selecione um horário com turnos definidos para adicionar itens.
+                      {op.selectScheduleWithShifts}
                     </p>
                   )}
                   {reservationItems.length > 0 && (
@@ -2049,10 +2072,10 @@ export default function OutletsPage() {
                                 {item?.item_name1 || `Item ${assignment.item_id}`}
                               </p>
                               <p className="text-xs text-gray-500">
-                                {shift?.label || "Turno por definir"}
+                                {shift?.label ? translateShiftLabel(shift.label, op.shiftN) : op.shiftUndefined}
                                 {!needsDuration
                                   ? ` · ${item.item_duration} min`
-                                  : " · duração por definir"}
+                                  : ` · ${op.durationUndefined}`}
                               </p>
                             </div>
                             <div className="flex shrink-0 gap-2">
@@ -2068,7 +2091,7 @@ export default function OutletsPage() {
                                   })
                                 }
                                 disabled={!form.reservation}
-                                aria-label={`Editar ${item?.item_name1 || "item"}`}
+                                aria-label={`${t.geral.crud.edit} ${item?.item_name1 || op.item}`}
                                 className={`rounded-lg border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
                                   needsDuration
                                     ? "border-red-500 bg-red-500 text-white hover:bg-red-600"
@@ -2088,7 +2111,7 @@ export default function OutletsPage() {
                                   )
                                 }
                                 disabled={!form.reservation}
-                                aria-label={`Remover ${item?.item_name1 || "item"}`}
+                                aria-label={`${op.remove} ${item?.item_name1 || op.item}`}
                                 className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                               >
                                 <span aria-hidden="true">×</span>
@@ -2103,7 +2126,7 @@ export default function OutletsPage() {
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-1">
                     <label htmlFor="reservation_schedule_id" className="text-xs text-gray-500 font-bold">
-                      Horário
+                      {op.schedule}
                     </label>
                     <ScheduleInfo
                       schedule={selectedSchedule}
@@ -2118,10 +2141,10 @@ export default function OutletsPage() {
                     required={form.reservation || form.associate_schedule}
                     className="h-10 border rounded-lg px-2"
                   >
-                    <option value="">Selecionar horário</option>
+                    <option value="">{op.selectSchedule}</option>
                     {schedules.map((schedule) => (
                       <option key={schedule.schedule_id} value={schedule.schedule_id}>
-                        {getScheduleName(schedule)}
+                        {getScheduleName(schedule, op.schedule)}
                       </option>
                     ))}
                   </select>
@@ -2145,12 +2168,12 @@ export default function OutletsPage() {
                     onChange={handleSettingChange}
                     className="h-4 w-4 accent-red-500"
                   />
-                  Horário visível
+                  {op.scheduleVisible}
                 </label>
                 {form.schedule_visible && (
                   <div className="flex flex-col gap-1">
                     <label htmlFor="reservation_schedule_visible_part" className="text-xs text-gray-500 font-bold">
-                      Parte do horário visível
+                      {op.scheduleVisiblePart}
                     </label>
                     <select
                       id="reservation_schedule_visible_part"
@@ -2159,16 +2182,16 @@ export default function OutletsPage() {
                       onChange={handleChange}
                       className="h-10 border rounded-lg px-2"
                     >
-                      <option value={0}>Apenas hora de início</option>
-                      <option value={1}>Apenas hora de fim</option>
-                      <option value={2}>Início e fim</option>
+                      <option value={0}>{op.visiblePart.start}</option>
+                      <option value={1}>{op.visiblePart.end}</option>
+                      <option value={2}>{op.visiblePart.both}</option>
                     </select>
                   </div>
                 )}
               </div>
             ) : (
               <div className="flex flex-col gap-3">
-                <h3 className="text-sm text-gray-600 font-semibold">Configurações de pontos de acesso</h3>
+                <h3 className="text-sm text-gray-600 font-semibold">{op.accessPointSettings}</h3>
                 <div className="flex flex-wrap items-center gap-2">
                   {accessRooms.map((room, index) => (
                     <button
@@ -2186,7 +2209,7 @@ export default function OutletsPage() {
                           : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
                       }`}
                     >
-                      {room.name || `Sala ${index + 1}`}
+                      {room.name || roomLabel(index + 1)}
                     </button>
                   ))}
                   <button
@@ -2194,7 +2217,7 @@ export default function OutletsPage() {
                     onClick={addSpatialArea}
                     className="rounded-lg border border-dashed border-gray-400 px-3 py-2 text-sm text-gray-600 hover:border-red-500 hover:text-red-600"
                   >
-                    + Adicionar área espacial
+                    {`+ ${op.addRoom}`}
                   </button>
                 </div>
                 <div className="rounded-xl border border-gray-300 bg-slate-50 p-4">
@@ -2217,20 +2240,20 @@ export default function OutletsPage() {
                         }}
                         autoFocus
                         maxLength={150}
-                        aria-label="Nome da sala"
+                        aria-label={op.roomName}
                         className="h-9 rounded-lg border px-3 font-semibold"
                       />
                     ) : (
                       <h4 className="font-semibold text-gray-800">
-                        {selectedAccessRoom.name || `Sala ${selectedRoomIndex + 1}`}
+                        {selectedAccessRoom.name || roomLabel(selectedRoomIndex + 1)}
                       </h4>
                     )}
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setIsEditingRoomName((editing) => !editing)}
-                        aria-label="Editar nome da sala"
-                        title="Editar nome da sala"
+                        aria-label={op.editRoomName}
+                        title={op.editRoomName}
                         className="rounded-lg p-2 text-gray-600 hover:bg-white hover:text-red-600"
                       >
                         <FaPencilAlt size={15} />
@@ -2239,13 +2262,13 @@ export default function OutletsPage() {
                         type="button"
                         onClick={removeSpatialArea}
                         disabled={accessRooms.length <= 1}
-                        aria-label={`Eliminar área espacial ${
-                          selectedAccessRoom.name || `Sala ${selectedRoomIndex + 1}`
+                        aria-label={`${op.deleteRoom} ${
+                          selectedAccessRoom.name || roomLabel(selectedRoomIndex + 1)
                         }`}
                         title={
                           accessRooms.length <= 1
-                            ? "O outlet tem de manter pelo menos uma área espacial."
-                            : "Eliminar área espacial"
+                            ? op.keepOneRoom
+                            : op.deleteRoom
                         }
                         className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                       >
@@ -2260,14 +2283,14 @@ export default function OutletsPage() {
                       onChange={(event) => setAccessPointId(event.target.value)}
                       className="h-10 min-w-0 flex-1 rounded-lg border bg-white px-3"
                     >
-                      <option value="">Selecionar ponto de acesso</option>
+                      <option value="">{op.selectAccessPoint}</option>
                       {availableAccessPoints.map((point) => (
                         <option
                           key={point.access_point_id}
                           value={point.access_point_id}
                         >
                           {point.access_point_name ||
-                            `Ponto ${point.access_point_id}`}
+                            `${op.point} ${point.access_point_id}`}
                         </option>
                       ))}
                     </select>
@@ -2277,21 +2300,21 @@ export default function OutletsPage() {
                       disabled={!accessPointId}
                       className="shrink-0 rounded-lg bg-red-500 px-2.5 text-sm text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-300"
                     >
-                      + Adicionar ponto
+                      {`+ ${op.addPoint}`}
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowAccessPointCreateModal(true)}
                       className="shrink-0 rounded-lg border border-red-500 px-3 text-sm text-red-600 hover:bg-red-50"
                     >
-                      + Criar ponto
+                      {`+ ${op.createPoint}`}
                     </button>
                   </div>
 
                   {availableAccessPoints.length === 0 &&
                     selectedAccessRoom.points.length === 0 && (
                     <p className="mt-2 text-sm text-amber-700">
-                      Não existem pontos disponíveis. Pode criar um ponto de acesso para este outlet.
+                      {op.noPoints}
                     </p>
                   )}
 
@@ -2317,7 +2340,7 @@ export default function OutletsPage() {
                                   ),
                                 }))
                               }
-                              aria-label={`Remover ${point.name}`}
+                              aria-label={`${op.remove} ${point.name}`}
                               className="ml-1 text-gray-400 hover:text-red-600"
                             >
                               ×
@@ -2327,7 +2350,7 @@ export default function OutletsPage() {
                       </ul>
                     ) : (
                       <div className="flex min-h-40 items-center justify-center text-sm text-gray-400">
-                        Selecione pontos de acesso para esta área espacial.
+                        {op.selectPointsForRoom}
                       </div>
                     )}
                   </div>
@@ -2344,7 +2367,7 @@ export default function OutletsPage() {
                 disabled={isSaving}
                 className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-gray-200"}`}
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
 
               <button
@@ -2352,7 +2375,7 @@ export default function OutletsPage() {
                 disabled={isSaving}
                 className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 text-white"}`}
               >
-                {isSaving ? "Guardando..." : "Guardar"}
+                {isSaving ? t.geral.buttons.saving : t.geral.crud.save}
               </button>
 
             </div>
@@ -2376,10 +2399,10 @@ export default function OutletsPage() {
                   id="outlet-image-library-title"
                   className="text-lg font-semibold text-gray-900"
                 >
-                  Escolher do arquivo de imagens
+                  {ip.title}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
-                  Selecione a imagem que pretende usar neste outlet.
+                  {op.pickerHint}
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -2387,7 +2410,7 @@ export default function OutletsPage() {
                   type="button"
                   onClick={openImageLibrary}
                   disabled={isLoadingImageLibrary}
-                  aria-label="Atualizar arquivo de imagens"
+                  aria-label={ip.refresh}
                   className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 disabled:opacity-50"
                 >
                   <LuRefreshCw
@@ -2398,7 +2421,7 @@ export default function OutletsPage() {
                 <button
                   type="button"
                   onClick={() => setShowImageLibrary(false)}
-                  aria-label="Fechar arquivo de imagens"
+                  aria-label={ip.close}
                   className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
                 >
                   <LuX aria-hidden="true" className="h-5 w-5" />
@@ -2411,7 +2434,7 @@ export default function OutletsPage() {
                 type="search"
                 value={imageLibrarySearch}
                 onChange={(event) => setImageLibrarySearch(event.target.value)}
-                placeholder="Pesquisar imagens..."
+                placeholder={ip.search}
                 className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500"
               />
 
@@ -2421,15 +2444,15 @@ export default function OutletsPage() {
                 </p>
               ) : isLoadingImageLibrary ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  A carregar imagens...
+                  {t.backend.imageLibrary.loading}
                 </p>
               ) : imageLibrary.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Não existem imagens no arquivo.
+                  {ip.empty}
                 </p>
               ) : filteredLibraryImages.length === 0 ? (
                 <p className="py-12 text-center text-sm text-gray-500">
-                  Nenhuma imagem corresponde à pesquisa.
+                  {ip.noMatch}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
@@ -2468,7 +2491,7 @@ export default function OutletsPage() {
           <div className="bg-white w-[90vw] h-[85vh] rounded-2xl p-6 flex flex-col">
 
             <h2 className="text-xl font-semibold mb-4">
-              Conteúdo - {selectedSub?.outlet_name1}
+              {t.backend.content.title} - {selectedSub?.outlet_name1}
             </h2>
 
             <div className="flex-1 overflow-hidden">
@@ -2485,14 +2508,14 @@ export default function OutletsPage() {
                 onClick={() => setShowContentModal(false)}
                 className="px-4 py-2 bg-gray-200 rounded-lg"
               >
-                Fechar
+                {t.geral.buttons.close}
               </button>
 
               <button
                 onClick={saveContent}
                 className="px-4 py-2 bg-red-500 text-white rounded-lg"
               >
-                Guardar
+                {t.geral.crud.save}
               </button>
 
             </div>
@@ -2514,7 +2537,7 @@ export default function OutletsPage() {
                 htmlFor="outlet-qr-access-point"
                 className="mb-1 block text-sm font-medium text-gray-700"
               >
-                Ponto de acesso (opcional)
+                {op.qrAccessPoint}
               </label>
               <select
                 id="outlet-qr-access-point"
@@ -2529,8 +2552,8 @@ export default function OutletsPage() {
               >
                 <option value="">
                   {isLoadingQrAccessPoints
-                    ? "A carregar pontos de acesso..."
-                    : "QR Code geral"}
+                    ? op.loadingAccessPoints
+                    : op.qrGeneral}
                 </option>
                 {qrAccessPoints.map((point) => (
                   <option key={point.id} value={point.id}>
@@ -2558,14 +2581,14 @@ export default function OutletsPage() {
                 onClick={() => setQrOutlet(null)}
                 className="rounded-lg bg-gray-200 px-4 py-2"
               >
-                Fechar
+                {t.geral.buttons.close}
               </button>
               <button
                 type="button"
                 onClick={downloadOutletQr}
                 className="rounded-lg bg-red-500 px-4 py-2 text-white"
               >
-                Descarregar QR
+                {t.backend.content.downloadQr}
               </button>
             </div>
           </div>
@@ -2627,13 +2650,13 @@ export default function OutletsPage() {
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4">
           <div className="flex max-h-[92vh] w-full max-w-4xl flex-col rounded-2xl bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b p-5">
-              <h2 className="text-lg font-semibold">Criar horário</h2>
+              <h2 className="text-lg font-semibold">{sc.create}</h2>
               <button
                 type="button"
                 onClick={() => setShowCreateScheduleModal(false)}
                 disabled={isCreatingSchedule}
                 className="text-gray-400 hover:text-gray-600"
-                aria-label="Fechar"
+                aria-label={t.geral.buttons.close}
               >
                 ✕
               </button>
@@ -2650,7 +2673,7 @@ export default function OutletsPage() {
                       htmlFor="outlet-new-schedule-name"
                       className="text-sm font-semibold text-gray-600"
                     >
-                      Nome do horário
+                      {sc.name}
                     </label>
                     <input
                       id="outlet-new-schedule-name"
@@ -2663,7 +2686,7 @@ export default function OutletsPage() {
                       }
                       required
                       maxLength={100}
-                      placeholder="Ex.: Restaurante"
+                      placeholder={sc.namePlaceholder}
                       className="h-11 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
                     />
                   </div>
@@ -2673,7 +2696,7 @@ export default function OutletsPage() {
                       htmlFor="outlet-new-schedule-duration"
                       className="text-sm font-semibold text-gray-600"
                     >
-                      Duração do slot
+                      {sc.slotDuration}
                     </label>
                     <select
                       id="outlet-new-schedule-duration"
@@ -2697,7 +2720,7 @@ export default function OutletsPage() {
                   </div>
                 </div>
 
-                {SCHEDULE_DAYS.map(({ key, label }) => (
+                {scheduleDays.map(({ key, label }) => (
                   <section
                     key={key}
                     className="border-t border-gray-200 pt-4 first:border-t-0 first:pt-0"
@@ -2711,7 +2734,7 @@ export default function OutletsPage() {
                             onClick={() => setShowBulkReplicateModal(true)}
                             className="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 hover:bg-gray-200"
                           >
-                            Replicar em massa
+                            {sc.bulkReplicate}
                           </button>
                         )}
                         <button
@@ -2719,14 +2742,14 @@ export default function OutletsPage() {
                           onClick={() => addScheduleDraftTime(key)}
                           className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-100"
                         >
-                          + Adicionar horário
+                          {`+ ${sc.addTime}`}
                         </button>
                       </div>
                     </div>
 
                     {scheduleDraft.days[key].length === 0 ? (
                       <p className="text-sm text-gray-500">
-                        Sem horários definidos.
+                        {sc.noTimes}
                       </p>
                     ) : (
                       <div className="space-y-2">
@@ -2779,7 +2802,7 @@ export default function OutletsPage() {
                               className="grid grid-cols-1 items-center gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_minmax(0,1fr)_auto]"
                             >
                               <input
-                                aria-label={`Nome do turno, ${label}`}
+                                aria-label={`${sc.shiftName}, ${label}`}
                                 value={time.name}
                                 onChange={(event) =>
                                   updateScheduleDraftTime(
@@ -2790,11 +2813,11 @@ export default function OutletsPage() {
                                   )
                                 }
                                 maxLength={100}
-                                placeholder="Nome do turno"
+                                placeholder={sc.shiftName}
                                 className="h-10 min-w-0 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
                               />
                               <select
-                                aria-label={`Hora de início, ${label}`}
+                                aria-label={`${sc.startTime}, ${label}`}
                                 value={time.start}
                                 onChange={(event) =>
                                   updateScheduleDraftTime(
@@ -2807,16 +2830,16 @@ export default function OutletsPage() {
                                 required
                                 className="h-10 min-w-0 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
                               >
-                                <option value="">Início</option>
+                                <option value="">{sc.start}</option>
                                 {startOptions.map((option) => (
                                   <option key={option} value={option}>
                                     {option}
                                   </option>
                                 ))}
                               </select>
-                              <span className="text-sm text-gray-500">até</span>
+                              <span className="text-sm text-gray-500">{op.until}</span>
                               <select
-                                aria-label={`Hora de fim, ${label}`}
+                                aria-label={`${sc.endTime}, ${label}`}
                                 value={time.end}
                                 onChange={(event) =>
                                   updateScheduleDraftTime(
@@ -2829,7 +2852,7 @@ export default function OutletsPage() {
                                 required
                                 className="h-10 min-w-0 rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
                               >
-                                <option value="">Fim</option>
+                                <option value="">{sc.end}</option>
                                 {endOptions.map((option) => (
                                   <option key={option} value={option}>
                                     {option}
@@ -2846,7 +2869,7 @@ export default function OutletsPage() {
                                   )
                                 }
                                 className="h-10 rounded-lg px-3 text-red-600 hover:bg-red-50"
-                                aria-label={`Remover horário ${timeIndex + 1} de ${label}`}
+                                aria-label={sc.removeTime.replace("{index}", timeIndex + 1).replace("{day}", label)}
                               >
                                 ✕
                               </button>
@@ -2866,14 +2889,14 @@ export default function OutletsPage() {
                   disabled={isCreatingSchedule}
                   className="rounded-lg bg-gray-200 px-4 py-2 hover:bg-gray-300 disabled:opacity-50"
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={isCreatingSchedule}
                   className="rounded-lg bg-red-500 px-4 py-2 text-white hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-gray-300"
                 >
-                  {isCreatingSchedule ? "A criar..." : "Criar e associar"}
+                  {isCreatingSchedule ? t.geral.crud.creating : op.createAndLink}
                 </button>
               </div>
             </form>
@@ -2882,7 +2905,7 @@ export default function OutletsPage() {
       )}
       {showCreateScheduleModal && showBulkReplicateModal && (
         <BulkReplicateModal
-          days={SCHEDULE_DAYS}
+          days={scheduleDays}
           onClose={() => setShowBulkReplicateModal(false)}
           onConfirm={replicateScheduleDraftToDays}
         />

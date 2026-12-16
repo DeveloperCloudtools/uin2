@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
 import { CiUser } from "react-icons/ci";
 import { IoIosArrowDown, IoIosArrowUp } from "react-icons/io";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 function getOutletName(outlet) {
   return (
@@ -31,15 +32,17 @@ function isValidDateString(value) {
   );
 }
 
-async function readJsonResponse(response) {
+async function readJsonResponse(response, fallbackError) {
   const result = await response.json();
   if (!response.ok) {
-    throw new Error(result.error || "Não foi possível carregar os dados.");
+    throw new Error(result.error || fallbackError);
   }
   return result;
 }
 
 export default function ReservationsPage() {
+  const t = useTranslations();
+  const rv = t.backend.reservations;
   const [outlets, setOutlets] = useState([]);
   const [outletId, setOutletId] = useState("");
   const [selectedDate, setSelectedDate] = useState(() =>
@@ -120,7 +123,7 @@ export default function ReservationsPage() {
           )
         ) {
           throw new TypeError(
-            "A API devolveu uma lista de datas de disponibilidade inválida."
+            rv.invalidDates
           );
         }
         const upcomingDates = result.available_dates.filter(
@@ -173,13 +176,13 @@ export default function ReservationsPage() {
       .then((result) => {
         if (activeTab === "reservations") {
           if (!Array.isArray(result.reservations)) {
-            throw new TypeError("A API devolveu uma lista de reservas inválida.");
+            throw new TypeError(rv.invalidReservations);
           }
           setReservations(result.reservations);
           return;
         }
         if (!Array.isArray(result.shifts)) {
-          throw new TypeError("A API devolveu uma lista de turnos inválida.");
+          throw new TypeError(rv.invalidShifts);
         }
         setShifts(result.shifts);
       })
@@ -211,7 +214,7 @@ export default function ReservationsPage() {
       const result = await response.json();
       if (!response.ok) {
         throw new Error(
-          result.error || "Não foi possível marcar a reserva como No-Show."
+          result.error || rv.noShowError
         );
       }
 
@@ -221,13 +224,13 @@ export default function ReservationsPage() {
         )
       );
       setReservationUpdateSuccess(
-        `Reserva #${reservation.reservation_id} marcada como No-Show. Foi enviada uma notificação para o perfil do cliente.`
+        rv.noShowSuccess.replace("{id}", reservation.reservation_id)
       );
     } catch (updateError) {
       console.error(updateError);
       setReservationUpdateError(
         updateError.message ||
-          "Não foi possível marcar a reserva como No-Show."
+          rv.noShowError
       );
     } finally {
       setUpdatingReservationId(null);
@@ -239,14 +242,14 @@ export default function ReservationsPage() {
   return (
     <div className="min-h-full w-full min-w-0">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Reservas" />
+        <Topbar title={t.sidebar.tableReservations} />
       </div>
 
       <div className="-mx-6 border-b border-gray-200 bg-white px-6 py-3">
         <div
           className="flex min-w-0 items-center gap-2"
           role="group"
-          aria-label="Dias com disponibilidade"
+          aria-label={rv.availableDays}
         >
           <button
             type="button"
@@ -256,36 +259,28 @@ export default function ReservationsPage() {
             }}
             className="shrink-0 rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
           >
-            Hoje
+            {rv.today}
           </button>
           <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1">
             {availableDates.map((date, index) => {
               const isSelected = date === selectedDate;
               const isToday = date === todayDate;
               const dateObject = new Date(`${date}T00:00:00.000Z`);
-              const fullDate = new Intl.DateTimeFormat("pt-PT", {
+              const fullDate = new Intl.DateTimeFormat(t.geral.dateLocale, {
                 dateStyle: "full",
                 timeZone: "UTC",
               }).format(dateObject);
-              const weekday = [
-                "Dom",
-                "Seg",
-                "Ter",
-                "Qua",
-                "Qui",
-                "Sex",
-                "Sab",
-              ][dateObject.getUTCDay()];
+              const weekday = t.geral.weekdaysShort[dateObject.getUTCDay()];
               const previousDate = availableDates[index - 1];
               const startsNewMonth =
                 !previousDate || date.slice(0, 7) !== previousDate.slice(0, 7);
-              const monthLabel = new Intl.DateTimeFormat("pt-PT", {
+              const monthLabel = new Intl.DateTimeFormat(t.geral.dateLocale, {
                 month: "short",
                 timeZone: "UTC",
               })
                 .format(dateObject)
                 .replace(".", "")
-                .replace(/^./, (letter) => letter.toLocaleUpperCase("pt-PT"));
+                .replace(/^./, (letter) => letter.toLocaleUpperCase(t.geral.dateLocale));
 
               return (
                 <div
@@ -342,19 +337,19 @@ export default function ReservationsPage() {
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-lg font-semibold text-gray-900">
-              Reservas
+              {t.sidebar.tableReservations}
             </h1>
             <p className="mt-1 text-sm text-gray-500">
-              Ocupação por mesas em cada turno.
+              {rv.occupancyHint}
             </p>
             <div
               className="mt-3 inline-flex rounded-lg bg-gray-100 p-1"
               role="tablist"
-              aria-label="Vista das reservas"
+              aria-label={rv.view}
             >
               {[
-                { id: "availability", label: "Disponibilidade" },
-                { id: "reservations", label: "Reservas" },
+                { id: "availability", label: rv.availability },
+                { id: "reservations", label: t.sidebar.tableReservations },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -381,7 +376,7 @@ export default function ReservationsPage() {
 
           <div className="flex flex-wrap gap-3">
             <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-              Outlet
+              {t.geral.outlet}
               <select
                 value={outletId}
                 onChange={(event) => {
@@ -401,7 +396,7 @@ export default function ReservationsPage() {
 
             {activeTab === "availability" && (
               <label className="flex flex-col gap-1 text-sm font-medium text-gray-700">
-                Pessoas
+                {rv.people}
                 <select
                   value={people}
                   onChange={(event) => setPeople(Number(event.target.value))}
@@ -421,11 +416,11 @@ export default function ReservationsPage() {
         </div>
 
         {isLoadingOutlets && (
-          <p className="text-sm text-gray-500">A carregar outlets...</p>
+          <p className="text-sm text-gray-500">{rv.loadingOutlets}</p>
         )}
         {!isLoadingOutlets && outlets.length === 0 && (
           <p className="rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-600">
-            Não existem outlets configurados para reservas.
+            {rv.noOutlets}
           </p>
         )}
         {error && (
@@ -436,8 +431,8 @@ export default function ReservationsPage() {
         {isLoadingShifts && (
           <p className="text-sm text-gray-500">
             {activeTab === "availability"
-              ? "A carregar turnos..."
-              : "A carregar reservas..."}
+              ? rv.loadingShifts
+              : rv.loadingReservations}
           </p>
         )}
         {!isLoadingShifts &&
@@ -446,7 +441,7 @@ export default function ReservationsPage() {
           shifts.length === 0 &&
           !error && (
             <p className="rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-600">
-              Não existem turnos configurados para este dia.
+              {rv.noShifts}
             </p>
           )}
 
@@ -462,23 +457,23 @@ export default function ReservationsPage() {
                   <div>
                     <h2 className="text-sm font-semibold text-gray-900">
                       {shift.label} - {shift.start_time}–{shift.end_time}
-                      {shift.peak_time ? ` · pico às ${shift.peak_time}` : ""}
+                      {shift.peak_time ? ` · ${rv.peakAt} ${shift.peak_time}` : ""}
                     </h2>
                   </div>
                   <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
-                    {people} pessoas
+                    {people} {rv.peopleLower}
                   </span>
                 </div>
 
                 <div className="mt-4">
                   <h3 className="text-sm font-semibold text-gray-800">
-                    Afluência
+                    {rv.attendance}
                   </h3>
                   {shift.slots.length ? (
                     <div
                       className="mt-2 overflow-x-auto pb-2"
                       role="group"
-                      aria-label={`Ocupação por horário no turno ${shift.label}`}
+                      aria-label={`${rv.occupancyByTime} ${shift.label}`}
                     >
                       <div className="flex min-w-max items-end gap-2">
                         {shift.slots.map((slot) => {
@@ -491,10 +486,10 @@ export default function ReservationsPage() {
                                 : "bg-emerald-400";
                           const status =
                             slot.total > 0 && slot.available <= 0
-                              ? "lotada"
+                              ? rv.full
                               : slot.occupied > 0
-                                ? "com reservas"
-                                : "sem reservas";
+                                ? rv.withReservations
+                                : rv.withoutReservations;
 
                           return (
                             <button
@@ -504,8 +499,8 @@ export default function ReservationsPage() {
                                 setReservationFromTime(time);
                                 setActiveTab("reservations");
                               }}
-                              aria-label={`${time}: ${slot.occupancy_percent}% ocupado, ${status}`}
-                              title={`${time} · ${slot.occupancy_percent}% ocupado · ${slot.occupied}/${slot.total} mesas · ${status}`}
+                              aria-label={`${time}: ${slot.occupancy_percent}% ${rv.occupied}, ${status}`}
+                              title={`${time} · ${slot.occupancy_percent}% ${rv.occupied} · ${slot.occupied}/${slot.total} ${rv.tables} · ${status}`}
                               className="flex w-12 shrink-0 flex-col items-center gap-1 rounded-t-md px-1 pb-1 pt-2 text-xs transition hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-500"
                             >
                               <span className="text-[10px] font-medium text-gray-500">
@@ -529,14 +524,14 @@ export default function ReservationsPage() {
                     </div>
                   ) : (
                     <p className="mt-2 text-sm text-gray-500">
-                      Não existem horários disponíveis para este grupo.
+                      {rv.noTimesForGroup}
                     </p>
                   )}
                 </div>
 
                 <details className="group border-t border-gray-100 pt-3">
                   <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-gray-800">
-                    <span>Mesas disponíveis por tipologia</span>
+                    <span>{rv.availableByTypology}</span>
                     <IoIosArrowDown
                       aria-hidden="true"
                       className="group-open:hidden"
@@ -555,7 +550,7 @@ export default function ReservationsPage() {
                               scope="col"
                               className="sticky left-0 bg-white px-3 py-2 text-left text-xs font-semibold text-gray-600"
                             >
-                              Pessoas
+                              {rv.people}
                             </th>
                             {shift.slots.map((slot) => (
                               <th
@@ -591,7 +586,7 @@ export default function ReservationsPage() {
                                 return (
                                   <td
                                     key={slot.time}
-                                    aria-label={`${available} livres de ${total}`}
+                                    aria-label={rv.freeOf.replace("{available}", available).replace("{total}", total)}
                                     className="whitespace-nowrap border-t border-gray-100 px-3 py-2 text-center font-semibold text-gray-900"
                                   >
                                     {available}/{total}
@@ -605,7 +600,7 @@ export default function ReservationsPage() {
                     </div>
                   ) : (
                     <p className="mt-2 text-sm text-gray-500">
-                      Não existem tipologias configuradas.
+                      {rv.noTypologies}
                     </p>
                   )}
                 </details>
@@ -635,7 +630,7 @@ export default function ReservationsPage() {
             )}
             {reservationFromTime && (
               <p className="text-sm text-gray-600">
-                Reservas a partir das {reservationFromTime}
+                {rv.reservationsFrom} {reservationFromTime}
               </p>
             )}
             {reservations.length ? (
@@ -667,13 +662,13 @@ export default function ReservationsPage() {
                             className="rounded-lg bg-gray-100 px-3 py-1.5 text-sm text-gray-700"
                           >
                             {table.count > 1 ? `${table.count} × ` : ""}
-                            {table.typology || "Mesa"}
+                            {table.typology || rv.table}
                             {table.room ? ` · ${table.room}` : ""}
                           </span>
                         ))
                       ) : (
                         <span className="text-sm text-gray-500">
-                          Mesa não atribuída
+                          {rv.unassignedTable}
                         </span>
                       )}
                     </div>
@@ -684,8 +679,8 @@ export default function ReservationsPage() {
                       className="rounded-lg border border-amber-300 px-3 py-1.5 text-sm font-medium text-amber-800 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {updatingReservationId === reservation.reservation_id
-                        ? "A guardar..."
-                        : "Marcar No-Show"}
+                        ? t.geral.buttons.saving
+                        : rv.markNoShow}
                     </button>
                   </div>
                 </section>
@@ -693,8 +688,8 @@ export default function ReservationsPage() {
             ) : (
               <p className="rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-600">
                 {reservationFromTime
-                  ? `Não existem reservas a partir das ${reservationFromTime}.`
-                  : "Não existem reservas para este dia."}
+                  ? `${rv.noReservationsFrom} ${reservationFromTime}.`
+                  : rv.noReservationsForDay}
               </p>
             )}
           </div>

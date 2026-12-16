@@ -23,6 +23,7 @@ import ImageWithDelete, {
   Underline,
 } from "./ImageWithDelete/page";
 import ProductNode from "./ProductNode";
+import { useTranslations } from "@/app/hooks/useTranslations";
 import "./editor.css";
 
 const MAX_EDITOR_IMAGE_SIZE = 850 * 1024;
@@ -128,12 +129,28 @@ function hydrateProductNodes(value, productsById) {
   );
 }
 
-function buildItemTree(groups, families, categories, products) {
+const DEFAULT_TREE_LABELS = {
+  noGroup: "Sem grupo",
+  noFamily: "Sem família",
+  noSubfamily: "Sem subfamília",
+  unnamedGroup: "Grupo sem nome",
+  unnamedFamily: "Família sem nome",
+  unnamedSubfamily: "Subfamília sem nome",
+  unnamedItem: "Item sem nome",
+};
+
+function buildItemTree(
+  groups,
+  families,
+  categories,
+  products,
+  labels = DEFAULT_TREE_LABELS
+) {
   const tree = groups.map((group) => ({
     key: `group-${group.item_group_id}`,
     type: "group",
     id: Number(group.item_group_id),
-    name: group.item_group_name || "Grupo sem nome",
+    name: group.item_group_name || labels.unnamedGroup,
     children: [],
   }));
   const groupsById = new Map(
@@ -148,7 +165,7 @@ function buildItemTree(groups, families, categories, products) {
       unassignedGroup = {
         key: "group-unassigned",
         type: "group",
-        name: "Sem grupo",
+        name: labels.noGroup,
         children: [],
       };
       tree.push(unassignedGroup);
@@ -162,7 +179,7 @@ function buildItemTree(groups, families, categories, products) {
       unassignedFamily = {
         key: "family-unassigned",
         type: "family",
-        name: "Sem família",
+        name: labels.noFamily,
         children: [],
       };
       getUnassignedGroup().children.push(unassignedFamily);
@@ -176,7 +193,7 @@ function buildItemTree(groups, families, categories, products) {
       unassignedSubfamily = {
         key: "subfamily-unassigned",
         type: "subfamily",
-        name: "Sem subfamília",
+        name: labels.noSubfamily,
         children: [],
       };
       getUnassignedFamily().children.push(unassignedSubfamily);
@@ -191,7 +208,7 @@ function buildItemTree(groups, families, categories, products) {
       key: `family-${family.item_family_id}`,
       type: "family",
       id: Number(family.item_family_id),
-      name: family.item_family_name || "Família sem nome",
+      name: family.item_family_name || labels.unnamedFamily,
       children: [],
     };
     const groupNode = groupsById.get(Number(family.item_group_id));
@@ -205,7 +222,7 @@ function buildItemTree(groups, families, categories, products) {
       key: `subfamily-${category.item_subfamily_id}`,
       type: "subfamily",
       id: Number(category.item_subfamily_id),
-      name: category.category_name1 || "Subfamília sem nome",
+      name: category.category_name1 || labels.unnamedSubfamily,
       children: [],
     };
     const familyNode =
@@ -223,7 +240,7 @@ function buildItemTree(groups, families, categories, products) {
       key: `item-${product.item_id}`,
       type: "item",
       id: Number(product.item_id),
-      name: product.item_name1 || "Item sem nome",
+      name: product.item_name1 || labels.unnamedItem,
       product,
       children: [],
     });
@@ -280,6 +297,8 @@ function ItemTreeNode({
   onToggleSelection,
   onToggleExpanded,
 }) {
+  const t = useTranslations();
+  const ed = t.backend.editor;
   const productIds = node.productIds;
   const selectedCount = productIds.filter((id) => selectedIds.has(id)).length;
   const isSelected = productIds.length > 0 && selectedCount === productIds.length;
@@ -301,7 +320,7 @@ function ItemTreeNode({
           <button
             type="button"
             onClick={() => onToggleExpanded(node.key)}
-            aria-label={`${isExpanded ? "Recolher" : "Expandir"} ${node.name}`}
+            aria-label={`${isExpanded ? ed.collapse : ed.expand} ${node.name}`}
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-gray-500 hover:bg-gray-200"
           >
             {isExpanded ? "▾" : "▸"}
@@ -318,7 +337,7 @@ function ItemTreeNode({
             if (element) element.indeterminate = isPartiallySelected;
           }}
           onChange={() => onToggleSelection(productIds)}
-          aria-label={`Selecionar ${node.name}`}
+          aria-label={`${ed.select} ${node.name}`}
           className="h-4 w-4 shrink-0 accent-blue-600"
         />
         <button
@@ -365,9 +384,20 @@ export default function Editor({
   value,
   onChange,
   outletId,
-  previewTitle = "Conteúdo",
+  previewTitle,
   previewItems = [],
 }) {
+  const t = useTranslations();
+  const ed = t.backend.editor;
+  const ip = t.backend.imagePicker;
+  const resolvedPreviewTitle = previewTitle ?? t.backend.content.title;
+  // As extensões do TipTap são criadas uma vez; leem os textos atuais através desta ref
+  const editorLabelsRef = useRef(null);
+  editorLabelsRef.current = {
+    placeholder: ed.placeholder,
+    productNode: t.productNode,
+    image: ed.imageNode,
+  };
   const [selectedPos, setSelectedPos] = useState(null);
   const [squareImages, setSquareImages] = useState(() =>
     Boolean(value && typeof value === "object" && value.squareImages)
@@ -445,7 +475,7 @@ export default function Editor({
             const response = await fetch(endpoint);
             if (!response.ok) {
               throw new Error(
-                `Falha ao carregar ${endpoint} (${response.status})`
+                `${ed.errors.loadEndpoint.replace("{endpoint}", endpoint)} (${response.status})`
               );
             }
             return response.json();
@@ -453,7 +483,7 @@ export default function Editor({
         );
 
         if (responses.some((data) => !Array.isArray(data))) {
-          throw new Error("Os dados da estrutura de itens são inválidos.");
+          throw new Error(ed.errors.invalidTree);
         }
 
         const [loadedGroups, loadedFamilies, loadedCategories, loadedProducts] =
@@ -465,7 +495,7 @@ export default function Editor({
         setItemTreeError("");
       } catch (err) {
         console.error("Failed to load item structure", err);
-        setItemTreeError("Não foi possível carregar a estrutura de itens.");
+        setItemTreeError(ed.errors.loadTree);
       } finally {
         setItemTreeLoading(false);
       }
@@ -477,7 +507,7 @@ export default function Editor({
   const ensureOutletItem = useCallback(async (itemId) => {
     const normalizedOutletId = Number(outletId);
     if (!Number.isSafeInteger(normalizedOutletId) || normalizedOutletId <= 0) {
-      throw new Error("É necessário associar o conteúdo a um outlet.");
+      throw new Error(ed.errors.outletRequired);
     }
 
     const response = await fetch("/api/outlet-items", {
@@ -490,7 +520,7 @@ export default function Editor({
     });
     const result = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(result?.error || "Não foi possível guardar o item no outlet.");
+      throw new Error(result?.error || ed.errors.saveOutletItem);
     }
     return result;
   }, [outletId]);
@@ -508,17 +538,17 @@ export default function Editor({
         const response = await fetch(`/api/outlet-items/${editingProductId}`);
         const result = await response.json().catch(() => null);
         if (!response.ok) {
-          throw new Error(result?.error || "Não foi possível carregar o produto.");
+          throw new Error(result?.error || ed.errors.loadProduct);
         }
         if (!result || Number(result.outlet_item_id) !== editingProductId) {
-          throw new Error("Os dados do produto são inválidos.");
+          throw new Error(ed.errors.invalidProduct);
         }
         if (!cancelled) setEditingProduct(result);
       } catch (error) {
         console.error(error);
         if (!cancelled) {
           setProductEditError(
-            error.message || "Não foi possível carregar o produto."
+            error.message || ed.errors.loadProduct
           );
         }
       } finally {
@@ -549,7 +579,7 @@ export default function Editor({
         normalizedIds.map(async (id) => {
           const res = await fetch(`/api/products/${id}`);
           if (!res.ok) {
-            throw new Error(`Não foi possível carregar o item ${id}.`);
+            throw new Error(ed.errors.loadItem.replace("{id}", id));
           }
           const item = await res.json();
           const outletItem = await ensureOutletItem(item.item_id);
@@ -618,6 +648,7 @@ export default function Editor({
       ListItem,
       ImageWithDelete.configure({
         inline: true,
+        getLabels: () => editorLabelsRef.current?.image,
         onImageEdit: (position, dimensions) =>
           setImageSizeModal(() => {
             const width = dimensions.width || "";
@@ -635,11 +666,12 @@ export default function Editor({
       TextAlign,
       Underline,
       ProductNode.configure({
+        getLabels: () => editorLabelsRef.current?.productNode,
         onProductEdit: (productId, sourceItemId) =>
           openProductForEdit(productId, sourceItemId),
       }),
       Placeholder.configure({
-        placeholder: "Escreve o conteúdo aqui...",
+        placeholder: () => editorLabelsRef.current?.placeholder || "",
       }),
     ],
 
@@ -748,7 +780,7 @@ export default function Editor({
   if (!editor) {
     return (
       <div className="h-[70vh] flex items-center justify-center text-gray-400 border rounded-lg">
-        A carregar editor...
+        {ed.loading}
       </div>
     );
   }
@@ -849,7 +881,7 @@ export default function Editor({
       .run();
 
     if (!inserted) {
-      throw new Error("Não foi possível inserir as imagens no editor.");
+      throw new Error(ed.errors.insertImages);
     }
   }
 
@@ -867,13 +899,13 @@ export default function Editor({
     const validFiles = files.filter((file) => {
       if (!SUPPORTED_EDITOR_IMAGE_TYPES.has(file.type.toLowerCase())) {
         failures.push(
-          `${file.name}: formato não suportado. Utilize PNG, JPG, JPEG ou WEBP.`
+          `${file.name}: ${ed.errors.unsupportedFormat}`
         );
         return false;
       }
 
       if (file.size > MAX_EDITOR_IMAGE_SIZE) {
-        failures.push(`${file.name}: a imagem excede 850 KB.`);
+        failures.push(`${file.name}: ${ed.errors.tooLarge}`);
         return false;
       }
 
@@ -884,7 +916,9 @@ export default function Editor({
       for (let index = 0; index < validFiles.length; index += 1) {
         const file = validFiles[index];
         setImageUploadStatus(
-          `A carregar imagem ${index + 1} de ${validFiles.length}...`
+          ed.uploadingImage
+            .replace("{index}", index + 1)
+            .replace("{total}", validFiles.length)
         );
 
         try {
@@ -898,14 +932,14 @@ export default function Editor({
           const data = await response.json().catch(() => null);
 
           if (!response.ok || !data?.url) {
-            throw new Error(data?.error || "Falha no upload.");
+            throw new Error(data?.error || ed.errors.uploadFailed);
           }
 
           images.push(data.url);
         } catch (uploadError) {
           console.error(uploadError);
           failures.push(
-            `${file.name}: ${uploadError.message || "Falha no upload."}`
+            `${file.name}: ${uploadError.message || ed.errors.uploadFailed}`
           );
         }
       }
@@ -916,7 +950,9 @@ export default function Editor({
 
       if (failures.length > 0) {
         setImageUploadStatus(
-          `${images.length} de ${files.length} imagens carregadas e inseridas.`
+          ed.imagesInserted
+            .replace("{count}", images.length)
+            .replace("{total}", files.length)
         );
         setImageUploadError(failures.join(" "));
       } else {
@@ -929,7 +965,7 @@ export default function Editor({
     } catch (uploadError) {
       console.error(uploadError);
       setImageUploadError(
-        uploadError.message || "Não foi possível carregar as imagens."
+        uploadError.message || ed.errors.uploadImages
       );
     } finally {
       setIsUploadingImages(false);
@@ -948,7 +984,7 @@ export default function Editor({
 
       if (!response.ok || !Array.isArray(data)) {
         throw new Error(
-          data?.error || "Não foi possível carregar as imagens da galeria."
+          data?.error || ed.errors.loadGallery
         );
       }
 
@@ -956,7 +992,7 @@ export default function Editor({
     } catch (error) {
       console.error(error);
       setImageGalleryError(
-        error.message || "Não foi possível carregar as imagens da galeria."
+        error.message || ed.errors.loadGallery
       );
     } finally {
       setIsLoadingImageGallery(false);
@@ -965,19 +1001,19 @@ export default function Editor({
 
   function insertGalleryImage(image) {
     if (!image?.url) {
-      setImageGalleryError("A imagem selecionada não tem um endereço válido.");
+      setImageGalleryError(ed.errors.invalidImageUrl);
       return;
     }
 
     try {
       insertEditorImages([image.url]);
-      setImageUploadStatus("Imagem da galeria inserida no editor.");
+      setImageUploadStatus(ed.galleryImageInserted);
       setImageUploadError("");
       setShowImageModal(false);
     } catch (error) {
       console.error(error);
       setImageGalleryError(
-        error.message || "Não foi possível inserir a imagem no editor."
+        error.message || ed.errors.insertImage
       );
     }
   }
@@ -999,7 +1035,7 @@ export default function Editor({
       const data = await response.json();
 
       if (!response.ok || !data.url) {
-        throw new Error(data.error || "Não foi possível carregar o banner.");
+        throw new Error(data.error || ed.errors.uploadBanner);
       }
 
       bannerUrlRef.current = data.url;
@@ -1016,7 +1052,7 @@ export default function Editor({
       setBannerModalOpen(false);
     } catch (error) {
       console.error("Erro ao carregar banner:", error);
-      setBannerError(error.message || "Não foi possível carregar o banner.");
+      setBannerError(error.message || ed.errors.uploadBanner);
     } finally {
       setIsUploadingBanner(false);
     }
@@ -1071,7 +1107,7 @@ export default function Editor({
       setEditingProductId(outletItemId);
     } catch (error) {
       console.error(error);
-      window.alert(error.message || "Não foi possível abrir o item.");
+      window.alert(error.message || ed.errors.openItem);
     }
   }
 
@@ -1104,7 +1140,7 @@ export default function Editor({
     );
     const result = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(result?.error || "Não foi possível guardar o produto.");
+      throw new Error(result?.error || ed.errors.saveProduct);
     }
 
     const currentEditor = editorRef.current;
@@ -1207,7 +1243,7 @@ export default function Editor({
       );
     } catch (error) {
       console.error(error);
-      alert(error.message || "Não foi possível adicionar os itens.");
+      alert(error.message || ed.errors.addItems);
       return;
     }
 
@@ -1240,7 +1276,7 @@ export default function Editor({
     setProductModalOpen(false);
   }
 
-  const itemTree = buildItemTree(groups, families, categories, products);
+  const itemTree = buildItemTree(groups, families, categories, products, ed.tree);
   const normalizedSearch = productSearch.trim().toLowerCase();
   const treeFilters = {
     search: normalizedSearch,
@@ -1317,7 +1353,7 @@ export default function Editor({
         <button
           type="button"
           onClick={() => editor.chain().focus().toggleBold().run()}
-          aria-label="Negrito"
+          aria-label={ed.toolbar.bold}
           aria-pressed={editor.isActive("bold")}
           className={`editor-toolbar-button font-bold ${editor.isActive("bold") ? "is-active" : ""}`}
         >
@@ -1327,7 +1363,7 @@ export default function Editor({
         <button
           type="button"
           onClick={() => editor.chain().focus().toggleItalic().run()}
-          aria-label="Itálico"
+          aria-label={ed.toolbar.italic}
           aria-pressed={editor.isActive("italic")}
           className={`editor-toolbar-button italic ${editor.isActive("italic") ? "is-active" : ""}`}
         >
@@ -1337,7 +1373,7 @@ export default function Editor({
         <button
           type="button"
           onClick={() => editor.chain().focus().toggleMark("underline").run()}
-          aria-label="Sublinhado"
+          aria-label={ed.toolbar.underline}
           aria-pressed={editor.isActive("underline")}
           className={`editor-toolbar-button underline ${editor.isActive("underline") ? "is-active" : ""}`}
         >
@@ -1347,8 +1383,8 @@ export default function Editor({
         <button
           type="button"
           onClick={() => applyTextAlign("left")}
-          aria-label="Alinhar à esquerda"
-          title="Alinhar à esquerda"
+          aria-label={ed.toolbar.alignLeft}
+          title={ed.toolbar.alignLeft}
           className={`editor-toolbar-button ${editor.isActive("paragraph", { textAlign: "left" }) || editor.isActive("heading", { textAlign: "left" }) || selectedImageAlignment === "left" ? "is-active" : ""}`}
         >
           <FiAlignLeft aria-hidden="true" />
@@ -1357,8 +1393,8 @@ export default function Editor({
         <button
           type="button"
           onClick={() => applyTextAlign("center")}
-          aria-label="Centrar texto"
-          title="Centrar texto"
+          aria-label={ed.toolbar.alignCenter}
+          title={ed.toolbar.alignCenter}
           className={`editor-toolbar-button ${editor.isActive("paragraph", { textAlign: "center" }) || editor.isActive("heading", { textAlign: "center" }) || selectedImageAlignment === "center" ? "is-active" : ""}`}
         >
           <FiAlignCenter aria-hidden="true" />
@@ -1367,8 +1403,8 @@ export default function Editor({
         <button
           type="button"
           onClick={() => applyTextAlign("right")}
-          aria-label="Alinhar à direita"
-          title="Alinhar à direita"
+          aria-label={ed.toolbar.alignRight}
+          title={ed.toolbar.alignRight}
           className={`editor-toolbar-button ${editor.isActive("paragraph", { textAlign: "right" }) || editor.isActive("heading", { textAlign: "right" }) || selectedImageAlignment === "right" ? "is-active" : ""}`}
         >
           <FiAlignRight aria-hidden="true" />
@@ -1377,8 +1413,8 @@ export default function Editor({
         <button
           type="button"
           onClick={() => applyTextAlign("justify")}
-          aria-label="Justificar texto"
-          title="Justificar texto"
+          aria-label={ed.toolbar.justify}
+          title={ed.toolbar.justify}
           className={`editor-toolbar-button ${editor.isActive("paragraph", { textAlign: "justify" }) || editor.isActive("heading", { textAlign: "justify" }) || selectedImageAlignment === "justify" ? "is-active" : ""}`}
         >
           <FiAlignJustify aria-hidden="true" />
@@ -1401,10 +1437,10 @@ export default function Editor({
                 squareImages: nextSquareImages,
               });
             }}
-            aria-label="Imagens quadradas"
+            aria-label={ed.toolbar.squareImages}
             className="h-4 w-4 accent-blue-600"
           />
-          Imagens quadradas
+          {ed.toolbar.squareImages}
         </label>
 
         <input
@@ -1453,7 +1489,7 @@ export default function Editor({
           }}
           className="editor-toolbar-action editor-toolbar-banner"
         >
-          {bannerUrl ? "Editar banner" : "Adicionar banner"}
+          {bannerUrl ? ed.banner.edit : ed.banner.add}
         </button>
 
         <button
@@ -1470,7 +1506,7 @@ export default function Editor({
           className="editor-toolbar-preview ml-auto"
         >
           <FiEye aria-hidden="true" />
-          Pré-visualizar
+          {ed.preview}
         </button>
       </div>
 
@@ -1495,18 +1531,18 @@ export default function Editor({
                   id="editor-image-modal-title"
                   className="text-lg font-semibold text-gray-900"
                 >
-                  Imagens
+                  {ed.images.title}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
                   {imageModalView === "options"
-                    ? "Escolha como pretende adicionar imagens ao editor."
-                    : "Selecione uma imagem para a inserir no editor."}
+                    ? ed.images.chooseHow
+                    : ed.images.selectOne}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowImageModal(false)}
-                aria-label="Fechar imagens"
+                aria-label={ed.images.close}
                 className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
               >
                 <LuX aria-hidden="true" className="h-5 w-5" />
@@ -1553,16 +1589,15 @@ export default function Editor({
                     className="mb-3 h-8 w-8 text-red-500"
                   />
                   <span className="font-medium text-gray-900">
-                    Carregar imagens
+                    {ed.images.upload}
                   </span>
                   <span className="mt-1 text-sm text-gray-500">
                     {isImageDragOver
-                      ? "Solte aqui uma ou várias imagens."
-                      : "Selecione ou arraste uma ou várias imagens para aqui."}
+                      ? ed.images.drop
+                      : ed.images.dragHint}
                   </span>
                   <span className="mt-2 text-xs text-gray-500">
-                    Formatos suportados: PNG, JPG, JPEG ou WEBP. Máximo de 850
-                    KB por imagem.
+                    {ed.images.formats}
                   </span>
                 </button>
                 <button
@@ -1575,10 +1610,10 @@ export default function Editor({
                     className="mb-3 h-8 w-8 text-red-500"
                   />
                   <span className="font-medium text-gray-900">
-                    Escolher da galeria
+                    {ed.images.fromGallery}
                   </span>
                   <span className="mt-1 text-sm text-gray-500">
-                    Use uma imagem já guardada na aplicação.
+                    {ed.images.fromGalleryHint}
                   </span>
                 </button>
               </div>
@@ -1595,8 +1630,8 @@ export default function Editor({
                   type="search"
                   value={imageGallerySearch}
                   onChange={(event) => setImageGallerySearch(event.target.value)}
-                  placeholder="Pesquisar imagens..."
-                  aria-label="Pesquisar imagens na galeria"
+                  placeholder={ip.search}
+                  aria-label={ed.images.searchGallery}
                   className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500"
                 />
 
@@ -1606,15 +1641,15 @@ export default function Editor({
                   </p>
                 ) : isLoadingImageGallery ? (
                   <p className="py-12 text-center text-sm text-gray-500">
-                    A carregar imagens...
+                    {t.backend.imageLibrary.loading}
                   </p>
                 ) : imageGallery.length === 0 ? (
                   <p className="py-12 text-center text-sm text-gray-500">
-                    Não existem imagens na galeria.
+                    {ed.images.emptyGallery}
                   </p>
                 ) : filteredImageGallery.length === 0 ? (
                   <p className="py-12 text-center text-sm text-gray-500">
-                    Nenhuma imagem corresponde à pesquisa.
+                    {ip.noMatch}
                   </p>
                 ) : (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
@@ -1665,14 +1700,14 @@ export default function Editor({
                 id="content-preview-title"
                 className="text-lg font-semibold text-gray-900"
               >
-                Pré-visualização
+                {ed.previewTitle}
               </h2>
               <button
                 type="button"
                 onClick={() => setPreviewOpen(false)}
                 className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-100"
               >
-                Fechar
+                {t.geral.buttons.close}
               </button>
             </div>
 
@@ -1695,10 +1730,10 @@ export default function Editor({
                 <div className="content-preview-layout">
                   <aside className="content-preview-sidebar">
                     <div className="content-preview-sidebar-heading">
-                      <span className="content-preview-eyebrow">Navegação</span>
-                      <strong>{previewTitle}</strong>
+                      <span className="content-preview-eyebrow">{ed.navigation}</span>
+                      <strong>{resolvedPreviewTitle}</strong>
                     </div>
-                    <nav aria-label="Pré-visualização da navegação">
+                    <nav aria-label={ed.navigationPreview}>
                       {previewItems.length ? (
                         previewItems.map((item, index) => (
                           <div
@@ -1710,7 +1745,7 @@ export default function Editor({
                         ))
                       ) : (
                         <div className="content-preview-nav-item is-active">
-                          {previewTitle}
+                          {resolvedPreviewTitle}
                         </div>
                       )}
                     </nav>
@@ -1752,7 +1787,7 @@ export default function Editor({
                 id="banner-modal-title"
                 className="text-lg font-semibold text-gray-900"
               >
-                Imagem de banner
+                {ed.banner.title}
               </h2>
               <button
                 type="button"
@@ -1762,14 +1797,14 @@ export default function Editor({
                 }}
                 className="rounded-lg px-3 py-1 text-gray-600 hover:bg-gray-100"
               >
-                Fechar
+                {t.geral.buttons.close}
               </button>
             </div>
 
             {bannerUrl && !bannerFile && (
               <div
                 role="img"
-                aria-label="Banner atual"
+                aria-label={ed.banner.current}
                 className="mb-4 h-48 w-full rounded-lg bg-cover bg-center"
                 style={{ backgroundImage: `url("${bannerUrl}")` }}
               />
@@ -1779,7 +1814,7 @@ export default function Editor({
               htmlFor="banner-image-upload"
               className="mb-2 block text-sm font-medium text-gray-700"
             >
-              Selecionar imagem
+              {ed.banner.selectImage}
             </label>
             <input
               ref={bannerFileInputRef}
@@ -1793,9 +1828,7 @@ export default function Editor({
               className="block w-full text-sm text-gray-700"
             />
             <p className="mt-2 text-sm text-gray-500">
-              Tamanho recomendado: 1600 × 400 px (proporção 4:1). A imagem
-              adapta-se ao espaço do banner e pode ser recortada nas laterais
-              em ecrãs mais estreitos; mantenha o elemento principal ao centro.
+              {ed.banner.hint}
             </p>
             {bannerError && (
               <p role="alert" className="mt-3 text-sm text-red-600">
@@ -1810,7 +1843,7 @@ export default function Editor({
                   onClick={removeBanner}
                   className="mr-auto rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700 hover:bg-red-100"
                 >
-                  Remover banner
+                  {ed.banner.remove}
                 </button>
               )}
               <button
@@ -1821,7 +1854,7 @@ export default function Editor({
                 }}
                 className="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200"
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
               <button
                 type="button"
@@ -1829,7 +1862,7 @@ export default function Editor({
                 disabled={!bannerFile || isUploadingBanner}
                 className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
               >
-                {isUploadingBanner ? "A carregar..." : "Carregar banner"}
+                {isUploadingBanner ? t.geral.loading : ed.banner.upload}
               </button>
             </div>
           </div>
@@ -1851,14 +1884,14 @@ export default function Editor({
           }}
         >
           <label className="flex items-center gap-2 text-sm text-gray-700">
-            Largura
+            {ed.size.width}
             <input
               type="number"
               min="50"
               max="2000"
               step="10"
               value={imageWidthDraft}
-              placeholder="Auto"
+              placeholder={ed.size.auto}
               onChange={(event) => setImageWidthDraft(event.target.value)}
               onBlur={() => {
                 const width = Number(imageWidthDraft);
@@ -1878,7 +1911,7 @@ export default function Editor({
                   );
                 }
               }}
-              aria-label="Largura da imagem em píxeis"
+              aria-label={ed.size.widthPx}
               className="w-20 rounded border border-gray-300 px-2 py-1"
             />
             px
@@ -1891,7 +1924,7 @@ export default function Editor({
             }}
             className="rounded bg-gray-100 px-2 py-1 text-sm hover:bg-gray-200"
           >
-            Largura automática
+            {ed.size.autoWidth}
           </button>
           <button
             type="button"
@@ -1906,7 +1939,7 @@ export default function Editor({
             onClick={() => setSelectedPos(null)}
             className="rounded bg-gray-100 px-2 py-1 text-sm hover:bg-gray-200"
           >
-            Fechar
+            {t.geral.buttons.close}
           </button>
         </div>
       )}
@@ -1934,14 +1967,14 @@ export default function Editor({
               id="image-size-modal-title"
               className="text-lg font-semibold text-gray-900"
             >
-              Editar dimensões da imagem
+              {ed.size.title}
             </h2>
             <p className="mt-1 text-sm text-gray-500">
-              Introduza a largura e a altura em píxeis.
+              {ed.size.hint}
             </p>
             <div className="mt-5 grid grid-cols-2 gap-4">
               <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
-                Largura (px)
+                {`${ed.size.width} (px)`}
                 <input
                   type="number"
                   min="1"
@@ -1970,7 +2003,7 @@ export default function Editor({
                 />
               </label>
               <label className="flex flex-col gap-1.5 text-sm font-medium text-gray-700">
-                Altura (px)
+                {`${ed.size.height} (px)`}
                 <input
                   type="number"
                   min="1"
@@ -2020,7 +2053,7 @@ export default function Editor({
                 }
                 className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
-              Manter proporção
+              {ed.size.keepRatio}
             </label>
             <div className="mt-6 flex justify-end gap-3">
               <button
@@ -2028,13 +2061,13 @@ export default function Editor({
                 onClick={() => setImageSizeModal(null)}
                 className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
               >
-                Cancelar
+                {t.geral.buttons.cancel}
               </button>
               <button
                 type="submit"
                 className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
               >
-                Guardar
+                {t.geral.crud.save}
               </button>
             </div>
           </form>
@@ -2046,9 +2079,9 @@ export default function Editor({
     <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
       <div className="flex shrink-0 items-center justify-between border-b border-gray-200 px-6 py-4">
         <div>
-          <h2 className="text-lg font-semibold text-gray-900">Selecionar Itens</h2>
+          <h2 className="text-lg font-semibold text-gray-900">{ed.items.title}</h2>
           <p className="text-sm text-gray-500">
-            Selecione itens individuais ou um grupo, família ou subfamília completa.
+            {ed.items.hint}
           </p>
         </div>
         <button
@@ -2056,7 +2089,7 @@ export default function Editor({
           onClick={() => setProductModalOpen(false)}
           className="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
         >
-          Fechar
+          {t.geral.buttons.close}
         </button>
       </div>
 
@@ -2066,8 +2099,8 @@ export default function Editor({
             type="search"
             value={productSearch}
             onChange={(event) => setProductSearch(event.target.value)}
-            placeholder="Pesquisar itens..."
-            aria-label="Pesquisar itens"
+            placeholder={ed.items.search}
+            aria-label={ed.items.search}
             className="min-w-0 flex-1 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
           <button
@@ -2075,7 +2108,7 @@ export default function Editor({
             onClick={() => setFiltersOpen((open) => !open)}
             aria-expanded={filtersOpen}
             aria-haspopup="dialog"
-            aria-label="Abrir filtros"
+            aria-label={ed.items.openFilters}
             className={`relative flex shrink-0 items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition ${
               hasActiveFilters
                 ? "border-blue-500 bg-blue-50 text-blue-700"
@@ -2096,7 +2129,7 @@ export default function Editor({
                 d="M3 5h18M6 12h12m-8 7h4"
               />
             </svg>
-            <span>Filtros</span>
+            <span>{ed.items.filters}</span>
             {hasActiveFilters && (
               <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white">
                 {
@@ -2115,7 +2148,7 @@ export default function Editor({
           {filtersOpen && (
             <div
               role="dialog"
-              aria-label="Filtros de itens"
+              aria-label={ed.items.itemFilters}
               className="absolute right-0 top-full z-30 mt-2 w-full rounded-xl border border-gray-200 bg-white p-4 shadow-xl"
             >
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -2126,13 +2159,13 @@ export default function Editor({
                 setSelectedFamilyId("");
                 setSelectedSubfamilyId("");
               }}
-              aria-label="Filtrar por grupo"
+              aria-label={ed.items.filterGroup}
               className="min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:border-blue-500 focus:outline-none"
             >
-              <option value="">Todos os grupos</option>
+              <option value="">{ed.items.allGroups}</option>
               {groups.map((group) => (
                 <option key={group.item_group_id} value={group.item_group_id}>
-                  {group.item_group_name || "Grupo sem nome"}
+                  {group.item_group_name || ed.tree.unnamedGroup}
                 </option>
               ))}
             </select>
@@ -2143,14 +2176,14 @@ export default function Editor({
                 setSelectedFamilyId(event.target.value);
                 setSelectedSubfamilyId("");
               }}
-              aria-label="Filtrar por família"
+              aria-label={ed.items.filterFamily}
               disabled={availableFamilies.length === 0}
               className="min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:border-blue-500 focus:outline-none disabled:bg-gray-100"
             >
-              <option value="">Todas as famílias</option>
+              <option value="">{ed.items.allFamilies}</option>
               {availableFamilies.map((family) => (
                 <option key={family.item_family_id} value={family.item_family_id}>
-                  {family.item_family_name || "Família sem nome"}
+                  {family.item_family_name || ed.tree.unnamedFamily}
                 </option>
               ))}
             </select>
@@ -2158,17 +2191,17 @@ export default function Editor({
             <select
               value={selectedSubfamilyId}
               onChange={(event) => setSelectedSubfamilyId(event.target.value)}
-              aria-label="Filtrar por subfamília"
+              aria-label={ed.items.filterSubfamily}
               disabled={availableSubfamilies.length === 0}
               className="min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:border-blue-500 focus:outline-none disabled:bg-gray-100"
             >
-              <option value="">Todas as subfamílias</option>
+              <option value="">{ed.items.allSubfamilies}</option>
               {availableSubfamilies.map((category) => (
                 <option
                   key={category.item_subfamily_id}
                   value={category.item_subfamily_id}
                 >
-                  {category.category_name1 || "Subfamília sem nome"}
+                  {category.category_name1 || ed.tree.unnamedSubfamily}
                 </option>
               ))}
             </select>
@@ -2176,13 +2209,13 @@ export default function Editor({
             <select
               value={selectedItemType}
               onChange={(event) => setSelectedItemType(event.target.value)}
-              aria-label="Filtrar por tipo de item"
+              aria-label={ed.items.filterType}
               className="min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 focus:border-blue-500 focus:outline-none"
             >
-              <option value="">Todos os tipos</option>
+              <option value="">{ed.items.allTypes}</option>
               {availableItemTypes.map((itemType) => (
                 <option key={itemType} value={itemType}>
-                  {itemType}
+                  {ed.itemTypes[itemType] || itemType}
                 </option>
               ))}
             </select>
@@ -2194,7 +2227,7 @@ export default function Editor({
                   disabled={!hasActiveFilters}
                   className="text-sm font-medium text-blue-600 hover:text-blue-700 disabled:cursor-not-allowed disabled:text-gray-400"
                 >
-                  Limpar filtros
+                  {ed.items.clearFilters}
                 </button>
               </div>
             </div>
@@ -2204,17 +2237,17 @@ export default function Editor({
 
         <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-gray-200 p-2">
           {itemTreeLoading ? (
-            <p className="px-3 py-4 text-sm text-gray-500">A carregar estrutura de itens...</p>
+            <p className="px-3 py-4 text-sm text-gray-500">{ed.items.loadingTree}</p>
           ) : itemTreeError ? (
             <p role="alert" className="px-3 py-4 text-sm text-red-600">{itemTreeError}</p>
           ) : visibleItemTree.length === 0 ? (
             <p className="px-3 py-4 text-sm text-gray-500">
               {normalizedSearch || hasActiveFilters
-                ? "Não foram encontrados itens com estes filtros."
-                : "Não existem itens para selecionar."}
+                ? ed.items.noMatch
+                : ed.items.empty}
             </p>
           ) : (
-            <ul role="tree" aria-label="Estrutura de itens" className="space-y-0.5">
+            <ul role="tree" aria-label={ed.items.tree} className="space-y-0.5">
               {visibleItemTree.map((node) => (
                 <ItemTreeNode
                   key={node.key}
@@ -2232,7 +2265,7 @@ export default function Editor({
         </div>
 
         <p className="shrink-0 text-sm text-gray-500">
-          {draftProductIds.length} item(ns) selecionado(s)
+          {ed.items.selectedCount.replace("{count}", draftProductIds.length)}
         </p>
       </div>
 
@@ -2242,7 +2275,7 @@ export default function Editor({
           onClick={() => setProductModalOpen(false)}
           className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
         >
-          Cancelar
+          {t.geral.buttons.cancel}
         </button>
         <button
           type="button"
@@ -2254,7 +2287,7 @@ export default function Editor({
               : "bg-blue-600 hover:bg-blue-700"
           }`}
         >
-          Adicionar Itens
+          {ed.items.add}
         </button>
       </div>
     </div>
@@ -2277,12 +2310,12 @@ export default function Editor({
             <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
               {isLoadingProductEdit ? (
                 <p role="status" className="text-sm text-gray-600">
-                  A carregar produto...
+                  {ed.loadingProduct}
                 </p>
               ) : (
                 <>
                   <p role="alert" className="text-sm text-red-600">
-                    {productEditError || "Não foi possível carregar o produto."}
+                    {productEditError || ed.errors.loadProduct}
                   </p>
                   <button
                     type="button"
@@ -2292,7 +2325,7 @@ export default function Editor({
                     }}
                     className="mt-4 rounded-lg bg-gray-200 px-4 py-2"
                   >
-                    Fechar
+                    {t.geral.buttons.close}
                   </button>
                 </>
               )}

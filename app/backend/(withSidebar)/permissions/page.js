@@ -10,6 +10,7 @@ import {
   TbListDetails,
   TbListNumbers,
 } from "react-icons/tb";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 const emptyForm = {
   permission_key: "",
@@ -24,6 +25,9 @@ async function getErrorMessage(response, fallback) {
 }
 
 export default function PermissionsPage() {
+  const t = useTranslations();
+  const pe = t.backend.permissions;
+  const pg = t.geral.pagination;
   const [permissions, setPermissions] = useState([]);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -40,7 +44,7 @@ export default function PermissionsPage() {
     const response = await fetch("/api/permissions");
     if (!response.ok) {
       throw new Error(
-        await getErrorMessage(response, "Não foi possível carregar as permissões.")
+        await getErrorMessage(response, pe.loadError)
       );
     }
     setPermissions(await response.json());
@@ -103,7 +107,7 @@ export default function PermissionsPage() {
 
       if (!response.ok) {
         throw new Error(
-          await getErrorMessage(response, "Não foi possível guardar a permissão.")
+          await getErrorMessage(response, pe.saveError)
         );
       }
 
@@ -118,7 +122,7 @@ export default function PermissionsPage() {
   }
 
   async function removePermission(id) {
-    if (!window.confirm("Tem a certeza de que pretende eliminar esta permissão?")) {
+    if (!window.confirm(pe.confirmDelete)) {
       return;
     }
 
@@ -132,7 +136,7 @@ export default function PermissionsPage() {
 
       if (!response.ok) {
         throw new Error(
-          await getErrorMessage(response, "Não foi possível eliminar a permissão.")
+          await getErrorMessage(response, pe.deleteError)
         );
       }
 
@@ -185,14 +189,14 @@ export default function PermissionsPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Permissões" />
+        <Topbar title={t.sidebar.permissions} />
       </div>
 
       <div className="my-6 flex items-center justify-between gap-4">
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Pesquisar permissão..."
+          placeholder={pe.search}
           className="h-11 w-80 max-w-full rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
         />
 
@@ -201,7 +205,7 @@ export default function PermissionsPage() {
           onClick={openCreate}
           className="h-11 shrink-0 rounded-lg bg-red-500 px-5 text-white hover:bg-red-600"
         >
-          + Criar Permissão
+          {`+ ${pe.create}`}
         </button>
       </div>
 
@@ -215,26 +219,26 @@ export default function PermissionsPage() {
         <table className="w-full text-sm">
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
-              <th className="p-4">Chave</th>
-              <th className="p-4">Nome</th>
-              <th className="p-4">Módulo</th>
-              <th className="p-4">Descrição</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{pe.key}</th>
+              <th className="p-4">{t.geral.crud.name}</th>
+              <th className="p-4">{pe.module}</th>
+              <th className="p-4">{t.geral.crud.description}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
               <tr>
                 <td colSpan={5} className="p-6 text-center text-gray-500">
-                  A carregar permissões...
+                  {pe.loading}
                 </td>
               </tr>
             ) : filteredPermissions.length === 0 ? (
               <tr>
                 <td colSpan={5} className="p-6 text-center text-gray-500">
                   {search
-                    ? "Nenhuma permissão encontrada."
-                    : "Ainda não existem permissões."}
+                    ? pe.notFound
+                    : pe.empty}
                 </td>
               </tr>
             ) : (
@@ -260,7 +264,7 @@ export default function PermissionsPage() {
                       onClick={() => openEdit(permission)}
                       className="rounded-lg bg-gray-200 px-3 py-1 text-sm hover:bg-gray-300"
                     >
-                      Editar
+                      {t.geral.crud.edit}
                     </button>
                     <button
                       type="button"
@@ -273,8 +277,8 @@ export default function PermissionsPage() {
                       }`}
                     >
                       {deletingId === permission.Id
-                        ? "Eliminando..."
-                        : "Eliminar"}
+                        ? t.geral.crud.deleting
+                        : t.geral.crud.delete}
                     </button>
                   </td>
                 </tr>
@@ -292,11 +296,14 @@ export default function PermissionsPage() {
               />
               <span aria-live="polite">
                 {filteredPermissions.length === 0
-                  ? "A mostrar 0 permissões"
-                  : `A mostrar ${(currentPage - 1) * pageSize + 1}-${Math.min(
-                      currentPage * pageSize,
-                      filteredPermissions.length
-                    )} de ${filteredPermissions.length} permissões`}
+                  ? pe.showingNone
+                  : pe.showing
+                      .replace("{from}", (currentPage - 1) * pageSize + 1)
+                      .replace(
+                        "{to}",
+                        Math.min(currentPage * pageSize, filteredPermissions.length)
+                      )
+                      .replace("{total}", filteredPermissions.length)}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -309,7 +316,7 @@ export default function PermissionsPage() {
                   size={17}
                   className="text-gray-500"
                 />
-                Por página
+                {pg.perPage}
               </label>
               <select
                 id="permissions-page-size"
@@ -327,15 +334,15 @@ export default function PermissionsPage() {
                 ))}
               </select>
               <span className="mx-1 hidden text-sm text-gray-500 sm:inline">
-                Página {currentPage} de {pageCount}
+                {pg.pageOf.replace("{page}", currentPage).replace("{count}", pageCount)}
               </span>
-              <div className="flex items-center gap-1" aria-label="Paginação">
+              <div className="flex items-center gap-1" aria-label={pg.label}>
                 <button
                   type="button"
                   onClick={() => setPage(1)}
                   disabled={currentPage === 1}
-                  aria-label="Primeira página"
-                  title="Primeira página"
+                  aria-label={pg.first}
+                  title={pg.first}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <TbChevronsLeft aria-hidden="true" size={18} />
@@ -344,8 +351,8 @@ export default function PermissionsPage() {
                   type="button"
                   onClick={() => setPage((currentPage) => currentPage - 1)}
                   disabled={currentPage === 1}
-                  aria-label="Página anterior"
-                  title="Página anterior"
+                  aria-label={pg.previous}
+                  title={pg.previous}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <TbChevronLeft aria-hidden="true" size={18} />
@@ -355,7 +362,7 @@ export default function PermissionsPage() {
                     key={pageNumber}
                     type="button"
                     onClick={() => setPage(pageNumber)}
-                    aria-label={`Página ${pageNumber}`}
+                    aria-label={`${pg.page} ${pageNumber}`}
                     aria-current={
                       currentPage === pageNumber ? "page" : undefined
                     }
@@ -372,8 +379,8 @@ export default function PermissionsPage() {
                   type="button"
                   onClick={() => setPage((currentPage) => currentPage + 1)}
                   disabled={currentPage === pageCount}
-                  aria-label="Página seguinte"
-                  title="Página seguinte"
+                  aria-label={pg.next}
+                  title={pg.next}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <TbChevronRight aria-hidden="true" size={18} />
@@ -382,8 +389,8 @@ export default function PermissionsPage() {
                   type="button"
                   onClick={() => setPage(pageCount)}
                   disabled={currentPage === pageCount}
-                  aria-label="Última página"
-                  title="Última página"
+                  aria-label={pg.last}
+                  title={pg.last}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <TbChevronsRight aria-hidden="true" size={18} />
@@ -398,13 +405,13 @@ export default function PermissionsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
             <h2 className="mb-4 text-lg font-semibold">
-              {editingId ? "Editar Permissão" : "Criar Permissão"}
+              {editingId ? pe.edit : pe.create}
             </h2>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Chave
+                  {pe.key}
                 </label>
                 <input
                   name="permission_key"
@@ -419,13 +426,13 @@ export default function PermissionsPage() {
 
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Nome
+                  {t.geral.crud.name}
                 </label>
                 <input
                   name="name"
                   value={form.name}
                   onChange={handleChange}
-                  placeholder="Ver reservas"
+                  placeholder={pe.namePlaceholder}
                   maxLength={150}
                   required
                   className="h-11 w-full rounded-lg border border-gray-300 px-3 outline-none focus:border-red-500"
@@ -434,7 +441,7 @@ export default function PermissionsPage() {
 
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Módulo
+                  {pe.module}
                 </label>
                 <input
                   name="module"
@@ -449,13 +456,13 @@ export default function PermissionsPage() {
 
               <div>
                 <label className="mb-1 block text-sm font-medium text-gray-700">
-                  Descrição
+                  {t.geral.crud.description}
                 </label>
                 <textarea
                   name="description"
                   value={form.description}
                   onChange={handleChange}
-                  placeholder="Permite consultar reservas..."
+                  placeholder={pe.descriptionPlaceholder}
                   maxLength={255}
                   rows={3}
                   className="w-full resize-none rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-red-500"
@@ -475,7 +482,7 @@ export default function PermissionsPage() {
                   disabled={isSaving}
                   className="rounded-lg bg-gray-200 px-4 py-2 hover:bg-gray-300"
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
                 <button
                   type="submit"
@@ -486,7 +493,7 @@ export default function PermissionsPage() {
                       : "bg-red-500 hover:bg-red-600"
                   }`}
                 >
-                  {isSaving ? "A guardar..." : editingId ? "Guardar" : "Criar"}
+                  {isSaving ? t.geral.buttons.saving : editingId ? t.geral.crud.save : t.geral.crud.create}
                 </button>
               </div>
             </form>

@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export default function AccessPointGroupsPage() {
+  const t = useTranslations();
+  const a = t.backend.accessPointGroups;
     const [groups, setGroups] = useState([]);
     const [search, setSearch] = useState("");
     const [name, setName] = useState("");
@@ -79,7 +82,7 @@ export default function AccessPointGroupsPage() {
             await fetchGroups();
         } catch (error) {
             console.error(error);
-            alert("Erro ao eliminar grupo de pontos de acesso");
+            alert(a.deleteError);
         } finally {
             setDeletingId(null);
         }
@@ -94,14 +97,14 @@ export default function AccessPointGroupsPage() {
     return (
         <div className="min-h-screen bg-gray-50">
             <div className="-mx-6 -mt-6">
-                <Topbar title="Grupos de pontos de acesso" />
+                <Topbar title={t.sidebar.accessPointGroups} />
             </div>
 
             <div className="flex items-center justify-between my-6">
                 <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Pesquisar grupo..."
+                    placeholder={t.backend.preparationGroups.search}
                     className="h-11 w-72 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
                 />
 
@@ -114,7 +117,7 @@ export default function AccessPointGroupsPage() {
                             : "bg-red-500 hover:bg-red-600 text-white"
                     }`}
                 >
-                    + Criar Grupo
+                    {`+ ${t.backend.preparationGroups.create}`}
                 </button>
             </div>
 
@@ -123,8 +126,8 @@ export default function AccessPointGroupsPage() {
                     <thead className="bg-gray-100 text-left text-gray-600">
                         <tr>
                             <th className="p-4">ID</th>
-                            <th className="p-4">Nome</th>
-                            <th className="p-4 text-right">Ações</th>
+                            <th className="p-4">{t.geral.crud.name}</th>
+                            <th className="p-4 text-right">{t.geral.crud.actions}</th>
                         </tr>
                     </thead>
 
@@ -148,7 +151,7 @@ export default function AccessPointGroupsPage() {
                                             onClick={() => openEdit(group)}
                                             className="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded-lg"
                                         >
-                                            Editar
+                                            {t.geral.crud.edit}
                                         </button>
 
                                         <button
@@ -165,8 +168,8 @@ export default function AccessPointGroupsPage() {
                                         >
                                             {deletingId ===
                                             group.access_point_group_id
-                                                ? "Eliminando..."
-                                                : "Eliminar"}
+                                                ? t.geral.crud.deleting
+                                                : t.geral.crud.delete}
                                         </button>
                                     </div>
                                 </td>
@@ -180,7 +183,7 @@ export default function AccessPointGroupsPage() {
                 <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm">
                         <h2 className="text-lg font-semibold mb-4">
-                            {editingId ? "Editar Grupo" : "Criar Grupo"}
+                            {editingId ? t.backend.preparationGroups.edit : t.backend.preparationGroups.create}
                         </h2>
 
                         <form
@@ -192,7 +195,7 @@ export default function AccessPointGroupsPage() {
                                 onChange={(event) =>
                                     setName(event.target.value)
                                 }
-                                placeholder="Nome do grupo"
+                                placeholder={t.backend.preparationGroups.namePlaceholder}
                                 required
                                 className="h-11 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
                             />
@@ -204,7 +207,7 @@ export default function AccessPointGroupsPage() {
                                     disabled={isSaving}
                                     className="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300"
                                 >
-                                    Cancelar
+                                    {t.geral.buttons.cancel}
                                 </button>
 
                                 <button
@@ -213,10 +216,10 @@ export default function AccessPointGroupsPage() {
                                     className="px-4 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white disabled:bg-gray-300 disabled:text-gray-500"
                                 >
                                     {isSaving
-                                        ? "A guardar..."
+                                        ? t.geral.buttons.saving
                                         : editingId
-                                            ? "Guardar"
-                                            : "Criar"}
+                                            ? t.geral.crud.save
+                                            : t.geral.crud.create}
                                 </button>
                             </div>
                         </form>

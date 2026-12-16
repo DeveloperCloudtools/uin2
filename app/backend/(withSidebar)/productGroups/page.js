@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Topbar from "@/components/layout/Topbar";
+import { useTranslations } from "@/app/hooks/useTranslations";
 
 export default function ItemGroupsPage() {
+  const t = useTranslations();
+  const p = t.backend.productGroups;
   const [groups, setGroups] = useState([]);
   const [search, setSearch] = useState("");
 
@@ -85,7 +88,7 @@ export default function ItemGroupsPage() {
       await fetchData();
     } catch (err) {
       console.error(err);
-      alert("Erro ao eliminar grupo de item");
+      alert(p.deleteError);
     } finally {
       setDeletingId(null);
     }
@@ -100,7 +103,7 @@ export default function ItemGroupsPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="-mx-6 -mt-6">
-        <Topbar title="Grupos de Itens" />
+        <Topbar title={t.sidebar.productGroups} />
       </div>
 
       {/* HEADER */}
@@ -108,7 +111,7 @@ export default function ItemGroupsPage() {
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Pesquisar grupo..."
+          placeholder={t.backend.preparationGroups.search}
           className="h-11 w-72 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
         />
 
@@ -117,7 +120,7 @@ export default function ItemGroupsPage() {
           disabled={showModal || isSaving}
           className={`h-11 px-5 rounded-lg ${showModal || isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
         >
-          + Criar Grupo
+          {`+ ${t.backend.preparationGroups.create}`}
         </button>
       </div>
 
@@ -127,8 +130,8 @@ export default function ItemGroupsPage() {
           <thead className="bg-gray-100 text-left text-gray-600">
             <tr>
               <th className="p-4">ID</th>
-              <th className="p-4">Nome</th>
-              <th className="p-4 text-right">Ações</th>
+              <th className="p-4">{t.geral.crud.name}</th>
+              <th className="p-4 text-right">{t.geral.crud.actions}</th>
             </tr>
           </thead>
 
@@ -151,7 +154,7 @@ export default function ItemGroupsPage() {
                     onClick={() => openEdit(group)}
                     className="px-3 py-1 bg-gray-200 hover:bg-gray-300 rounded-lg text-sm"
                   >
-                    Editar
+                    {t.geral.crud.edit}
                   </button>
 
                   <button
@@ -159,7 +162,7 @@ export default function ItemGroupsPage() {
                     disabled={deletingId === group.item_group_id}
                     className={`px-3 py-1 rounded-lg text-sm ${deletingId === group.item_group_id ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
                   >
-                    {deletingId === group.item_group_id ? "Eliminando..." : "Eliminar"}
+                    {deletingId === group.item_group_id ? t.geral.crud.deleting : t.geral.crud.delete}
                   </button>
                 </td>
               </tr>
@@ -173,14 +176,14 @@ export default function ItemGroupsPage() {
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
           <div className="bg-white rounded-2xl shadow-2xl p-6 w-[350px]">
             <h2 className="text-lg font-semibold mb-4">
-              {editingId ? "Editar Grupo" : "Criar Grupo"}
+              {editingId ? t.backend.preparationGroups.edit : t.backend.preparationGroups.create}
             </h2>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Nome do grupo"
+                placeholder={t.backend.preparationGroups.namePlaceholder}
                 className="h-11 border border-gray-300 rounded-lg px-3 focus:border-red-500 outline-none"
               />
 
@@ -191,7 +194,7 @@ export default function ItemGroupsPage() {
                   disabled={isSaving}
                   className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-gray-200 hover:bg-gray-300"}`}
                 >
-                  Cancelar
+                  {t.geral.buttons.cancel}
                 </button>
 
                 <button
@@ -199,7 +202,7 @@ export default function ItemGroupsPage() {
                   disabled={isSaving}
                   className={`px-4 py-2 rounded-lg ${isSaving ? "bg-gray-300 text-gray-500 cursor-not-allowed" : "bg-red-500 hover:bg-red-600 text-white"}`}
                 >
-                  {isSaving ? (editingId ? "Guardando..." : "Criando...") : editingId ? "Guardar" : "Criar"}
+                  {isSaving ? (editingId ? t.geral.buttons.saving : t.geral.crud.creating) : editingId ? t.geral.crud.save : t.geral.crud.create}
                 </button>
               </div>
             </form>
