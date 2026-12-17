@@ -145,7 +145,7 @@ model Users_FO {
   password_reset_expires_at   DateTime? @db.DateTime(0)
   password_reset_attempts     Int       @default(0)
   password_reset_requested_at DateTime? @db.DateTime(0)
-  reservation_number          String? @db.VarChar(255)
+  reservation_number          String?   @db.VarChar(255)
 }
 
 model chatbotsStay {
@@ -501,6 +501,7 @@ model Orders {
   outlet_id     Int?
   menu_id       Int?
   submenu_id    Int?
+  room_number   String?      @db.VarChar(50)
   OrderStatus   OrderStatus? @relation(fields: [order_status], references: [order_status_id], onDelete: Restrict, map: "fk_orders_order_status")
 
   @@index([order_status], map: "idx_order_status")

@@ -212,6 +212,7 @@ export default function OrdersPage() {
           order.order_id,
           order.order_name,
           order.customer_name,
+          order.room_number,
           getOutletName(outlet),
           formatDate(order.created_at),
           order.created_at,
@@ -419,13 +420,14 @@ export default function OrdersPage() {
       )}
 
       <div className="overflow-x-auto overflow-hidden rounded-2xl border bg-white shadow">
-        <table className="w-full min-w-[980px] text-left text-sm">
+        <table className="w-full min-w-[1080px] text-left text-sm">
           <thead className="bg-gray-100 text-gray-600">
             <tr>
               <th className="p-4">ID</th>
               <th className="p-4">{o.order}</th>
               <th className="p-4">{o.totalPrice}</th>
               <th className="p-4">{o.customer}</th>
+              <th className="p-4">{o.room}</th>
               <th className="p-4">{t.geral.outlet}</th>
               <th className="p-4">{t.tableReservation.date}</th>
               <th className="p-4">{t.geral.crud.status}</th>
@@ -435,13 +437,13 @@ export default function OrdersPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8} className="p-8 text-center text-gray-500">
+                <td colSpan={9} className="p-8 text-center text-gray-500">
                   {o.loading}
                 </td>
               </tr>
             ) : filteredOrders.length === 0 ? (
               <tr>
-                <td colSpan={8} className="p-8 text-center text-gray-500">
+                <td colSpan={9} className="p-8 text-center text-gray-500">
                   {orders.length === 0
                     ? o.empty
                     : o.noMatch}
@@ -459,7 +461,19 @@ export default function OrdersPage() {
                     {formatPrice(order.price)}
                   </td>
                   <td className="p-4 text-gray-700">
-                    {order.customer_name || "—"}
+                    {order.room_number ? (
+                      <>
+                        <span className="mr-2 inline-block rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
+                          {o.guest}
+                        </span>
+                        {order.customer_name || "—"}
+                      </>
+                    ) : (
+                      order.customer_name || "—"
+                    )}
+                  </td>
+                  <td className="p-4 whitespace-nowrap font-medium text-gray-800">
+                    {order.room_number || "—"}
                   </td>
                   <td className="p-4 text-gray-700">
                     {getOutletName(

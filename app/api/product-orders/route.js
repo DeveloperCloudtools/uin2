@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getFoGuestOrderInfo } from "@/lib/foSession";
+import { formatRoomSuffix } from "@/lib/guestRoom.mjs";
 
 export async function POST(request) {
   try {
@@ -18,7 +20,12 @@ export async function POST(request) {
         session_token: sessionToken,
         session_expires_at: { gt: new Date() },
       },
-      select: { id: true, email: true },
+      select: {
+        id: true,
+        email: true,
+        user_type_id: true,
+        reservation_number: true,
+      },
     });
     if (!user) {
       return Response.json(
@@ -148,15 +155,32 @@ export async function POST(request) {
         { status: 400 }
       );
     }
+    // Hóspedes (tipo 1): guarda o quarto e o nome no pedido, para o BO saber
+    // onde entregar. Uma falha aqui não impede o pedido.
+    let guestInfo = { room_number: null, guest_name: null };
+    try {
+      guestInfo = await getFoGuestOrderInfo(user);
+    } catch (error) {
+      console.error(
+        `Não foi possível obter o quarto do hóspede (utilizador ${user.id}):`,
+        error
+      );
+    }
+
     const order = await prisma.$transaction(async (transaction) => {
       const createdOrder = await transaction.orders.create({
         data: {
           order_name: itemName.slice(0, 150),
-          customer_name: (user.email || `Utilizador ${user.id}`).slice(0, 150),
+          customer_name: (
+            guestInfo.guest_name ||
+            user.email ||
+            `Utilizador ${user.id}`
+          ).slice(0, 150),
           order_status: status.order_status_id,
           outlet_id: outletId,
           menu_id: menuId,
           submenu_id: submenuId,
+          room_number: guestInfo.room_number,
           quantity,
           price:
             totalPrice === null
@@ -214,7 +238,7 @@ export async function POST(request) {
                                 totalPrice === null
                                   ? ""
                                   : ` - ${totalPrice.toFixed(2)} €`
-                              }`,
+                              }${formatRoomSuffix(guestInfo.room_number)}`,
                             },
                           },
                         ],
