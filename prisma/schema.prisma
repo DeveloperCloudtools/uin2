@@ -145,6 +145,7 @@ model Users_FO {
   password_reset_expires_at   DateTime? @db.DateTime(0)
   password_reset_attempts     Int       @default(0)
   password_reset_requested_at DateTime? @db.DateTime(0)
+  reservation_number          String? @db.VarChar(255)
 }
 
 model chatbotsStay {

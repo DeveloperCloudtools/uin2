@@ -122,6 +122,7 @@ export async function POST(req) {
         user: {
           id: user.id,
           email: user.email,
+          user_type_id: user.user_type_id,
         },
       });
 
@@ -266,6 +267,7 @@ export async function POST(req) {
         user: {
           id: updatedUser.id,
           email: updatedUser.email,
+          user_type_id: updatedUser.user_type_id,
         },
       });
 
@@ -418,6 +420,7 @@ export async function POST(req) {
       user: {
         id: updatedUser.id,
         email: updatedUser.email,
+        user_type_id: updatedUser.user_type_id,
       },
     });
 

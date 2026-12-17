@@ -62,8 +62,19 @@ function escapeHtml(value) {
   });
 }
 
+// Normalizar número de reserva (VARCHAR(255) em Users_FO)
+function normalizeReservationNumber(value) {
+  if (typeof value !== "string" && typeof value !== "number") {
+    return null;
+  }
+
+  const normalized = String(value).trim();
+
+  return normalized ? normalized.slice(0, 255) : null;
+}
+
 // Criar ou atualizar utilizador
-async function createOrUpdateGuestUser(email) {
+async function createOrUpdateGuestUser(email, reservationNumber) {
   let user = await prisma.users_FO.findUnique({
     where: {
       email,
@@ -101,6 +112,7 @@ async function createOrUpdateGuestUser(email) {
         access_code: code,
         access_code_expiration: expiration,
         updated_at: now,
+        reservation_number: reservationNumber,
 
         ...(accountExpired
           ? {
@@ -136,6 +148,7 @@ async function createOrUpdateGuestUser(email) {
       access_code: code,
       access_code_expiration: expiration,
       user_type_id: nonGuestType.userBOTypeID,
+      reservation_number: reservationNumber,
     },
   });
 
@@ -278,7 +291,10 @@ export async function POST(request) {
     for (const [email, guest] of uniqueGuests) {
       try {
         // Criar ou atualizar utilizador
-        const user = await createOrUpdateGuestUser(email);
+        const user = await createOrUpdateGuestUser(
+          email,
+          normalizeReservationNumber(guest.reservation_number)
+        );
 
         const guestName = [
           guest.guest_name,

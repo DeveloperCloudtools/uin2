@@ -29,6 +29,26 @@ function getRequestedId(searchParams, key) {
   return Number.isInteger(value) && value > 0 ? value : NaN;
 }
 
+// Após o login, utilizadores do tipo 1 atualizam os check-ins a partir da
+// API do hotel. Não espera pela resposta para não atrasar o login.
+function triggerReservationsUpdate(signInData) {
+  if (signInData?.step !== "complete") return;
+  if (Number(signInData?.user?.user_type_id) !== 1) return;
+
+  fetch("/api/guestsCheckins/reservationsUpdate", { method: "POST" })
+    .then((response) => {
+      if (!response.ok) {
+        console.error(
+          "Falha ao atualizar as reservas de check-in:",
+          response.status
+        );
+      }
+    })
+    .catch((error) => {
+      console.error("Falha ao atualizar as reservas de check-in:", error);
+    });
+}
+
 // Marcador guardado no estado e traduzido apenas na renderização
 const CLOSED_SCHEDULE_LABEL = "__closed__";
 
@@ -1241,6 +1261,7 @@ export default function Homepage() {
           return;
         }
 
+        triggerReservationsUpdate(data);
           await checkSession();
         setSignInMessage(t.geral.signValues.messages.success.signInSuccess);
 
@@ -1388,6 +1409,7 @@ export default function Homepage() {
           return;
         }
 
+        triggerReservationsUpdate(data);
           await checkSession();
         setSignInMessage(
           data.message || t.geral.signValues.messages.success.passwordSet
@@ -1461,6 +1483,7 @@ export default function Homepage() {
           );
           return;
         }
+        triggerReservationsUpdate(data);
         await checkSession();
         setSignInMessage(
           t.geral.signValues.messages.success.passwordSet
