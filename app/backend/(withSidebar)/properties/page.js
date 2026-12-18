@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import Topbar from "@/components/layout/Topbar";
 import { hasAnyPermission } from "@/lib/backendAccess.mjs";
@@ -87,6 +87,9 @@ export default function PropertiesPage() {
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState("");
+  const [propertyExtensions, setPropertyExtensions] = useState(null);
+  const [extensionsLoading, setExtensionsLoading] = useState(false);
+  const extensionsRequestRef = useRef(0);
   const isSuperAdmin = session?.user?.isSuperAdmin === true;
 
   const accessToken = {
@@ -160,6 +163,44 @@ export default function PropertiesPage() {
     );
     setError("");
     setShowModal(true);
+    loadPropertyExtensions(property.property_id);
+  }
+
+  async function loadPropertyExtensions(propertyId) {
+    const requestId = ++extensionsRequestRef.current;
+    setPropertyExtensions(null);
+    setExtensionsLoading(true);
+    try {
+      const response = await fetch(`/api/properties/${propertyId}/extensions`);
+      if (!response.ok) {
+        throw new Error(
+          await getErrorMessage(response, pr.extensionsLoadError)
+        );
+      }
+      const data = await response.json();
+      if (requestId === extensionsRequestRef.current) {
+        setPropertyExtensions(data);
+      }
+    } catch (loadError) {
+      console.error(loadError);
+      if (requestId === extensionsRequestRef.current) {
+        setError(loadError.message);
+      }
+    } finally {
+      if (requestId === extensionsRequestRef.current) {
+        setExtensionsLoading(false);
+      }
+    }
+  }
+
+  function toggleExtension(extensionId) {
+    setPropertyExtensions((current) =>
+      current.map((extension) =>
+        extension.extension_id === extensionId
+          ? { ...extension, checked: !extension.checked }
+          : extension
+      )
+    );
   }
 
   function handleChange(event) {
@@ -205,6 +246,27 @@ export default function PropertiesPage() {
       }
 
       const updatedProperty = await response.json();
+
+      if (isSuperAdmin && Array.isArray(propertyExtensions)) {
+        const extensionsResponse = await fetch(
+          `/api/properties/${editingId}/extensions`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              extension_ids: propertyExtensions
+                .filter((extension) => extension.checked)
+                .map((extension) => extension.extension_id),
+            }),
+          }
+        );
+        if (!extensionsResponse.ok) {
+          throw new Error(
+            await getErrorMessage(extensionsResponse, pr.extensionsSaveError)
+          );
+        }
+      }
+
       setProperties((current) =>
         current.map((property) =>
           property.property_id === updatedProperty.property_id
@@ -361,6 +423,7 @@ export default function PropertiesPage() {
                   ["business", pr.business],
                   ["company", pr.company],
                   ["plan", pr.plan],
+                  ["extensions", pr.extensions],
                 ].map(([tab, label]) => (
                   <button
                     key={tab}
@@ -497,6 +560,48 @@ export default function PropertiesPage() {
                     ? ""
                     : pr.noPlanPermission}
                 </p>
+              </section>
+
+              <section
+                id="property-panel-extensions"
+                role="tabpanel"
+                aria-labelledby="property-tab-extensions"
+                hidden={modalTab !== "extensions"}
+                className="sm:col-span-2"
+              >
+                {extensionsLoading ? (
+                  <p className="text-sm text-gray-500">{t.geral.loading}</p>
+                ) : !propertyExtensions ? null : propertyExtensions.length === 0 ? (
+                  <p className="text-sm text-gray-500">{pr.noExtensions}</p>
+                ) : (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {propertyExtensions.map((extension) => (
+                      <label
+                        key={extension.extension_id}
+                        className={`flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm ${
+                          isSuperAdmin ? "cursor-pointer" : "cursor-not-allowed bg-gray-50"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={extension.checked}
+                          disabled={!isSuperAdmin}
+                          onChange={() => toggleExtension(extension.extension_id)}
+                          className="h-4 w-4"
+                        />
+                        <span className={extension.is_active ? "" : "text-gray-400 line-through"}>
+                          {extension.name}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+
+                {!isSuperAdmin && (
+                  <p className="mt-3 text-xs text-gray-500">
+                    {pr.noExtensionsPermission}
+                  </p>
+                )}
               </section>
 
               {error && (

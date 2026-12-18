@@ -107,6 +107,7 @@ const sidebarSections = [
           { name: "languages", path: "/backend/languages" },
           { name: "permissions", path: "/backend/permissions" },
           { name: "plans", path: "/backend/plans" },
+          { name: "extensions", path: "/backend/extensions" },
           {
             name: "advancedConfigurations",
             path: "/backend/advancedConfigurations",
@@ -176,7 +177,9 @@ export default function Sidebar({ collapsed, setCollapsed }) {
 
   // Verifica se o utilizador pode aceder à página
   function hasPermission(path) {
-    if (path === "/backend/plans") return isSuperAdmin;
+    if (path === "/backend/plans" || path === "/backend/extensions") {
+      return isSuperAdmin;
+    }
     const requiredPermission = pagePermissions[path];
 
     // Páginas sem permissão específica continuam visíveis

@@ -327,6 +327,7 @@
         "languages": "Linguagens",
         "permissions": "Permissões",
         "plans": "Planos",
+        "extensions": "Extensões",
         "advancedConfigurations": "Configurações",
         "imageLibrary": "Arquivo de imagens",
         "accessPointsGroup": "Pontos de acesso",
@@ -535,6 +536,17 @@
                 "delete": "Apagar"
             }
         },
+        "extensions": {
+            "loadError": "Não foi possível carregar as extensões.",
+            "nameRequired": "O nome da extensão é obrigatório.",
+            "saveError": "Não foi possível guardar a extensão.",
+            "superAdminOnly": "Esta página é apenas para SuperAdmin.",
+            "search": "Pesquisar extensões...",
+            "empty": "Não existem extensões.",
+            "add": "Adicionar extensão",
+            "edit": "Editar extensão",
+            "active": "Extensão ativa"
+        },
         "plans": {
             "loadError": "Não foi possível carregar os planos.",
             "loadOneError": "Não foi possível carregar o plano.",
@@ -585,7 +597,12 @@
             "copyAddress": "Copiar morada do negócio",
             "noPlan": "Sem plano",
             "validUntil": "Válido até",
-            "noPlanPermission": "Não tem permissão para alterar o plano ou a validade"
+            "noPlanPermission": "Não tem permissão para alterar o plano ou a validade",
+            "extensions": "Extensões",
+            "noExtensions": "Não existem extensões ativas.",
+            "noExtensionsPermission": "Apenas um SuperAdmin pode alterar as extensões.",
+            "extensionsLoadError": "Não foi possível carregar as extensões da propriedade.",
+            "extensionsSaveError": "Não foi possível guardar as extensões da propriedade."
         },
         "imageLibrary": {
             "loadError": "Não foi possível carregar as imagens.",

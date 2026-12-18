@@ -327,6 +327,7 @@
         "languages": "Languages",
         "permissions": "Permissions",
         "plans": "Plans",
+        "extensions": "Extensions",
         "advancedConfigurations": "Configurations",
         "imageLibrary": "Image library",
         "accessPointsGroup": "Access points",
@@ -535,6 +536,17 @@
                 "delete": "Delete"
             }
         },
+        "extensions": {
+            "loadError": "Could not load the extensions.",
+            "nameRequired": "The extension name is required.",
+            "saveError": "Could not save the extension.",
+            "superAdminOnly": "This page is for SuperAdmin only.",
+            "search": "Search extensions...",
+            "empty": "There are no extensions.",
+            "add": "Add extension",
+            "edit": "Edit extension",
+            "active": "Active extension"
+        },
         "plans": {
             "loadError": "Could not load the plans.",
             "loadOneError": "Could not load the plan.",
@@ -585,7 +597,12 @@
             "copyAddress": "Copy business address",
             "noPlan": "No plan",
             "validUntil": "Valid until",
-            "noPlanPermission": "You do not have permission to change the plan or its validity"
+            "noPlanPermission": "You do not have permission to change the plan or its validity",
+            "extensions": "Extensions",
+            "noExtensions": "There are no active extensions.",
+            "noExtensionsPermission": "Only a SuperAdmin can change the extensions.",
+            "extensionsLoadError": "Could not load the property extensions.",
+            "extensionsSaveError": "Could not save the property extensions."
         },
         "imageLibrary": {
             "loadError": "Could not load the images.",
