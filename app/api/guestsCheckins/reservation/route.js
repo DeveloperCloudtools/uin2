@@ -3,48 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { validateToken } from "@/lib/guests-checkins-auth";
 import { getRequestHotelConfig } from "@/lib/hotelConfig";
-
-// Converter datas para DateTime do Prisma
-function parseDate(value) {
-  if (value === null || value === undefined || value === "") {
-    return null;
-  }
-
-  if (typeof value !== "string") {
-    throw new Error("Invalid date format");
-  }
-
-  const normalized = /(?:Z|[+-]\d{2}:\d{2})$/i.test(value)
-    ? value
-    : `${value}Z`;
-
-  const date = new Date(normalized);
-
-  if (Number.isNaN(date.getTime())) {
-    throw new Error("Invalid date: " + value);
-  }
-
-  return date;
-}
-
-// Validar campos numéricos
-function parseInteger(value, max = 2147483647) {
-  if (value === null || value === undefined || value === "") {
-    return null;
-  }
-
-  const number = Number(value);
-
-  if (
-    !Number.isSafeInteger(number) ||
-    number < 0 ||
-    number > max
-  ) {
-    throw new Error("Invalid integer value");
-  }
-
-  return number;
-}
+import { parseDate, parseInteger } from "@/lib/kioskReservation.mjs";
 
 // Criar objeto de uma pessoa
 function createGuestData(reservation, guest, guestType) {

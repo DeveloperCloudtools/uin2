@@ -697,11 +697,13 @@ model properties {
   plan_id              Int?
   plan_expiration_date DateTime?            @db.Date
   PropertyExtensions   PropertyExtensions[]
+  Kiosks               Kiosks[]
 }
 
 model Extensions {
   extension_id       Int                  @id @default(autoincrement())
   name               String               @unique(map: "extension_name_UNIQUE") @db.VarChar(100)
+  code               String?              @unique(map: "extension_code_UNIQUE") @db.VarChar(50)
   is_active          Boolean              @default(true)
   PropertyExtensions PropertyExtensions[]
 }
@@ -709,6 +711,7 @@ model Extensions {
 model PropertyExtensions {
   property_id  Int
   extension_id Int
+  quantity     Int?
   Properties   properties @relation(fields: [property_id], references: [property_id], onDelete: Cascade, onUpdate: NoAction, map: "PropertyExtensions_ibfk_1")
   Extensions   Extensions @relation(fields: [extension_id], references: [extension_id], onDelete: Cascade, onUpdate: NoAction, map: "PropertyExtensions_ibfk_2")
 
@@ -761,4 +764,49 @@ enum UserPermissions_effect {
 enum GuestsCheckinsReservations_guest_type {
   titular
   acompanhante
+}
+
+model Kiosks {
+  kiosk_id         Int                   @id @default(autoincrement())
+  property_id      Int
+  kiosk_tag        String                @unique(map: "kiosk_tag_UNIQUE") @db.VarChar(120)
+  name             String                @db.VarChar(100)
+  ip_address       String?               @db.VarChar(45)
+  pms_type         String                @default("none") @db.VarChar(50)
+  lock_type        String                @default("none") @db.VarChar(50)
+  operating_system String                @default("windows") @db.VarChar(50)
+  operation_mode   Kiosks_operation_mode @default(localhost)
+  pin_hash         String                @db.VarChar(255)
+  api_key_hash     String                @db.Char(64)
+  is_active        Boolean               @default(true)
+  last_seen_at     DateTime?             @db.DateTime(0)
+  created_at       DateTime              @default(now()) @db.DateTime(0)
+  updated_at       DateTime              @default(now()) @updatedAt @db.DateTime(0)
+  Properties       properties            @relation(fields: [property_id], references: [property_id], onDelete: Cascade, onUpdate: NoAction, map: "Kiosks_ibfk_1")
+  KioskPeripherals KioskPeripherals[]
+  KioskFeatures    KioskFeatures[]
+
+  @@index([property_id], map: "Kiosks_property_id")
+}
+
+model KioskPeripherals {
+  kiosk_id        Int
+  peripheral_type String @db.VarChar(50)
+  quantity        Int    @default(1)
+  Kiosks          Kiosks @relation(fields: [kiosk_id], references: [kiosk_id], onDelete: Cascade, onUpdate: NoAction, map: "KioskPeripherals_ibfk_1")
+
+  @@id([kiosk_id, peripheral_type])
+}
+
+model KioskFeatures {
+  kiosk_id    Int
+  feature_key String @db.VarChar(50)
+  Kiosks      Kiosks @relation(fields: [kiosk_id], references: [kiosk_id], onDelete: Cascade, onUpdate: NoAction, map: "KioskFeatures_ibfk_1")
+
+  @@id([kiosk_id, feature_key])
+}
+
+enum Kiosks_operation_mode {
+  localhost
+  online
 }

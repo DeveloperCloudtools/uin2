@@ -338,7 +338,8 @@
         "expandMenu": "Expandir menu",
         "collapseMenu": "Recolher menu",
         "mainNavigation": "Navegação principal",
-        "language": "Idioma"
+        "language": "Idioma",
+        "kiosks": "Kiosks"
     },
     "backend": {
         "forbidden": {
@@ -602,7 +603,8 @@
             "noExtensions": "Não existem extensões ativas.",
             "noExtensionsPermission": "Apenas um SuperAdmin pode alterar as extensões.",
             "extensionsLoadError": "Não foi possível carregar as extensões da propriedade.",
-            "extensionsSaveError": "Não foi possível guardar as extensões da propriedade."
+            "extensionsSaveError": "Não foi possível guardar as extensões da propriedade.",
+            "extensionQuantity": "Número de kiosks"
         },
         "imageLibrary": {
             "loadError": "Não foi possível carregar as imagens.",
@@ -1500,6 +1502,85 @@
             "linkedCampaign": "Campanha associada",
             "loadingCampaigns": "A carregar campanhas...",
             "noCampaigns": "Não existem campanhas registadas."
+        },
+        "kiosks": {
+            "loadError": "Não foi possível carregar os kiosks.",
+            "saveError": "Não foi possível guardar o kiosk.",
+            "deleteError": "Não foi possível eliminar o kiosk.",
+            "deleteConfirm": "Eliminar o kiosk {name}? O dispositivo deixa de ter acesso.",
+            "search": "Pesquisar kiosks...",
+            "empty": "Não existem kiosks.",
+            "add": "Adicionar kiosk",
+            "edit": "Editar kiosk",
+            "noExtension": "Nenhuma propriedade tem a extensão Kiosk. Ative-a e defina a quantidade em Propriedades.",
+            "usage": "{used} de {total} kiosks ativos",
+            "limitReached": "Atingiu o número máximo de kiosks ativos desta propriedade.",
+            "property": "Propriedade",
+            "tag": "Tag",
+            "name": "Nome",
+            "ip": "Endereço IP",
+            "pms": "Tipo de PMS",
+            "lock": "Tipo de fechadura",
+            "os": "Sistema operativo",
+            "mode": "Modo de funcionamento",
+            "status": "Estado",
+            "active": "Kiosk ativo",
+            "online": "Online",
+            "offline": "Offline",
+            "lastSeen": "Última ligação",
+            "never": "Nunca",
+            "pin": "PIN (4 a 8 dígitos)",
+            "pinKeep": "Deixe vazio para manter o PIN atual",
+            "tabs": {
+                "general": "Geral",
+                "peripherals": "Periféricos",
+                "features": "Funcionalidades"
+            },
+            "peripheralQuantity": "Quantidade",
+            "apiKey": "Chave de API",
+            "apiKeyTitle": "Chave de API do kiosk",
+            "apiKeyInfo": "Guarde esta chave na configuração do kiosk. Por segurança não volta a ser mostrada.",
+            "apiKeyRegenerate": "Gerar nova chave",
+            "apiKeyRegenerateConfirm": "Gerar uma nova chave? O kiosk deixa de funcionar até ser configurado com a nova chave.",
+            "copy": "Copiar",
+            "copied": "Copiado",
+            "close": "Fechar",
+            "options": {
+                "pms": {
+                    "none": "Nenhum",
+                    "mpe": "MPE"
+                },
+                "lock": {
+                    "none": "Nenhuma",
+                    "salto": "Salto",
+                    "assa_abloy": "ASSA ABLOY",
+                    "dormakaba": "dormakaba"
+                },
+                "os": {
+                    "windows": "Windows",
+                    "linux": "Linux",
+                    "android": "Android",
+                    "ios": "iOS / iPadOS"
+                },
+                "mode": {
+                    "localhost": "Localhost",
+                    "online": "Online"
+                },
+                "peripherals": {
+                    "card_dispenser": "Dispensador de cartões",
+                    "card_encoder": "Codificador de cartões",
+                    "printer": "Impressora",
+                    "document_scanner": "Leitor de documentos",
+                    "payment_terminal": "Terminal de pagamento",
+                    "camera": "Câmara"
+                },
+                "features": {
+                    "checkin": "Check-in",
+                    "checkin_without_reservation": "Check-in sem reserva",
+                    "checkout": "Check-out",
+                    "key_card": "Emissão de cartão de quarto"
+                }
+            }
         }
     }
 }

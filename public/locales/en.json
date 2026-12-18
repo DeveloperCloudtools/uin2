@@ -338,7 +338,8 @@
         "expandMenu": "Expand menu",
         "collapseMenu": "Collapse menu",
         "mainNavigation": "Main navigation",
-        "language": "Language"
+        "language": "Language",
+        "kiosks": "Kiosks"
     },
     "backend": {
         "forbidden": {
@@ -602,7 +603,8 @@
             "noExtensions": "There are no active extensions.",
             "noExtensionsPermission": "Only a SuperAdmin can change the extensions.",
             "extensionsLoadError": "Could not load the property extensions.",
-            "extensionsSaveError": "Could not save the property extensions."
+            "extensionsSaveError": "Could not save the property extensions.",
+            "extensionQuantity": "Number of kiosks"
         },
         "imageLibrary": {
             "loadError": "Could not load the images.",
@@ -1500,6 +1502,85 @@
             "linkedCampaign": "Linked campaign",
             "loadingCampaigns": "Loading campaigns...",
             "noCampaigns": "There are no registered campaigns."
+        },
+        "kiosks": {
+            "loadError": "Could not load the kiosks.",
+            "saveError": "Could not save the kiosk.",
+            "deleteError": "Could not delete the kiosk.",
+            "deleteConfirm": "Delete kiosk {name}? The device will lose access.",
+            "search": "Search kiosks...",
+            "empty": "There are no kiosks.",
+            "add": "Add kiosk",
+            "edit": "Edit kiosk",
+            "noExtension": "No property has the Kiosk extension. Enable it and set the quantity in Properties.",
+            "usage": "{used} of {total} active kiosks",
+            "limitReached": "This property has reached its maximum number of active kiosks.",
+            "property": "Property",
+            "tag": "Tag",
+            "name": "Name",
+            "ip": "IP address",
+            "pms": "PMS type",
+            "lock": "Lock type",
+            "os": "Operating system",
+            "mode": "Operation mode",
+            "status": "Status",
+            "active": "Kiosk active",
+            "online": "Online",
+            "offline": "Offline",
+            "lastSeen": "Last seen",
+            "never": "Never",
+            "pin": "PIN (4 to 8 digits)",
+            "pinKeep": "Leave empty to keep the current PIN",
+            "tabs": {
+                "general": "General",
+                "peripherals": "Peripherals",
+                "features": "Features"
+            },
+            "peripheralQuantity": "Quantity",
+            "apiKey": "API key",
+            "apiKeyTitle": "Kiosk API key",
+            "apiKeyInfo": "Store this key in the kiosk configuration. For security it will not be shown again.",
+            "apiKeyRegenerate": "Generate new key",
+            "apiKeyRegenerateConfirm": "Generate a new key? The kiosk will stop working until it is configured with the new key.",
+            "copy": "Copy",
+            "copied": "Copied",
+            "close": "Close",
+            "options": {
+                "pms": {
+                    "none": "None",
+                    "mpe": "MPE"
+                },
+                "lock": {
+                    "none": "None",
+                    "salto": "Salto",
+                    "assa_abloy": "ASSA ABLOY",
+                    "dormakaba": "dormakaba"
+                },
+                "os": {
+                    "windows": "Windows",
+                    "linux": "Linux",
+                    "android": "Android",
+                    "ios": "iOS / iPadOS"
+                },
+                "mode": {
+                    "localhost": "Localhost",
+                    "online": "Online"
+                },
+                "peripherals": {
+                    "card_dispenser": "Card dispenser",
+                    "card_encoder": "Card encoder",
+                    "printer": "Printer",
+                    "document_scanner": "Document scanner",
+                    "payment_terminal": "Payment terminal",
+                    "camera": "Camera"
+                },
+                "features": {
+                    "checkin": "Check-in",
+                    "checkin_without_reservation": "Check-in without reservation",
+                    "checkout": "Check-out",
+                    "key_card": "Room key card"
+                }
+            }
         }
     }
 }

@@ -1,7 +1,11 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-options";
 import { prisma } from "@/lib/prisma";
-import { validateExtensionIds } from "@/lib/extensions.mjs";
+import {
+  extensionRequiresQuantity,
+  validatePropertyExtensions,
+} from "@/lib/extensions.mjs";
+import { KIOSK_EXTENSION_CODE } from "@/lib/kiosks.mjs";
 
 function parseId(value) {
   const id = Number(value);
@@ -25,10 +29,13 @@ export async function GET(_request, context) {
       prisma.extensions.findMany({ orderBy: { name: "asc" } }),
       prisma.propertyExtensions.findMany({
         where: { property_id: propertyId },
-        select: { extension_id: true },
+        select: { extension_id: true, quantity: true },
       }),
     ]);
-    const assignedIds = new Set(assigned.map((row) => row.extension_id));
+    const assignedQuantities = new Map(
+      assigned.map((row) => [row.extension_id, row.quantity])
+    );
+    const assignedIds = new Set(assignedQuantities.keys());
 
     return Response.json(
       extensions
@@ -39,6 +46,8 @@ export async function GET(_request, context) {
         .map((extension) => ({
           ...extension,
           checked: assignedIds.has(extension.extension_id),
+          quantity: assignedQuantities.get(extension.extension_id) ?? null,
+          requires_quantity: extensionRequiresQuantity(extension),
         }))
     );
   } catch (error) {
@@ -70,11 +79,15 @@ export async function PUT(request, context) {
   }
 
   const body = await request.json().catch(() => null);
-  const validation = validateExtensionIds(body?.extension_ids);
+  // Aceita "extensions" ([{ extension_id, quantity }]) ou "extension_ids".
+  const validation = validatePropertyExtensions(
+    body?.extensions ?? body?.extension_ids
+  );
   if (validation.error) {
     return Response.json({ error: validation.error }, { status: 400 });
   }
-  const extensionIds = validation.data;
+  const selection = validation.data;
+  const extensionIds = selection.map((item) => item.extension_id);
 
   try {
     const property = await prisma.properties.findUnique({
@@ -88,14 +101,45 @@ export async function PUT(request, context) {
       );
     }
 
-    const existingCount = extensionIds.length
-      ? await prisma.extensions.count({
+    const selectedExtensions = extensionIds.length
+      ? await prisma.extensions.findMany({
           where: { extension_id: { in: extensionIds } },
         })
-      : 0;
-    if (existingCount !== extensionIds.length) {
+      : [];
+    if (selectedExtensions.length !== extensionIds.length) {
       return Response.json(
         { error: "Uma ou mais extensões selecionadas não existem." },
+        { status: 400 }
+      );
+    }
+
+    const extensionsById = new Map(
+      selectedExtensions.map((extension) => [extension.extension_id, extension])
+    );
+    for (const item of selection) {
+      const extension = extensionsById.get(item.extension_id);
+      if (extensionRequiresQuantity(extension) && !item.quantity) {
+        return Response.json(
+          { error: `Indique a quantidade para a extensão ${extension.name}.` },
+          { status: 400 }
+        );
+      }
+      if (!extensionRequiresQuantity(extension)) item.quantity = null;
+    }
+
+    // Não deixar a quantidade de kiosks abaixo dos kiosks ativos.
+    const kioskSelection = selection.find(
+      (item) => extensionsById.get(item.extension_id)?.code === KIOSK_EXTENSION_CODE
+    );
+    const activeKiosks = await prisma.kiosks.count({
+      where: { property_id: propertyId, is_active: true },
+    });
+    const allowedKiosks = kioskSelection?.quantity ?? 0;
+    if (activeKiosks > allowedKiosks) {
+      return Response.json(
+        {
+          error: `A propriedade tem ${activeKiosks} kiosk(s) ativo(s). Desative kiosks antes de reduzir a quantidade para ${allowedKiosks}.`,
+        },
         { status: 400 }
       );
     }
@@ -104,17 +148,18 @@ export async function PUT(request, context) {
       await transaction.propertyExtensions.deleteMany({
         where: { property_id: propertyId },
       });
-      if (extensionIds.length) {
+      if (selection.length) {
         await transaction.propertyExtensions.createMany({
-          data: extensionIds.map((extensionId) => ({
+          data: selection.map((item) => ({
             property_id: propertyId,
-            extension_id: extensionId,
+            extension_id: item.extension_id,
+            quantity: item.quantity,
           })),
         });
       }
     });
 
-    return Response.json({ extension_ids: extensionIds });
+    return Response.json({ extensions: selection });
   } catch (error) {
     console.error("PROPERTY EXTENSIONS UPDATE ERROR:", error);
     return Response.json(

@@ -197,7 +197,24 @@ export default function PropertiesPage() {
     setPropertyExtensions((current) =>
       current.map((extension) =>
         extension.extension_id === extensionId
-          ? { ...extension, checked: !extension.checked }
+          ? {
+              ...extension,
+              checked: !extension.checked,
+              quantity:
+                !extension.checked && extension.requires_quantity
+                  ? extension.quantity || 1
+                  : extension.quantity,
+            }
+          : extension
+      )
+    );
+  }
+
+  function changeExtensionQuantity(extensionId, value) {
+    setPropertyExtensions((current) =>
+      current.map((extension) =>
+        extension.extension_id === extensionId
+          ? { ...extension, quantity: value === "" ? "" : Number(value) }
           : extension
       )
     );
@@ -254,9 +271,14 @@ export default function PropertiesPage() {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              extension_ids: propertyExtensions
+              extensions: propertyExtensions
                 .filter((extension) => extension.checked)
-                .map((extension) => extension.extension_id),
+                .map((extension) => ({
+                  extension_id: extension.extension_id,
+                  quantity: extension.requires_quantity
+                    ? extension.quantity
+                    : null,
+                })),
             }),
           }
         );
@@ -576,23 +598,49 @@ export default function PropertiesPage() {
                 ) : (
                   <div className="grid gap-2 sm:grid-cols-2">
                     {propertyExtensions.map((extension) => (
-                      <label
+                      <div
                         key={extension.extension_id}
-                        className={`flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm ${
-                          isSuperAdmin ? "cursor-pointer" : "cursor-not-allowed bg-gray-50"
+                        className={`flex flex-col gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm ${
+                          isSuperAdmin ? "" : "bg-gray-50"
                         }`}
                       >
-                        <input
-                          type="checkbox"
-                          checked={extension.checked}
-                          disabled={!isSuperAdmin}
-                          onChange={() => toggleExtension(extension.extension_id)}
-                          className="h-4 w-4"
-                        />
-                        <span className={extension.is_active ? "" : "text-gray-400 line-through"}>
-                          {extension.name}
-                        </span>
-                      </label>
+                        <label
+                          className={`flex items-center gap-2 ${
+                            isSuperAdmin ? "cursor-pointer" : "cursor-not-allowed"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={extension.checked}
+                            disabled={!isSuperAdmin}
+                            onChange={() => toggleExtension(extension.extension_id)}
+                            className="h-4 w-4"
+                          />
+                          <span className={extension.is_active ? "" : "text-gray-400 line-through"}>
+                            {extension.name}
+                          </span>
+                        </label>
+                        {extension.checked && extension.requires_quantity && (
+                          <label className="flex items-center justify-between gap-2 text-xs text-gray-600">
+                            {pr.extensionQuantity}
+                            <input
+                              type="number"
+                              min={1}
+                              max={99}
+                              step={1}
+                              value={extension.quantity ?? ""}
+                              disabled={!isSuperAdmin}
+                              onChange={(event) =>
+                                changeExtensionQuantity(
+                                  extension.extension_id,
+                                  event.target.value
+                                )
+                              }
+                              className="h-8 w-20 rounded-lg border border-gray-300 px-2 text-sm"
+                            />
+                          </label>
+                        )}
+                      </div>
                     ))}
                   </div>
                 )}
