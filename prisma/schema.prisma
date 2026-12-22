@@ -802,6 +802,63 @@ model KioskFeatures {
   @@id([kiosk_id, feature_key])
 }
 
+model kioskReservations {
+  id                     BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  res_no                 Int       @unique(map: "uq_kiosk_res_no") @db.UnsignedInt
+  internal_res_no        String    @db.VarChar(50)
+  date_ci                DateTime  @db.Date
+  date_co                DateTime  @db.Date
+  booker                 String?   @db.VarChar(255)
+  company                String?   @db.VarChar(255)
+  group_name             String?   @db.VarChar(255)
+  others                 String?   @db.Text
+  room                   String    @db.VarChar(30)
+  res_status             Int       @default(0) @db.TinyInt
+  notes                  String?   @db.Text
+  has_company_vat        Boolean   @default(false)
+  company_country_id     Int       @default(-1)
+  company_country_name   String?   @db.VarChar(100)
+  company_street_address String?   @db.VarChar(255)
+  company_zip_code       String?   @db.VarChar(30)
+  company_city           String?   @db.VarChar(100)
+  company_state          String?   @db.VarChar(100)
+  company_vat_no         String?   @db.VarChar(50)
+  company_email          String?   @db.VarChar(255)
+  room_status            String?   @db.VarChar(30)
+  room_type              String?   @db.VarChar(30)
+  adults                 Int       @default(0) @db.UnsignedSmallInt
+  childs                 Int       @default(0) @db.UnsignedSmallInt
+  blocked_vat_no         Boolean   @default(false)
+  blocked_c_vat_no       Boolean   @default(false)
+  rate_code              String?   @db.VarChar(50)
+  price                  Decimal   @default(0.00) @db.Decimal(10, 2)
+  total                  Decimal   @default(0.00) @db.Decimal(10, 2)
+  guest_profile_id       Int?      @db.UnsignedInt
+  guest_salutation       String?   @db.VarChar(20)
+  guest_last_name        String?   @db.VarChar(150)
+  guest_first_name       String?   @db.VarChar(100)
+  guest_country          String?   @db.VarChar(100)
+  guest_street           String?   @db.VarChar(255)
+  guest_postal_code      String?   @db.VarChar(30)
+  guest_city             String?   @db.VarChar(100)
+  guest_region           String?   @db.VarChar(100)
+  guest_date_of_birth    DateTime? @db.DateTime(0)
+  guest_country_of_birth String?   @db.VarChar(100)
+  guest_nationality      String?   @db.VarChar(100)
+  guest_nr_doc           String?   @db.VarChar(50)
+  guest_exp_date         DateTime? @db.DateTime(0)
+  guest_issue            String?   @db.VarChar(100)
+  guest_email            String?   @db.VarChar(255)
+  guest_phone_number     String?   @db.VarChar(50)
+  guest_vat_no           String?   @db.VarChar(50)
+  created_at             DateTime  @default(now()) @db.Timestamp(0)
+  updated_at             DateTime  @default(now()) @db.Timestamp(0)
+
+  @@index([date_ci, date_co], map: "idx_kiosk_dates")
+  @@index([guest_profile_id], map: "idx_kiosk_guest_profile_id")
+  @@index([internal_res_no], map: "idx_kiosk_internal_res_no")
+}
+
 enum UserPermissions_effect {
   ALLOW
   DENY
