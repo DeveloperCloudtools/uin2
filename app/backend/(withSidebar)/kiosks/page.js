@@ -8,8 +8,15 @@ import { hasAnyPermission } from "@/lib/backendAccess.mjs";
 import { FaKey, FaPencilAlt, FaPlus, FaTrashAlt } from "react-icons/fa";
 import { LuImage, LuRefreshCw, LuUpload, LuX } from "react-icons/lu";
 
-const IMAGE_MAX_BYTES = 850 * 1024;
 import { useTranslations } from "@/app/hooks/useTranslations";
+import { KIOSK_FEATURES, isActionFeature } from "@/lib/kioskFeatureCatalog.mjs";
+
+const IMAGE_MAX_BYTES = 850 * 1024;
+// Destino da imagem da página inicial; os outros destinos são chaves de funcionalidades-ação.
+const KIOSK_IMAGE = "kiosk";
+// Escurecimento das imagens de fundo no UIN Kiosk (iguais a lib/kiosks.mjs).
+const OVERLAY_DEFAULT_COLOR = "#000000";
+const OVERLAY_DEFAULT_OPACITY = 75;
 
 // Catálogos (iguais a lib/kiosks.mjs; não importado para não levar node:crypto para o cliente)
 const PMS_TYPES = ["none", "mpe"];
@@ -24,12 +31,6 @@ const PERIPHERAL_TYPES = [
 ];
 const OPERATING_SYSTEMS = ["windows", "linux", "android", "ios"];
 const OPERATION_MODES = ["localhost", "online"];
-const KIOSK_FEATURES = [
-  "checkin",
-  "checkin_without_reservation",
-  "checkout",
-  "key_card",
-];
 
 const emptyForm = {
   property_id: "",
@@ -43,6 +44,11 @@ const emptyForm = {
   pin: "",
   peripherals: {},
   features: [],
+  overlay_color: OVERLAY_DEFAULT_COLOR,
+  overlay_opacity: OVERLAY_DEFAULT_OPACITY,
+  // "" = automático (o kiosk usa branco sobre imagem ou as cores do Personalizar).
+  title_color: "",
+  text_color: "",
 };
 
 async function getErrorMessage(response, fallback) {
@@ -73,11 +79,14 @@ export default function KiosksPage() {
   const [error, setError] = useState("");
   const [apiKeyInfo, setApiKeyInfo] = useState(null);
   const [copied, setCopied] = useState(false);
-  // Imagem da página inicial do kiosk: ficheiro novo (enviado ao guardar) ou URL existente.
-  const [imageFile, setImageFile] = useState(null);
-  const [imagePreview, setImagePreview] = useState(null);
-  const [existingImage, setExistingImage] = useState(null);
-  const [showImageLibrary, setShowImageLibrary] = useState(false);
+  // Imagens por destino: KIOSK_IMAGE (página inicial) ou a chave de uma funcionalidade-ação.
+  // { [destino]: { file, url } }: file é um ficheiro novo (enviado ao guardar) e url
+  // é a pré-visualização (blob:) ou o URL já guardado.
+  const [images, setImages] = useState({});
+  // Funcionalidade cuja imagem está a ser editada (modal do lápis).
+  const [featureImageTarget, setFeatureImageTarget] = useState(null);
+  // Destino da imagem escolhida na biblioteca (null = biblioteca fechada).
+  const [libraryTarget, setLibraryTarget] = useState(null);
   const [imageLibrary, setImageLibrary] = useState([]);
   const [imageLibrarySearch, setImageLibrarySearch] = useState("");
   const [isLoadingImageLibrary, setIsLoadingImageLibrary] = useState(false);
@@ -140,35 +149,45 @@ export default function KiosksPage() {
       .includes(imageLibrarySearch.trim().toLowerCase())
   );
 
-  function releaseImagePreview() {
-    if (imagePreview?.startsWith("blob:")) {
-      URL.revokeObjectURL(imagePreview);
-    }
+  function releasePreview(image) {
+    if (image?.url?.startsWith("blob:")) URL.revokeObjectURL(image.url);
   }
 
-  function setImageSelection(url) {
-    releaseImagePreview();
-    setImageFile(null);
-    setImagePreview(url);
-    setExistingImage(url);
-    setShowImageLibrary(false);
-    setImageLibrarySearch("");
+  // Substitui todas as imagens (abrir/fechar o modal, depois de enviar ao guardar).
+  function resetImages(next = {}) {
+    Object.values(images).forEach(releasePreview);
+    setImages(next);
   }
 
-  function selectUploadedImage(file) {
+  // image = { file, url } ou null para remover.
+  function setImage(target, image) {
+    releasePreview(images[target]);
+    setImages((current) => {
+      const next = { ...current };
+      if (image) next[target] = image;
+      else delete next[target];
+      return next;
+    });
+  }
+
+  function selectUploadedImage(target, file) {
     if (!file) return;
     if (file.size > IMAGE_MAX_BYTES) {
       setError(ip.tooLarge);
       return;
     }
-    releaseImagePreview();
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
-    setExistingImage(null);
+    setError("");
+    setImage(target, { file, url: URL.createObjectURL(file) });
   }
 
-  async function openImageLibrary() {
-    setShowImageLibrary(true);
+  function chooseLibraryImage(url) {
+    setImage(libraryTarget, { file: null, url });
+    setLibraryTarget(null);
+    setImageLibrarySearch("");
+  }
+
+  async function openImageLibrary(target) {
+    setLibraryTarget(target);
     setIsLoadingImageLibrary(true);
     setImageLibraryError("");
     try {
@@ -195,9 +214,27 @@ export default function KiosksPage() {
     return data.url;
   }
 
+  // Envia os ficheiros novos das imagens em uso (página inicial e funcionalidades
+  // ativas) e devolve { [destino]: url }.
+  async function uploadPendingImages() {
+    const entries = await Promise.all(
+      Object.entries(images)
+        .filter(
+          ([target]) => target === KIOSK_IMAGE || form.features.includes(target)
+        )
+        .map(async ([target, image]) => [
+          target,
+          image.file ? await uploadImage(image.file) : image.url,
+        ])
+    );
+    return Object.fromEntries(entries);
+  }
+
   function closeModal() {
     setShowModal(false);
-    setImageSelection(null);
+    setFeatureImageTarget(null);
+    setLibraryTarget(null);
+    resetImages();
   }
 
   function openCreate() {
@@ -206,7 +243,7 @@ export default function KiosksPage() {
       properties[0];
     setEditingId(null);
     setForm({ ...emptyForm, property_id: firstAvailable?.property_id ?? "" });
-    setImageSelection(null);
+    resetImages();
     setModalTab("general");
     setError("");
     setShowModal(true);
@@ -223,13 +260,26 @@ export default function KiosksPage() {
       operating_system: kiosk.operating_system,
       operation_mode: kiosk.operation_mode,
       is_active: kiosk.is_active,
+      overlay_color: kiosk.overlay_color ?? OVERLAY_DEFAULT_COLOR,
+      overlay_opacity: kiosk.overlay_opacity ?? OVERLAY_DEFAULT_OPACITY,
+      title_color: kiosk.title_color ?? "",
+      text_color: kiosk.text_color ?? "",
       pin: "",
       peripherals: Object.fromEntries(
         kiosk.peripherals.map((row) => [row.peripheral_type, row.quantity])
       ),
       features: kiosk.features,
     });
-    setImageSelection(kiosk.image_url || null);
+    resetImages(
+      Object.fromEntries(
+        [
+          [KIOSK_IMAGE, kiosk.image_url],
+          ...Object.entries(kiosk.feature_images ?? {}),
+        ]
+          .filter(([, url]) => url)
+          .map(([target, url]) => [target, { file: null, url }])
+      )
+    );
     setModalTab("general");
     setError("");
     setShowModal(true);
@@ -276,21 +326,29 @@ export default function KiosksPage() {
     setSaving(true);
     setError("");
 
-    let imageUrl = existingImage;
-    if (imageFile instanceof File) {
-      try {
-        imageUrl = await uploadImage(imageFile);
-      } catch (uploadError) {
-        console.error(uploadError);
-        setError(uploadError.message);
-        setSaving(false);
-        return;
-      }
+    let imageUrls;
+    try {
+      imageUrls = await uploadPendingImages();
+    } catch (uploadError) {
+      console.error(uploadError);
+      setError(uploadError.message);
+      setSaving(false);
+      return;
     }
+    // Já enviadas: se a gravação falhar, não voltam a ser enviadas.
+    resetImages(
+      Object.fromEntries(
+        Object.entries(imageUrls).map(([target, url]) => [target, { file: null, url }])
+      )
+    );
 
     const payload = {
       property_id: Number(form.property_id),
-      image_url: imageUrl || null,
+      image_url: imageUrls[KIOSK_IMAGE] || null,
+      overlay_color: form.overlay_color,
+      overlay_opacity: form.overlay_opacity === "" ? null : Number(form.overlay_opacity),
+      title_color: form.title_color || null,
+      text_color: form.text_color || null,
       name: form.name,
       ip_address: form.ip_address,
       pms_type: form.pms_type,
@@ -302,7 +360,11 @@ export default function KiosksPage() {
       peripherals: Object.entries(form.peripherals).map(
         ([peripheral_type, quantity]) => ({ peripheral_type, quantity })
       ),
-      features: form.features,
+      features: form.features.map((feature_key) =>
+        isActionFeature(feature_key)
+          ? { feature_key, image_url: imageUrls[feature_key] || null }
+          : { feature_key }
+      ),
     };
 
     try {
@@ -394,6 +456,120 @@ export default function KiosksPage() {
       </select>
     </label>
   );
+
+  // Carregar / escolher da biblioteca / pré-visualizar a imagem de um destino.
+  const imagePicker = (target, hint, previewAlt) => {
+    const preview = images[target]?.url;
+    return (
+      <>
+        <div className="flex flex-wrap gap-2">
+          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50">
+            <LuUpload aria-hidden="true" className="h-4 w-4" />
+            {ip.upload}
+            <input
+              type="file"
+              accept=".png,.jpg,.jpeg,.webp,image/*"
+              className="sr-only"
+              onChange={(event) => {
+                selectUploadedImage(target, event.target.files?.[0]);
+                event.target.value = "";
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => openImageLibrary(target)}
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50"
+          >
+            <LuImage aria-hidden="true" className="h-4 w-4" />
+            {ip.chooseFromLibrary}
+          </button>
+        </div>
+        <p className="text-xs text-gray-500">
+          {ip.formats} {hint}
+        </p>
+
+        {preview && (
+          <div className="relative overflow-hidden rounded-xl border bg-gray-50">
+            <Image
+              src={preview}
+              alt={previewAlt}
+              width={800}
+              height={450}
+              unoptimized
+              className="h-40 w-full object-contain"
+            />
+            {/* Pré-visualiza o escurecimento aplicado no UIN Kiosk. */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0"
+              style={{
+                backgroundColor: form.overlay_color,
+                opacity: Number(form.overlay_opacity) / 100 || 0,
+              }}
+            />
+            {/* Exemplo das cores do texto (automático sobre imagem = branco). */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 px-12 text-center"
+            >
+              <span
+                className="text-xl font-semibold"
+                style={{ color: form.title_color || "#ffffff" }}
+              >
+                {k.titleSample}
+              </span>
+              <span className="text-sm" style={{ color: form.text_color || "#ffffff" }}>
+                {k.textSample}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setImage(target, null)}
+              aria-label={ip.removeSelected}
+              className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition hover:bg-red-700"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+      </>
+    );
+  };
+
+  // Cor opcional: vazia = automático; "Automático" volta a limpar a cor.
+  const optionalColorField = (name, label) => {
+    const value = form[name];
+    return (
+      <div className="flex flex-col gap-1 text-sm font-medium">
+        <span id={`kiosk-${name}-label`}>{label}</span>
+        <div className="flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-2">
+          <input
+            type="color"
+            name={name}
+            value={value || "#ffffff"}
+            onChange={handleChange}
+            aria-labelledby={`kiosk-${name}-label`}
+            className="h-7 w-10 cursor-pointer rounded border-0 bg-transparent p-0"
+          />
+          <span className="flex-1 font-mono text-sm font-normal uppercase text-gray-700">
+            {value || <span className="font-sans normal-case text-gray-500">{k.colorAutomatic}</span>}
+          </span>
+          {value && (
+            <button
+              type="button"
+              onClick={() => setForm((current) => ({ ...current, [name]: "" }))}
+              className="rounded-md px-2 py-1 text-xs font-normal text-gray-600 hover:bg-gray-100"
+            >
+              {k.colorReset}
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const featureLabel = (feature) => k.options.features[feature] ?? feature;
 
   if (loading) {
     return (
@@ -660,53 +836,67 @@ export default function KiosksPage() {
 
                 <div className="flex flex-col gap-2 sm:col-span-2">
                   <p className="text-sm font-medium">{k.image}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50">
-                      <LuUpload aria-hidden="true" className="h-4 w-4" />
-                      {ip.upload}
-                      <input
-                        type="file"
-                        accept=".png,.jpg,.jpeg,.webp,image/*"
-                        className="sr-only"
-                        onChange={(event) => {
-                          selectUploadedImage(event.target.files?.[0]);
-                          event.target.value = "";
-                        }}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={openImageLibrary}
-                      className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50"
-                    >
-                      <LuImage aria-hidden="true" className="h-4 w-4" />
-                      {ip.chooseFromLibrary}
-                    </button>
-                  </div>
-                  <p className="text-xs text-gray-500">
-                    {ip.formats} {k.imageHint}
-                  </p>
+                  {imagePicker(KIOSK_IMAGE, k.imageHint, k.imagePreview)}
+                </div>
 
-                  {imagePreview && (
-                    <div className="relative overflow-hidden rounded-xl border bg-gray-50">
-                      <Image
-                        src={imagePreview}
-                        alt={k.imagePreview}
-                        width={800}
-                        height={450}
-                        unoptimized
-                        className="h-40 w-full object-contain"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setImageSelection(null)}
-                        aria-label={ip.removeSelected}
-                        className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition hover:bg-red-700"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  )}
+                <div className="flex flex-col gap-2 sm:col-span-2">
+                  <p className="text-sm font-medium">{k.overlay}</p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="flex flex-col gap-1 text-sm font-medium">
+                      {k.overlayColor}
+                      <div className="flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-2">
+                        <input
+                          type="color"
+                          name="overlay_color"
+                          value={form.overlay_color}
+                          onChange={handleChange}
+                          className="h-7 w-10 cursor-pointer rounded border-0 bg-transparent p-0"
+                        />
+                        <span className="font-mono text-sm font-normal uppercase text-gray-700">
+                          {form.overlay_color}
+                        </span>
+                      </div>
+                    </label>
+                    <label className="flex flex-col gap-1 text-sm font-medium">
+                      {k.overlayOpacity}
+                      <div className="flex h-10 items-center gap-3">
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          name="overlay_opacity"
+                          value={form.overlay_opacity}
+                          onChange={handleChange}
+                          className="flex-1 accent-red-500"
+                        />
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step={1}
+                            name="overlay_opacity"
+                            value={form.overlay_opacity}
+                            onChange={handleChange}
+                            aria-label={k.overlayOpacity}
+                            className="h-10 w-16 rounded-lg border border-gray-300 px-2 font-normal"
+                          />
+                          <span className="font-normal text-gray-500">%</span>
+                        </div>
+                      </div>
+                    </label>
+                  </div>
+                  <p className="text-xs text-gray-500">{k.overlayHint}</p>
+                </div>
+
+                <div className="flex flex-col gap-2 sm:col-span-2">
+                  <p className="text-sm font-medium">{k.textColors}</p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {optionalColorField("title_color", k.titleColor)}
+                    {optionalColorField("text_color", k.textColor)}
+                  </div>
+                  <p className="text-xs text-gray-500">{k.textColorsHint}</p>
                 </div>
               </section>
 
@@ -747,20 +937,53 @@ export default function KiosksPage() {
               </section>
 
               <section hidden={modalTab !== "features"} className="grid min-h-72 content-start gap-2 sm:grid-cols-2">
-                {KIOSK_FEATURES.map((feature) => (
-                  <label
-                    key={feature}
-                    className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={form.features.includes(feature)}
-                      onChange={() => toggleFeature(feature)}
-                      className="h-4 w-4"
-                    />
-                    {k.options.features[feature]}
-                  </label>
-                ))}
+                {KIOSK_FEATURES.map((feature) => {
+                  const enabled = form.features.includes(feature);
+                  const image = images[feature]?.url;
+                  return (
+                    <div
+                      key={feature}
+                      className="flex min-h-12 items-center justify-between gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                    >
+                      <label className="flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={enabled}
+                          onChange={() => toggleFeature(feature)}
+                          className="h-4 w-4"
+                        />
+                        {featureLabel(feature)}
+                      </label>
+                      {isActionFeature(feature) && (
+                        <div className="flex shrink-0 items-center gap-2">
+                          {image && enabled && (
+                            <Image
+                              src={image}
+                              alt=""
+                              width={48}
+                              height={32}
+                              unoptimized
+                              className="h-8 w-12 rounded border border-gray-200 object-cover"
+                            />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setError("");
+                              setFeatureImageTarget(feature);
+                            }}
+                            disabled={!enabled}
+                            aria-label={`${k.featureImageEdit} ${featureLabel(feature)}`}
+                            title={enabled ? k.featureImageEdit : k.featureImageEnableFirst}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gray-200 text-gray-700 hover:bg-gray-300 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <FaPencilAlt size={12} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </section>
 
               {error && (
@@ -789,8 +1012,42 @@ export default function KiosksPage() {
           </div>
         )}
 
-        {showImageLibrary && showModal && (
+        {featureImageTarget && showModal && (
           <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="kiosk-feature-image-title"
+              className="flex w-full max-w-lg flex-col gap-2 rounded-2xl bg-white p-6 shadow-2xl"
+            >
+              <h2 id="kiosk-feature-image-title" className="text-lg font-semibold text-gray-900">
+                {format(k.featureImageTitle, { feature: featureLabel(featureImageTarget) })}
+              </h2>
+              {imagePicker(
+                featureImageTarget,
+                k.featureImageHint,
+                featureLabel(featureImageTarget)
+              )}
+              {error && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                  {error}
+                </p>
+              )}
+              <div className="mt-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setFeatureImageTarget(null)}
+                  className="rounded-lg bg-red-500 px-4 py-2 text-white"
+                >
+                  {k.close}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {libraryTarget && showModal && (
+          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4">
             <section
               role="dialog"
               aria-modal="true"
@@ -802,12 +1059,18 @@ export default function KiosksPage() {
                   <h2 id="kiosk-image-library-title" className="text-lg font-semibold text-gray-900">
                     {ip.title}
                   </h2>
-                  <p className="mt-1 text-sm text-gray-500">{k.imagePickerHint}</p>
+                  <p className="mt-1 text-sm text-gray-500">
+                    {libraryTarget === KIOSK_IMAGE
+                      ? k.imagePickerHint
+                      : format(k.featureImagePickerHint, {
+                          feature: featureLabel(libraryTarget),
+                        })}
+                  </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <button
                     type="button"
-                    onClick={openImageLibrary}
+                    onClick={() => openImageLibrary(libraryTarget)}
                     disabled={isLoadingImageLibrary}
                     aria-label={ip.refresh}
                     className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 disabled:opacity-50"
@@ -819,7 +1082,7 @@ export default function KiosksPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowImageLibrary(false)}
+                    onClick={() => setLibraryTarget(null)}
                     aria-label={ip.close}
                     className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
                   >
@@ -855,7 +1118,7 @@ export default function KiosksPage() {
                       <button
                         key={image.key}
                         type="button"
-                        onClick={() => setImageSelection(image.url)}
+                        onClick={() => chooseLibraryImage(image.url)}
                         title={image.key}
                         className="overflow-hidden rounded-lg border border-gray-200 bg-white text-left transition hover:border-red-400 hover:ring-2 hover:ring-red-100 focus:outline-none focus:ring-2 focus:ring-red-400"
                       >

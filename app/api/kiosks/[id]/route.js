@@ -70,7 +70,7 @@ export async function PUT(request, context) {
       }
       if (features.length) {
         await transaction.kioskFeatures.createMany({
-          data: features.map((feature_key) => ({ kiosk_id: kioskId, feature_key })),
+          data: features.map((row) => ({ ...row, kiosk_id: kioskId })),
         });
       }
       return transaction.kiosks.update({

@@ -84,9 +84,7 @@ export async function POST(request) {
         pin_hash: await bcrypt.hash(pin, 10),
         api_key_hash: hashApiKey(apiKey),
         KioskPeripherals: { create: peripherals },
-        KioskFeatures: {
-          create: features.map((feature_key) => ({ feature_key })),
-        },
+        KioskFeatures: { create: features },
       },
       include: kioskInclude,
     });

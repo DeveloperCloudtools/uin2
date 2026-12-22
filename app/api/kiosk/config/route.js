@@ -30,6 +30,7 @@ export async function GET(request) {
           background_image: true,
           logo: true,
           icon_color: true,
+          card_text_font: true,
         },
       }),
     ]);
