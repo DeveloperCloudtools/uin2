@@ -1531,6 +1531,10 @@
             "never": "Nunca",
             "pin": "PIN (4 a 8 dígitos)",
             "pinKeep": "Deixe vazio para manter o PIN atual",
+            "image": "Imagem da página inicial",
+            "imageHint": "Mostrada como fundo da página inicial do kiosk. Sem imagem, o kiosk usa as cores da personalização.",
+            "imagePreview": "Pré-visualização da imagem do kiosk",
+            "imagePickerHint": "Escolha a imagem da página inicial do kiosk.",
             "tabs": {
                 "general": "Geral",
                 "peripherals": "Periféricos",

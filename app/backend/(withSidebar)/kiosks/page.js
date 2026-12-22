@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { useSession } from "next-auth/react";
 import Topbar from "@/components/layout/Topbar";
 import { hasAnyPermission } from "@/lib/backendAccess.mjs";
 import { FaKey, FaPencilAlt, FaPlus, FaTrashAlt } from "react-icons/fa";
+import { LuImage, LuRefreshCw, LuUpload, LuX } from "react-icons/lu";
+
+const IMAGE_MAX_BYTES = 850 * 1024;
 import { useTranslations } from "@/app/hooks/useTranslations";
 
 // Catálogos (iguais a lib/kiosks.mjs; não importado para não levar node:crypto para o cliente)
@@ -69,6 +73,16 @@ export default function KiosksPage() {
   const [error, setError] = useState("");
   const [apiKeyInfo, setApiKeyInfo] = useState(null);
   const [copied, setCopied] = useState(false);
+  // Imagem da página inicial do kiosk: ficheiro novo (enviado ao guardar) ou URL existente.
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [existingImage, setExistingImage] = useState(null);
+  const [showImageLibrary, setShowImageLibrary] = useState(false);
+  const [imageLibrary, setImageLibrary] = useState([]);
+  const [imageLibrarySearch, setImageLibrarySearch] = useState("");
+  const [isLoadingImageLibrary, setIsLoadingImageLibrary] = useState(false);
+  const [imageLibraryError, setImageLibraryError] = useState("");
+  const ip = t.backend.imagePicker;
 
   const accessToken = {
     isSuperAdmin: session?.user?.isSuperAdmin === true,
@@ -120,12 +134,79 @@ export default function KiosksPage() {
     (property) => property.active_count < property.quantity
   );
 
+  const filteredLibraryImages = imageLibrary.filter((image) =>
+    (image.key.split("/").pop() || image.key)
+      .toLowerCase()
+      .includes(imageLibrarySearch.trim().toLowerCase())
+  );
+
+  function releaseImagePreview() {
+    if (imagePreview?.startsWith("blob:")) {
+      URL.revokeObjectURL(imagePreview);
+    }
+  }
+
+  function setImageSelection(url) {
+    releaseImagePreview();
+    setImageFile(null);
+    setImagePreview(url);
+    setExistingImage(url);
+    setShowImageLibrary(false);
+    setImageLibrarySearch("");
+  }
+
+  function selectUploadedImage(file) {
+    if (!file) return;
+    if (file.size > IMAGE_MAX_BYTES) {
+      setError(ip.tooLarge);
+      return;
+    }
+    releaseImagePreview();
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setExistingImage(null);
+  }
+
+  async function openImageLibrary() {
+    setShowImageLibrary(true);
+    setIsLoadingImageLibrary(true);
+    setImageLibraryError("");
+    try {
+      const response = await fetch("/api/images");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || ip.loadError);
+      setImageLibrary(data);
+    } catch (libraryError) {
+      console.error(libraryError);
+      setImageLibraryError(libraryError.message || ip.loadError);
+    } finally {
+      setIsLoadingImageLibrary(false);
+    }
+  }
+
+  async function uploadImage(file) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await fetch("/api/upload", { method: "POST", body: formData });
+    if (!response.ok) {
+      throw new Error(await getErrorMessage(response, ip.uploadError));
+    }
+    const data = await response.json();
+    return data.url;
+  }
+
+  function closeModal() {
+    setShowModal(false);
+    setImageSelection(null);
+  }
+
   function openCreate() {
     const firstAvailable =
       properties.find((property) => property.active_count < property.quantity) ??
       properties[0];
     setEditingId(null);
     setForm({ ...emptyForm, property_id: firstAvailable?.property_id ?? "" });
+    setImageSelection(null);
     setModalTab("general");
     setError("");
     setShowModal(true);
@@ -148,6 +229,7 @@ export default function KiosksPage() {
       ),
       features: kiosk.features,
     });
+    setImageSelection(kiosk.image_url || null);
     setModalTab("general");
     setError("");
     setShowModal(true);
@@ -194,8 +276,21 @@ export default function KiosksPage() {
     setSaving(true);
     setError("");
 
+    let imageUrl = existingImage;
+    if (imageFile instanceof File) {
+      try {
+        imageUrl = await uploadImage(imageFile);
+      } catch (uploadError) {
+        console.error(uploadError);
+        setError(uploadError.message);
+        setSaving(false);
+        return;
+      }
+    }
+
     const payload = {
       property_id: Number(form.property_id),
+      image_url: imageUrl || null,
       name: form.name,
       ip_address: form.ip_address,
       pms_type: form.pms_type,
@@ -224,7 +319,7 @@ export default function KiosksPage() {
       }
       const result = await response.json();
       await loadKiosks();
-      setShowModal(false);
+      closeModal();
       if (!editingId && result.api_key) {
         setCopied(false);
         setApiKeyInfo({ tag: result.kiosk.kiosk_tag, apiKey: result.api_key });
@@ -562,6 +657,57 @@ export default function KiosksPage() {
                   />
                   {k.active}
                 </label>
+
+                <div className="flex flex-col gap-2 sm:col-span-2">
+                  <p className="text-sm font-medium">{k.image}</p>
+                  <div className="flex flex-wrap gap-2">
+                    <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50">
+                      <LuUpload aria-hidden="true" className="h-4 w-4" />
+                      {ip.upload}
+                      <input
+                        type="file"
+                        accept=".png,.jpg,.jpeg,.webp,image/*"
+                        className="sr-only"
+                        onChange={(event) => {
+                          selectUploadedImage(event.target.files?.[0]);
+                          event.target.value = "";
+                        }}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={openImageLibrary}
+                      className="inline-flex h-10 items-center gap-2 rounded-lg border border-gray-300 px-3 text-sm text-gray-700 transition hover:bg-gray-50"
+                    >
+                      <LuImage aria-hidden="true" className="h-4 w-4" />
+                      {ip.chooseFromLibrary}
+                    </button>
+                  </div>
+                  <p className="text-xs text-gray-500">
+                    {ip.formats} {k.imageHint}
+                  </p>
+
+                  {imagePreview && (
+                    <div className="relative overflow-hidden rounded-xl border bg-gray-50">
+                      <Image
+                        src={imagePreview}
+                        alt={k.imagePreview}
+                        width={800}
+                        height={450}
+                        unoptimized
+                        className="h-40 w-full object-contain"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setImageSelection(null)}
+                        aria-label={ip.removeSelected}
+                        className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-red-600 text-white shadow-lg transition hover:bg-red-700"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )}
+                </div>
               </section>
 
               <section hidden={modalTab !== "peripherals"} className="grid min-h-72 content-start gap-2 sm:grid-cols-2">
@@ -625,7 +771,7 @@ export default function KiosksPage() {
               <div className="mt-5 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={closeModal}
                   disabled={saving}
                   className="rounded-lg bg-gray-200 px-4 py-2"
                 >
@@ -640,6 +786,96 @@ export default function KiosksPage() {
                 </button>
               </div>
             </form>
+          </div>
+        )}
+
+        {showImageLibrary && showModal && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="kiosk-image-library-title"
+              className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            >
+              <header className="flex items-center justify-between gap-4 border-b border-gray-200 px-5 py-4">
+                <div>
+                  <h2 id="kiosk-image-library-title" className="text-lg font-semibold text-gray-900">
+                    {ip.title}
+                  </h2>
+                  <p className="mt-1 text-sm text-gray-500">{k.imagePickerHint}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={openImageLibrary}
+                    disabled={isLoadingImageLibrary}
+                    aria-label={ip.refresh}
+                    className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 disabled:opacity-50"
+                  >
+                    <LuRefreshCw
+                      aria-hidden="true"
+                      className={`h-5 w-5 ${isLoadingImageLibrary ? "animate-spin" : ""}`}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowImageLibrary(false)}
+                    aria-label={ip.close}
+                    className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100"
+                  >
+                    <LuX aria-hidden="true" className="h-5 w-5" />
+                  </button>
+                </div>
+              </header>
+
+              <div className="min-h-0 overflow-y-auto p-5">
+                <input
+                  type="search"
+                  value={imageLibrarySearch}
+                  onChange={(event) => setImageLibrarySearch(event.target.value)}
+                  placeholder={ip.search}
+                  className="mb-4 h-10 w-full rounded-lg border border-gray-300 px-3 text-sm outline-none focus:border-red-500"
+                />
+
+                {imageLibraryError ? (
+                  <p role="alert" className="py-12 text-center text-sm text-red-600">
+                    {imageLibraryError}
+                  </p>
+                ) : isLoadingImageLibrary ? (
+                  <p className="py-12 text-center text-sm text-gray-500">
+                    {t.backend.imageLibrary.loading}
+                  </p>
+                ) : imageLibrary.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-gray-500">{ip.empty}</p>
+                ) : filteredLibraryImages.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-gray-500">{ip.noMatch}</p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                    {filteredLibraryImages.map((image) => (
+                      <button
+                        key={image.key}
+                        type="button"
+                        onClick={() => setImageSelection(image.url)}
+                        title={image.key}
+                        className="overflow-hidden rounded-lg border border-gray-200 bg-white text-left transition hover:border-red-400 hover:ring-2 hover:ring-red-100 focus:outline-none focus:ring-2 focus:ring-red-400"
+                      >
+                        <Image
+                          src={image.url}
+                          alt={image.key.split("/").pop() || image.key}
+                          width={320}
+                          height={220}
+                          unoptimized
+                          className="h-36 w-full bg-gray-50 object-contain"
+                        />
+                        <span className="block truncate border-t border-gray-100 px-3 py-2 text-sm text-gray-700">
+                          {image.key.split("/").pop() || image.key}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
           </div>
         )}
 

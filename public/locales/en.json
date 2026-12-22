@@ -1531,6 +1531,10 @@
             "never": "Never",
             "pin": "PIN (4 to 8 digits)",
             "pinKeep": "Leave empty to keep the current PIN",
+            "image": "Home page image",
+            "imageHint": "Shown as the background of the kiosk home page. Without an image, the kiosk uses the personalization colours.",
+            "imagePreview": "Kiosk image preview",
+            "imagePickerHint": "Choose the kiosk home page image.",
             "tabs": {
                 "general": "General",
                 "peripherals": "Peripherals",
