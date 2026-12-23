@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { authenticateKiosk } from "@/lib/kioskAuth";
-import { dateFromIso, lisbonToday, toProtelReservation } from "@/lib/kioskReservations.mjs";
+import { toProtelReservation } from "@/lib/kioskReservations.mjs";
 
 const RES_NO_PATTERN = /^[A-Z0-9-]{1,50}$/;
 
@@ -17,10 +17,6 @@ export async function GET(request) {
   }
 
   try {
-    // Reservas cujo check-out já passou são apagadas e nunca são devolvidas.
-    const today = dateFromIso(lisbonToday());
-    await prisma.kioskReservations.deleteMany({ where: { date_co: { lt: today } } });
-
     const row = await prisma.kioskReservations.findFirst({
       where: { internal_res_no: resNo },
     });

@@ -1,8 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import {
   KIOSK_RESERVATIONS_BATCH_MAX,
-  dateFromIso,
-  lisbonToday,
   matchesReservationsToken,
   prepareReservationBatch,
 } from "@/lib/kioskReservations.mjs";
@@ -38,15 +36,9 @@ export async function POST(request) {
     );
   }
 
-  const today = lisbonToday();
-  const { rows, rejected } = prepareReservationBatch(records, today);
+  const { rows, rejected } = prepareReservationBatch(records);
 
   try {
-    // Reservas cujo check-out já passou são apagadas (dados pessoais).
-    await prisma.kioskReservations.deleteMany({
-      where: { date_co: { lt: dateFromIso(today) } },
-    });
-
     const existing = rows.length
       ? await prisma.kioskReservations.findMany({
           where: {
