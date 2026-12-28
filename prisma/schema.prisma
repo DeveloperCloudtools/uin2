@@ -845,6 +845,7 @@ model kioskReservations {
   guest_date_of_birth    DateTime? @db.DateTime(0)
   guest_country_of_birth String?   @db.VarChar(100)
   guest_nationality      String?   @db.VarChar(100)
+  guest_id_doc           String?   @db.VarChar(100)
   guest_nr_doc           String?   @db.VarChar(50)
   guest_exp_date         DateTime? @db.DateTime(0)
   guest_issue            String?   @db.VarChar(100)
@@ -857,6 +858,61 @@ model kioskReservations {
   @@index([date_ci, date_co], map: "idx_kiosk_dates")
   @@index([guest_profile_id], map: "idx_kiosk_guest_profile_id")
   @@index([internal_res_no], map: "idx_kiosk_internal_res_no")
+}
+
+model ProtelReservations {
+  id                     Int       @id @default(autoincrement())
+  res_no                 Int       @unique(map: "res_no_UNIQUE")
+  date_ci                DateTime  @db.Date
+  date_co                DateTime  @db.Date
+  booker                 String?   @db.VarChar(255)
+  company                String?   @db.VarChar(255)
+  group_name             String?   @db.VarChar(255)
+  others                 String?   @db.VarChar(255)
+  room                   String?   @db.VarChar(50)
+  res_status             Int?
+  notes                  String?   @db.Text
+  has_company_vat        Boolean?
+  company_country_id     Int?
+  company_country_name   String?   @db.VarChar(100)
+  company_street_address String?   @db.VarChar(255)
+  company_zip_code       String?   @db.VarChar(50)
+  company_city           String?   @db.VarChar(150)
+  company_state          String?   @db.VarChar(150)
+  company_vat_no         String?   @db.VarChar(50)
+  company_email          String?   @db.VarChar(255)
+  room_status            String?   @db.VarChar(50)
+  room_type              String?   @db.VarChar(50)
+  adults                 Int?
+  childs                 Int?
+  blocked_vat_no         Boolean?
+  blocked_cvat_no        Boolean?
+  rate_code              String?   @db.VarChar(100)
+  price                  Decimal?  @db.Decimal(12, 2)
+  total                  Decimal?  @db.Decimal(12, 2)
+  guest_profile_id       Int?
+  guest_salutation       String?   @db.VarChar(100)
+  guest_last_name        String?   @db.VarChar(150)
+  guest_first_name       String?   @db.VarChar(150)
+  guest_country          String?   @db.VarChar(100)
+  guest_street           String?   @db.VarChar(255)
+  guest_postal_code      String?   @db.VarChar(50)
+  guest_city             String?   @db.VarChar(150)
+  guest_region           String?   @db.VarChar(150)
+  guest_birth_date       DateTime? @db.Date
+  guest_birth_country    String?   @db.VarChar(100)
+  guest_nationality      String?   @db.VarChar(100)
+  guest_id_doc           String?   @db.VarChar(100)
+  guest_nr_doc           String?   @db.VarChar(100)
+  guest_doc_exp_date     DateTime? @db.Date
+  guest_doc_issue        String?   @db.VarChar(255)
+  guest_email            String?   @db.VarChar(255)
+  guest_phone_number     String?   @db.VarChar(50)
+  guest_vat_no           String?   @db.VarChar(50)
+  created_at             DateTime  @default(now()) @db.DateTime(0)
+  updated_at             DateTime  @default(now()) @db.DateTime(0)
+
+  @@index([date_ci], map: "ProtelReservations_date_ci")
 }
 
 enum UserPermissions_effect {
