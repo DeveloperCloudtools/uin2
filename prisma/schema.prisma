@@ -915,6 +915,27 @@ model ProtelReservations {
   @@index([date_ci], map: "ProtelReservations_date_ci")
 }
 
+model Salutation {
+  salutation_id   Int    @id @default(autoincrement()) @db.UnsignedInt
+  salutation_text String @db.VarChar(100)
+  salutation_land String @db.VarChar(100)
+  salutation_code String @db.VarChar(10)
+}
+
+model Doctype {
+  doctype_id   Int    @id @default(autoincrement()) @db.UnsignedInt
+  doctype_text String @db.VarChar(150)
+  doctype_land String @db.VarChar(100)
+  doctype_code Int
+}
+
+model Country {
+  country_id      Int    @id @default(autoincrement()) @db.UnsignedInt
+  country_text    String @db.VarChar(150)
+  country_isocode String @db.VarChar(10)
+  country_code    Int
+}
+
 enum UserPermissions_effect {
   ALLOW
   DENY
